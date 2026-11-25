@@ -2,7 +2,7 @@
 
 2026-11-21 **PR-002 云端学习空间前端已上线**，当前静态产物为 `5a2e540a2a427c30e074c597da70aa6ab9898de97453cd49e99d1406a52339c3`，源码为 `7bc261b3b2a340ad21c6035eda03e907bc4e6e82`。本次只切换 StudyC 静态软链接；[版本与回退操作](../docs/pr-002-cloud-workspace.md#当前静态发布与回退)另列。
 
-2026-11-21 **StudyC 独立后端已部署并通过 112 项公网验收**；参见 [PR-001 发布结果](release-20261121-independent-backend.md)。`render-config.py --enable-study-api` 可显式生成八个学习数据接口的白名单，默认仍不启用。下文的注册与静态站点发布状态是此前已完成的记录。
+2026-11-21 **StudyC 独立后端已部署并通过 112 项公网验收**；参见 [PR-001 发布结果](release-20261121-independent-backend.md)。`render-config.py --enable-study-api` 可显式生成当前学习业务接口的白名单，默认仍不启用。下文的注册与静态站点发布状态是此前已完成的记录；脚本新增路由不代表已安装到生产。
 
 状态：**统一注册首页已激活。** `https://clyna.ai/` 承载 Clyna 注册，StudyC 与 PlanPlan 的注册入口均指向主站；两个产品保留各自登录/重置流程和 host-only Cookie。统一注册发布时 Study 静态产物为 `8e77afb69baebb995287145bb625d7e6b4dc7f6e9dec69c18ee573fe22350371`；Clyna/PlanPlan 静态 UI 为 `0dbe9865a46c472edea6ece13598417004624e0c95b3db5a69219e15ed4358ee`，独立目录 `/opt/planplan-web-ui/current/web`。统一注册发布时的后端为 `9f763547…`；当前账户服务为兼容包 `4692cb11…`，StudyC 业务为独立服务，详见上述 11 月 21 日记录。统一激活返回 `activated-and-probed`，备份 `/var/backups/clyna-central-registration/20261120T030319Z-e9c28888`。真实生产注册和邮件投递未在本次执行；本地模拟注册验证通过。
 
@@ -54,6 +54,10 @@ PlanPlan 新别名沿用原站 `/v1`、`/legal`、`/healthz`、`/readyz` 的 API
 ## StudyC 独立后端模板与已安装服务
 
 `backend/studyc.service` 是 StudyC 仓库内独立后端的 systemd 模板；模板本身不执行安装；本次实际安装及启用结果见独立后端发布记录。学习业务代码、迁移和运行版本由 StudyC 管理。`render-config.py --enable-study-api` 将学习集、文本资料和 PDF 文件接口转发至 `127.0.0.1:8790`；账号接口继续转发至 `127.0.0.1:8789`，PlanPlan 配置不变。严格 UUID 路径、方法白名单、16 KiB 默认请求上限、材料接口 2 MiB 上限、PDF 上传 8256 KiB 代理上限（8 MiB 文件加 64 KiB multipart 开销），以及禁止缓存、禁止上游重试的设置保持一致。未启用开关时不开放学习接口。
+
+页面补齐后的候选配置另包含体验记录、资料版本历史／恢复、收藏、计划单元、Mini App 构建／版本及作业正式提交的精确路径，共 83 个位置、116 个路径／方法组合。Experience 创建／编辑的代理请求上限为 512 KiB，计划单元及作业提交请求 32 KiB、收藏请求 1 KiB；其他新增端点沿用 16 KiB 默认上限。历史版本路径只接受正整数字符串，数值上限继续由后端校验。新路径仍仅转发 StudyC 独立后端；不存在通配业务代理，不增加共享认证或 PlanPlan 路由。正式作业提交只有列表、新建和详情读取，没有覆盖旧提交的 PATCH 路径。
+
+Mini App 固定运行器和样式通过 Vite 的资源 URL 导入，生产构建输出带内容哈希的 `.js`／`.css` 文件。静态打包器递归收集整个 `dist` 并将每个文件纳入清单和哈希，已覆盖这些资源，不需要额外复制源码或运行时目录。离线回归使用合成构建验证两种资源均逐字节保留。该兼容检查不修改 CSP，也不替代发布前对实际构建产物的浏览器验证。
 
 模板使用独立系统用户和组 `studyc`，工作目录 `/opt/studyc-api/current/server`，Node 24 可执行文件 `/usr/bin/node-24`。`ExecStartPre` 执行 `dist/main.js check`，只检查数据库迁移状态；正式进程运行 `dist/main.js`，代码固定监听 `127.0.0.1`。`StateDirectory=studyc` 让进程只能把 PDF 原文件写到 `/var/lib/studyc`。服务的内存硬上限为 512 MiB，384 MiB 开始回收压力，不使用交换空间；最多 64 个任务，禁止 core dump。发布文件及软链接应由 root 持有，不能被 `studyc` 写入。
 

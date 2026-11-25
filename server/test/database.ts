@@ -62,7 +62,16 @@ export async function openTestDb(options: { migrate?: boolean } = {}): Promise<D
 export async function dropAdditionsAfter(db: Db, version: number): Promise<void> {
   const {LEARNING_MIGRATIONS}=await import('../src/db/migrations.js');
   for(const migration of [...LEARNING_MIGRATIONS].reverse().filter(m=>m.version>version)){
+    if (migration.version === 18) await db.exec('ALTER TABLE study_mini_app_builds DROP CONSTRAINT mini_app_build_base;');
+    if (migration.version === 16) await db.exec('DROP TRIGGER IF EXISTS studyc_material_version_capture ON study_materials; DROP FUNCTION IF EXISTS studyc_capture_material_version();');
     for(const table of [...migration.tables].reverse())await db.exec(`DROP TABLE ${table}`);
+    if (migration.version === 16) await db.exec('DROP FUNCTION IF EXISTS studyc_material_version_immutable();');
+    if (migration.version === 18) await db.exec(`DROP FUNCTION studyc_mini_app_owner(); DROP FUNCTION studyc_mini_app_immutable();
+      ALTER TABLE study_generation_jobs DROP CONSTRAINT study_generation_jobs_kind_check;
+      ALTER TABLE study_generation_jobs ADD CONSTRAINT study_generation_jobs_kind_check CHECK(kind IN ('study_outline','chat_answer','flashcards','quiz','study_note'));`);
+    if (migration.version === 19) await db.exec(`DROP FUNCTION studyc_assignment_submission_owner(); DROP FUNCTION studyc_assignment_submission_immutable();
+      ALTER TABLE study_generation_jobs DROP CONSTRAINT study_generation_jobs_kind_check;
+      ALTER TABLE study_generation_jobs ADD CONSTRAINT study_generation_jobs_kind_check CHECK(kind IN ('study_outline','chat_answer','flashcards','quiz','study_note','mini_app'));`);
     await db.query('DELETE FROM studyc_schema_migrations WHERE version=$1',[migration.version]);
   }
 }

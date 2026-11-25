@@ -1,6 +1,8 @@
+import { validateMiniAppDocument } from './mini-app.js';
+import { validateAssignmentGradeConfig } from './assignment-grade.js';
 import { GenerationError, type GenerationConfig, type GenerationKind, type GenerationSnapshot } from './types.js';
 export const PROMPTS: Record<GenerationKind, GenerationSnapshot['promptVersion']> = {
-  study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1',
+  study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1', mini_app: 'mini-app-v1', assignment_grade: 'assignment-grade-v1',
 };
 export const snapshotKind = (snapshot: GenerationSnapshot): GenerationKind | undefined =>
   (Object.keys(PROMPTS) as GenerationKind[]).find(kind => PROMPTS[kind] === snapshot.promptVersion);
@@ -9,6 +11,15 @@ export function normalizeConfig(kind: GenerationKind, value: GenerationConfig): 
   if (!value || typeof value !== 'object' || !['zh-CN', 'en'].includes(value.language)) throw invalid();
   const int = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && Number(v) >= min && Number(v) <= max;
   const keys = (...expected: string[]) => Object.keys(value).sort().join(',') === ['language', ...expected].sort().join(',');
+  if (kind === 'assignment_grade') {
+    try { return validateAssignmentGradeConfig(value); } catch { throw invalid(); }
+  }
+  if (kind === 'mini_app' && 'request' in value && keys('request','theme','font','baseDocument')
+    && typeof value.request === 'string' && value.request.trim() && value.request.length <= 2000 && !/[\u0000\uD800-\uDFFF]/u.test(value.request)
+    && ['cream','teal','purple'].includes(value.theme) && ['sans','serif'].includes(value.font)) {
+    try { return { language:value.language, request:value.request, theme:value.theme, font:value.font,
+      baseDocument:value.baseDocument === null ? null : validateMiniAppDocument(value.baseDocument) }; } catch { throw invalid(); }
+  }
   if (kind === 'study_outline' && 'pointCount' in value && keys('pointCount') && int(value.pointCount, 1, 8)) return { language: value.language, pointCount: value.pointCount };
   if (kind === 'study_note' && 'sectionCount' in value && keys('sectionCount') && int(value.sectionCount,1,8)) return {language:value.language,sectionCount:value.sectionCount};
   if (kind === 'flashcards' && 'cardCount' in value && keys('cardCount') && int(value.cardCount, 1, 20)) return { language: value.language, cardCount: value.cardCount };

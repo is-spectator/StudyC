@@ -20,6 +20,18 @@ STUDY_API_ROUTES = {
     '/v1/study/sets/{setId}': ['GET', 'PATCH'],
     '/v1/study/sets/{setId}/materials': ['GET', 'POST'],
     '/v1/study/sets/{setId}/materials/{materialId}': ['GET', 'PATCH'],
+    '/v1/study/sets/{setId}/materials/{materialId}/versions': ['GET'],
+    '/v1/study/sets/{setId}/materials/{materialId}/versions/{version}': ['GET'],
+    '/v1/study/sets/{setId}/materials/{materialId}/versions/{version}/restore': ['POST'],
+    '/v1/study/experiences': ['GET', 'POST'],
+    '/v1/study/experiences/{recordId}': ['GET', 'PATCH', 'DELETE'],
+    '/v1/study/experiences/{recordId}/restore': ['POST'],
+    '/v1/study/sets/{setId}/apps/{appId}/builds': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/apps/{appId}/builds/{jobId}': ['GET'],
+    '/v1/study/sets/{setId}/apps/{appId}/versions': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/apps/{appId}/versions/{version}': ['GET'],
+    '/v1/study/sets/{setId}/assignments/{assignmentId}/submissions': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/assignments/{assignmentId}/submissions/{submissionId}': ['GET'],
     '/v1/study/sets/{setId}/files': ['GET', 'POST'],
     '/v1/study/sets/{setId}/files/{fileId}/content': ['GET'],
     '/v1/study/sets/{setId}/generations': ['GET', 'POST'],
@@ -50,6 +62,8 @@ STUDY_API_ROUTES = {
     '/v1/study/sets/{setId}/flashcard-decks/materialize': ['POST'],
     '/v1/study/sets/{setId}/flashcard-decks/{deckId}/cards': ['POST'],
     '/v1/study/sets/{setId}/flashcard-decks/{deckId}/cards/{cardId}': ['PATCH'],
+    '/v1/study/sets/{setId}/flashcard-favorites': ['GET'],
+    '/v1/study/sets/{setId}/flashcard-decks/{deckId}/cards/{cardId}/favorite': ['PUT', 'DELETE'],
     '/v1/study/sets/{setId}/flashcard-decks/{deckId}/sessions': ['POST'],
     '/v1/study/sets/{setId}/flashcard-decks/{deckId}/sessions/{sessionId}': ['GET'],
     '/v1/study/sets/{setId}/flashcard-decks/{deckId}/sessions/{sessionId}/reviews': ['POST'],
@@ -65,6 +79,8 @@ STUDY_API_ROUTES = {
     '/v1/study/calendar/conflicts': ['POST'],
     '/v1/study/sets/{setId}/plans': ['GET', 'POST'],
     '/v1/study/sets/{setId}/plans/{planId}': ['GET', 'PATCH'],
+    '/v1/study/sets/{setId}/plans/{planId}/units': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/plans/{planId}/units/{unitId}': ['PATCH'],
     '/v1/study/sets/{setId}/plans/{planId}/tasks': ['GET', 'POST'],
     '/v1/study/sets/{setId}/plans/{planId}/tasks/{taskId}': ['PATCH'],
     '/v1/study/sets/{setId}/plans/{planId}/tasks/{taskId}/evidence': ['GET', 'POST'],
@@ -85,6 +101,7 @@ STUDY_API_ROUTES = {
     '/v1/study/sets/{setId}/quizzes/{quizId}/attempts/{attemptId}/submit': ['POST'],
 }
 UUID_PATTERN = r'[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[1-8][0-9A-Fa-f]{3}-[89ABab][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}'
+VERSION_PATTERN = r'[1-9][0-9]{0,9}'  # The backend additionally checks the int32 upper bound.
 STUDY_API_BEGIN = '    # BEGIN StudyC authenticated data API'
 STUDY_API_END = '    # END StudyC authenticated data API'
 SECURITY_HEADERS = '''    add_header X-Content-Type-Options nosniff always;
@@ -136,6 +153,7 @@ def study_api_locations() -> str:
 
     routes = [STUDY_API_BEGIN,
               proxy_location('= /v1/study/sets', ['GET', 'POST'], 4),
+              proxy_location('= /v1/study/experiences', ['GET', 'POST'], 4, '512k'),
               proxy_location('= /v1/study/generation-usage', ['GET'], 4),
               proxy_location('= /v1/study/search', ['GET'], 4),
               proxy_location('= /v1/study/imports', ['POST'], 4, '2m'),
@@ -149,6 +167,8 @@ def study_api_locations() -> str:
               proxy_location('= /v1/study/calendar/task-event', ['GET'], 4),
               proxy_location('= /v1/study/calendar/conflicts', ['POST'], 4),
               '    location ^~ /v1/study/ {',
+              proxy_location(f'~ "^/v1/study/experiences/{UUID_PATTERN}$"', ['GET', 'PATCH', 'DELETE'], 8, '512k'),
+              proxy_location(f'~ "^/v1/study/experiences/{UUID_PATTERN}/restore$"', ['POST'], 8),
               proxy_location(f'~ "^/v1/study/calendar/events/{UUID_PATTERN}$"', ['GET', 'PATCH'], 8),
               proxy_location(f'~ "^/v1/study/trash/{UUID_PATTERN}$"', ['GET', 'PATCH'], 8),
               proxy_location(f'~ "^/v1/study/folders/{UUID_PATTERN}$"', ['GET', 'PATCH'], 8),
@@ -160,6 +180,15 @@ def study_api_locations() -> str:
                                    ('/folder', ['GET', 'PATCH'], ''),
                                    ('/materials', ['GET', 'POST'], '2m'),
                                    (f'/materials/{UUID_PATTERN}', ['GET', 'PATCH'], '2m'),
+                                   (f'/materials/{UUID_PATTERN}/versions', ['GET'], ''),
+                                   (f'/materials/{UUID_PATTERN}/versions/{VERSION_PATTERN}', ['GET'], ''),
+                                   (f'/materials/{UUID_PATTERN}/versions/{VERSION_PATTERN}/restore', ['POST'], ''),
+                                   (f'/apps/{UUID_PATTERN}/builds', ['GET', 'POST'], ''),
+                                   (f'/apps/{UUID_PATTERN}/builds/{UUID_PATTERN}', ['GET'], ''),
+                                   (f'/apps/{UUID_PATTERN}/versions', ['GET', 'POST'], ''),
+                                   (f'/apps/{UUID_PATTERN}/versions/{VERSION_PATTERN}', ['GET'], ''),
+                                   (f'/assignments/{UUID_PATTERN}/submissions', ['GET', 'POST'], '32k'),
+                                   (f'/assignments/{UUID_PATTERN}/submissions/{UUID_PATTERN}', ['GET'], ''),
                                    ('/files', ['GET', 'POST'], '8256k'),
                                    (f'/files/{UUID_PATTERN}/content', ['GET'], ''),
                                    ('/generations', ['GET', 'POST'], ''),
@@ -181,11 +210,15 @@ def study_api_locations() -> str:
                                    ('/flashcard-decks/materialize', ['POST'], '32k'),
                                    (f'/flashcard-decks/{UUID_PATTERN}/cards', ['POST'], '32k'),
                                    (f'/flashcard-decks/{UUID_PATTERN}/cards/{UUID_PATTERN}', ['PATCH'], '32k'),
+                                   ('/flashcard-favorites', ['GET'], ''),
+                                   (f'/flashcard-decks/{UUID_PATTERN}/cards/{UUID_PATTERN}/favorite', ['PUT', 'DELETE'], '1k'),
                                    (f'/flashcard-decks/{UUID_PATTERN}/sessions', ['POST'], '32k'),
                                    (f'/flashcard-decks/{UUID_PATTERN}/sessions/{UUID_PATTERN}', ['GET'], '32k'),
                                    (f'/flashcard-decks/{UUID_PATTERN}/sessions/{UUID_PATTERN}/reviews', ['POST'], '32k'),
                                    ('/plans', ['GET', 'POST'], ''),
                                    (f'/plans/{UUID_PATTERN}', ['GET', 'PATCH'], ''),
+                                   (f'/plans/{UUID_PATTERN}/units', ['GET', 'POST'], '32k'),
+                                   (f'/plans/{UUID_PATTERN}/units/{UUID_PATTERN}', ['PATCH'], '32k'),
                                    (f'/plans/{UUID_PATTERN}/tasks', ['GET', 'POST'], ''),
                                    (f'/plans/{UUID_PATTERN}/tasks/{UUID_PATTERN}', ['PATCH'], ''),
                                    (f'/plans/{UUID_PATTERN}/tasks/{UUID_PATTERN}/evidence', ['GET', 'POST'], ''),
@@ -276,7 +309,7 @@ def main() -> None:
                    'studyApiUpstream': '127.0.0.1:8790' if args.enable_study_api else None,
                    'studyApiEnabled': args.enable_study_api,
                    'studyApiRoutes': STUDY_API_ROUTES if args.enable_study_api else {},
-                   'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024} if args.enable_study_api else {}})
+                   'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024, 'experienceLocationBytes': 512 * 1024, 'planUnitLocationBytes': 32 * 1024, 'favoriteLocationBytes': 1024, 'assignmentSubmissionLocationBytes': 32 * 1024} if args.enable_study_api else {}})
     (args.output / 'review.json').write_text(json.dumps(review, indent=2) + '\n')
     (args.output / 'review.json').chmod(0o600)
     print(json.dumps({'reviewDirectory': str(args.output), 'status': review['status'], 'files': list(outputs)}))

@@ -7,9 +7,13 @@ import { createStudySet, createTextMaterial } from '../src/services/study-data.j
 import { openTestDb } from './database.js';
 
 async function restoreV3(db: Awaited<ReturnType<typeof openTestDb>>) {
+  await db.exec('DROP TRIGGER IF EXISTS studyc_material_version_capture ON study_materials; DROP FUNCTION IF EXISTS studyc_capture_material_version();');
   for (const migration of [...LEARNING_MIGRATIONS].reverse()) {
     for (const table of [...migration.tables].reverse()) await db.exec(`DROP TABLE IF EXISTS ${table} CASCADE`);
   }
+  await db.exec('DROP FUNCTION IF EXISTS studyc_material_version_immutable();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_mini_app_owner(); DROP FUNCTION IF EXISTS studyc_mini_app_immutable();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_assignment_submission_owner(); DROP FUNCTION IF EXISTS studyc_assignment_submission_immutable();');
   await db.exec(`DROP FUNCTION studyc_schedule_owner(); DROP FUNCTION studyc_chat_turn_immutable(); DELETE FROM studyc_schema_migrations WHERE version>=4;
     ALTER TABLE study_generation_jobs DROP CONSTRAINT study_generation_jobs_kind_check;
     ALTER TABLE study_generation_jobs ADD CONSTRAINT study_generation_jobs_kind_check CHECK(kind='study_outline');`);
@@ -109,6 +113,25 @@ describe('independent StudyC migration registry', () => {
       await checkMigrations(readonly);
       await db.exec('ALTER TABLE study_materials DROP CONSTRAINT study_materials_body_check');
       await expect(checkMigrations(readonly)).rejects.toThrow(/schema drift/);
+    } finally { await db.close(); }
+  });
+
+  it('rejects a disabled v16 material-history capture trigger without repairing it or rewriting history', async () => {
+    const db = await openTestDb();
+    try {
+      const history = await db.query('SELECT * FROM studyc_schema_migrations ORDER BY version');
+      const state = () => db.query<{ enabled: string }>(`SELECT tgenabled AS enabled FROM pg_trigger
+        WHERE tgrelid=to_regclass('study_materials') AND tgname='studyc_material_version_capture'`);
+      expect(await state()).toEqual([{ enabled: 'O' }]);
+
+      await db.exec('ALTER TABLE study_materials DISABLE TRIGGER studyc_material_version_capture');
+      await expect(checkMigrations(db)).rejects.toThrow('StudyC material history trigger drift');
+      await expect(migrate(db)).rejects.toThrow('StudyC material history trigger drift');
+      expect(await state()).toEqual([{ enabled: 'D' }]);
+      expect(await db.query('SELECT * FROM studyc_schema_migrations ORDER BY version')).toEqual(history);
+
+      await db.exec('ALTER TABLE study_materials ENABLE TRIGGER studyc_material_version_capture');
+      await expect(checkMigrations(db)).resolves.toBeUndefined();
     } finally { await db.close(); }
   });
 

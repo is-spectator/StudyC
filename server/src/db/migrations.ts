@@ -1,4 +1,8 @@
 import {IMPORT_TABLES,IMPORT_SQL} from './import-schema.js';
+import { EXPERIENCE_TABLES, EXPERIENCE_SQL, MATERIAL_VERSION_CAPTURE_BODY, MATERIAL_VERSION_IMMUTABLE_BODY, MATERIAL_VERSION_TRIGGER } from './experience-schema.js';
+import { PAGE_LEARNING_TABLES, PAGE_LEARNING_SQL } from './page-learning-schema.js';
+import { MINI_APP_TABLES, MINI_APP_SQL, MINI_APP_OWNER_BODY, MINI_APP_IMMUTABLE_BODY } from './mini-app-schema.js';
+import { ASSIGNMENT_TABLES, ASSIGNMENT_SQL, ASSIGNMENT_OWNER_BODY, ASSIGNMENT_IMMUTABLE_BODY } from './assignment-schema.js';
 import {COPY_TABLES,COPY_SQL} from './copy-schema.js';
 import {TRASH_TABLES,TRASH_SQL} from './trash-schema.js';
 import {FOLDER_TABLES,FOLDERS_SQL} from './folders-schema.js';
@@ -111,7 +115,11 @@ async function tableShape(q: Queryable, table: string) {
 }
 
 async function actualShape(q: Queryable) {
-  return { sets: await tableShape(q, 'study_sets'), materials: await tableShape(q, 'study_materials') };
+  const materials = await tableShape(q, 'study_materials');
+  // v16 fingerprints its approved additive history trigger separately. Keep the
+  // historical v1 projection unchanged rather than rewriting its fingerprint.
+  materials.triggers = materials.triggers.filter(trigger => trigger.function !== 'studyc_capture_material_version');
+  return { sets: await tableShape(q, 'study_sets'), materials };
 }
 
 async function fileShape(q: Queryable) {
@@ -170,7 +178,7 @@ async function verifyFileSchema(q: Transaction): Promise<string> {
   return hash(actual);
 }
 
-async function generationShape(q: Queryable, legacy = false, learningV4 = false) {
+async function generationShape(q: Queryable, legacy = false, learningV4 = false, learningV9 = false, learningV18 = false) {
   const [fn] = await q.query<{ body: string; security_definer: boolean; language: string; result: string }>(`SELECT p.prosrc AS body,
     p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result
     FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_generation_immutable()')`);
@@ -185,6 +193,14 @@ async function generationShape(q: Queryable, legacy = false, learningV4 = false)
   // v9 owns the expanded constraint fingerprint; retain the exact v4 projection.
   if (learningV4 && await exists(q,'study_notes')) for(const item of jobs.constraints) {
     if(item.contype==='c' && /\bkind\b/.test(item.definition)) item.definition="CHECK (kind = ANY (ARRAY['study_outline'::text, 'chat_answer'::text, 'flashcards'::text, 'quiz'::text]))";
+  }
+  // v18 widens only this CHECK. Preserve the historical v9 projection; v18
+  // separately fingerprints the exact new constraint, so drift remains visible.
+  if (learningV9 && await exists(q,'study_mini_app_builds')) for (const item of jobs.constraints) {
+    if (item.contype === 'c' && /\bkind\b/.test(item.definition)) item.definition="CHECK (kind = ANY (ARRAY['study_outline'::text, 'chat_answer'::text, 'flashcards'::text, 'quiz'::text, 'study_note'::text]))";
+  }
+  if (learningV18 && await exists(q,'study_assignment_submissions')) for (const item of jobs.constraints) {
+    if (item.contype === 'c' && /\bkind\b/.test(item.definition)) item.definition="CHECK (kind = ANY (ARRAY['study_outline'::text, 'chat_answer'::text, 'flashcards'::text, 'quiz'::text, 'study_note'::text, 'mini_app'::text]))";
   }
   return { jobs, attempts: await tableShape(q, 'study_generation_attempts'),
     budget: await tableShape(q, 'study_generation_daily_budget'), immutable: { ...fn, body: whitespace(fn.body) } };
@@ -231,17 +247,50 @@ export const LEARNING_MIGRATIONS = [
   { version: 13, name: 'studyc_trash', sql: TRASH_SQL, tables: TRASH_TABLES },
   { version: 14, name: 'studyc_content_copy', sql: COPY_SQL, tables: COPY_TABLES },
   { version: 15, name: 'studyc_local_import', sql: IMPORT_SQL, tables: IMPORT_TABLES },
+  { version: 16, name: 'studyc_page_experiences_and_material_history', sql: EXPERIENCE_SQL, tables: EXPERIENCE_TABLES },
+  { version: 17, name: 'studyc_card_favorites_and_plan_units', sql: PAGE_LEARNING_SQL, tables: PAGE_LEARNING_TABLES },
+  { version: 18, name: 'studyc_declarative_mini_app_versions', sql: MINI_APP_SQL, tables: MINI_APP_TABLES },
+  { version: 19, name: 'studyc_formal_assignment_submissions', sql: ASSIGNMENT_SQL, tables: ASSIGNMENT_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables) tables[table] = await tableShape(q, table);
+  if (migration.version === 16) {
+    const functions = [];
+    for (const [name, body] of [['studyc_capture_material_version', MATERIAL_VERSION_CAPTURE_BODY], ['studyc_material_version_immutable', MATERIAL_VERSION_IMMUTABLE_BODY]]) {
+      const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`, [name+'()']);
+      if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(body!)) throw new Error('StudyC material history function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    const capture = await q.query<{name:string;definition:string;enabled:string}>(`SELECT t.tgname AS name,t.tgenabled AS enabled,pg_get_triggerdef(t.oid,true) AS definition FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid=to_regclass('study_materials') AND p.proname='studyc_capture_material_version' AND NOT t.tgisinternal`);
+    if(capture.length!==1 || capture[0]!.name!==MATERIAL_VERSION_TRIGGER || capture[0]!.enabled!=='O') throw new Error('StudyC material history trigger drift');
+    return {tables,functions,capture};
+  }
   if (migration.version === 7) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_schedule_owner()')`);
     if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body)!==whitespace(SCHEDULE_OWNER_BODY)) throw new Error('StudyC schedule owner function drift');
     return {tables,ownerGuard:{...fn,body:whitespace(fn.body)}};
   }
-  if (migration.version === 9) return {tables,generations:await generationShape(q)};
+  if (migration.version === 9) return {tables,generations:await generationShape(q,false,false,true)};
+  if (migration.version === 18) {
+    const functions = [];
+    for (const [name, body] of [['studyc_mini_app_owner', MINI_APP_OWNER_BODY], ['studyc_mini_app_immutable', MINI_APP_IMMUTABLE_BODY]]) {
+      const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`, [name+'()']);
+      if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body)!==whitespace(body!)) throw new Error('StudyC Mini App function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return {tables,functions,generations:await generationShape(q,false,false,false,true)};
+  }
+  if (migration.version === 19) {
+    const functions = [];
+    for (const [name, body] of [['studyc_assignment_submission_owner', ASSIGNMENT_OWNER_BODY], ['studyc_assignment_submission_immutable', ASSIGNMENT_IMMUTABLE_BODY]]) {
+      const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`, [name+'()']);
+      if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body)!==whitespace(body!)) throw new Error('StudyC assignment submission function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return {tables,functions,generations:await generationShape(q)};
+  }
   if (migration.version !== 4) return { tables };
   const [fn] = await q.query<{ body: string; security_definer: boolean; language: string; result: string }>(`SELECT p.prosrc AS body,
     p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result

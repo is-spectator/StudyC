@@ -1,4 +1,8 @@
 import {registerImportRoutes} from './local-import.js';
+import {registerExperienceRoutes} from './experiences.js';
+import {registerMiniAppRoutes} from './mini-apps.js';
+import {registerAssignmentSubmissionRoutes} from './assignment-submissions.js';
+import {registerPageLearningRoutes} from './page-learning.js';
 import {registerCopyRoutes} from './content-copy.js';
 import {registerTrashRoutes} from './trash.js';
 import {registerFolderRoutes} from './folders.js';
@@ -101,6 +105,23 @@ export function createApp(db: Db, options: AppOptions) {
   app.use('/v1/study/*', requireStudySession(options.sessionFetch));
   app.use('/v1/study/*', async (c, next) => {
     const path = c.req.path;
+    const favoritesRead = /^\/v1\/study\/sets\/[^/]+\/flashcard-favorites$/.test(path);
+    const favoriteMutation = /^\/v1\/study\/sets\/[^/]+\/flashcard-decks\/[^/]+\/cards\/[^/]+\/favorite$/.test(path);
+    const unitsCollection = /^\/v1\/study\/sets\/[^/]+\/plans\/[^/]+\/units$/.test(path);
+    const unitDetail = /^\/v1\/study\/sets\/[^/]+\/plans\/[^/]+\/units\/[^/]+$/.test(path);
+    if ((favoritesRead && c.req.method !== 'GET') || (favoriteMutation && !['PUT','DELETE'].includes(c.req.method)) || (unitsCollection && !['GET','POST'].includes(c.req.method)) || (unitDetail && c.req.method !== 'PATCH')) return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
+    const experienceCollection = path === '/v1/study/experiences';
+    const miniAppCollection = /^\/v1\/study\/sets\/[^/]+\/apps\/[^/]+\/(?:builds|versions)$/.test(path);
+    const miniAppDetail = /^\/v1\/study\/sets\/[^/]+\/apps\/[^/]+\/(?:builds|versions)\/[^/]+$/.test(path);
+    if ((miniAppCollection && !['GET','POST'].includes(c.req.method)) || (miniAppDetail && c.req.method !== 'GET')) return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
+    const assignmentSubmissionCollection = /^\/v1\/study\/sets\/[^/]+\/assignments\/[^/]+\/submissions$/.test(path);
+    const assignmentSubmissionDetail = /^\/v1\/study\/sets\/[^/]+\/assignments\/[^/]+\/submissions\/[^/]+$/.test(path);
+    if ((assignmentSubmissionCollection && !['GET','POST'].includes(c.req.method)) || (assignmentSubmissionDetail && c.req.method !== 'GET')) return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
+    const experienceDetail = /^\/v1\/study\/experiences\/[^/]+$/.test(path);
+    const experienceRestore = /^\/v1\/study\/experiences\/[^/]+\/restore$/.test(path);
+    const materialVersionRead = /^\/v1\/study\/sets\/[^/]+\/materials\/[^/]+\/versions(?:\/[^/]+)?$/.test(path);
+    const materialVersionRestore = /^\/v1\/study\/sets\/[^/]+\/materials\/[^/]+\/versions\/[^/]+\/restore$/.test(path);
+    if ((experienceCollection && !['GET','POST'].includes(c.req.method)) || (experienceDetail && !['GET','PATCH','DELETE'].includes(c.req.method)) || (experienceRestore && c.req.method !== 'POST') || (materialVersionRead && c.req.method !== 'GET') || (materialVersionRestore && c.req.method !== 'POST')) return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     const collection = /^\/v1\/study\/sets(?:\/[^/]+\/(?:materials|files))?$/.test(path);
     const detail = /^\/v1\/study\/sets\/[^/]+\/materials\/[^/]+$/.test(path);
     const setDetail = /^\/v1\/study\/sets\/[^/]+$/.test(path);
@@ -156,6 +177,10 @@ export function createApp(db: Db, options: AppOptions) {
     await next();
   });
   registerStudyRoutes(app, db, limits);
+  registerExperienceRoutes(app, db, limits);
+  registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
+  registerAssignmentSubmissionRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
+  registerPageLearningRoutes(app, db, limits);
   registerGenerationRoutes(app, options.generationStore, limits);
   registerChatRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerFlashcardRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

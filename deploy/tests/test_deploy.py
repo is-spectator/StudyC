@@ -71,6 +71,30 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 collect(root)
 
+    def test_static_package_keeps_the_hashed_mini_app_runtime_and_styles(self):
+        # Vite emits these fixed resources alongside ordinary chunks. Packaging
+        # must retain both files byte-for-byte without a separate runtime copy.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dist = root / 'dist'
+            (dist / 'assets').mkdir(parents=True)
+            files = {
+                'index.html': b'<html><script src="/assets/main-abcd.js"></script></html>',
+                'assets/main-abcd.js': b'const runtime="/assets/mini-app-runtime-abcd.js"; const css="/assets/mini-app-runtime-efgh.css";',
+                'assets/mini-app-runtime-abcd.js': b'// fixed trusted runtime\ndocument.getElementById("app").textContent="fixture";',
+                'assets/mini-app-runtime-efgh.css': b'.mini-app { color: #23251d; }',
+            }
+            for name, data in files.items():
+                (dist / name).write_bytes(data)
+            argv = ['package-release.py', '--dist', str(dist), '--output', str(root / 'candidate'), '--auth-reviewed']
+            with patch.object(sys, 'argv', argv), redirect_stdout(io.StringIO()):
+                module('package-release').main()
+            archives = list((root / 'candidate').glob('*.tar.gz'))
+            self.assertEqual(len(archives), 1)
+            manifest, packaged = read_archive(archives[0])
+            self.assertEqual(packaged, files)
+            self.assertEqual(manifest['fileCount'], 4)
+
     def test_merge_preserves_existing_origins_and_never_returns_other_config(self):
         result = origins.merge('AN_UNRELATED_FIELD=not-for-output\nWEB_ALLOWED_ORIGINS="https://clyna.ai,https://www.clyna.ai"\n')
         self.assertEqual(result, 'WEB_ALLOWED_ORIGINS=https://clyna.ai,https://www.clyna.ai,https://study.clyna.ai,https://planplan.clyna.ai\n')
@@ -123,13 +147,17 @@ class ReleaseChecks(unittest.TestCase):
                     self.assertIn('proxy_pass http://127.0.0.1:8789;', auth_location)
                     self.assertNotIn('127.0.0.1:8790', auth_location)
                 self.assertEqual(text.count('proxy_pass http://127.0.0.1:8789;'), len(renderer.AUTH_METHODS))
-                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 67 if enabled else 0)
+                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 83 if enabled else 0)
                 if enabled:
-                    self.assertEqual(len(review['studyApiRoutes']), 67)
+                    self.assertEqual(len(review['studyApiRoutes']), 83)
                     self.assertEqual(text.count('client_max_body_size 2m;'), 3)
                     self.assertEqual(text.count('client_max_body_size 8256k;'), 1)
-                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 92)
+                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 116)
                     self.assertEqual(review['studyApiBodyLimits']['flashcardLocationBytes'], 32 * 1024)
+                    self.assertEqual(review['studyApiBodyLimits']['experienceLocationBytes'], 512 * 1024)
+                    self.assertEqual(review['studyApiBodyLimits']['planUnitLocationBytes'], 32 * 1024)
+                    self.assertEqual(review['studyApiBodyLimits']['favoriteLocationBytes'], 1024)
+                    self.assertEqual(review['studyApiBodyLimits']['assignmentSubmissionLocationBytes'], 32 * 1024)
                 planplan = (output / 'clyna-planplan-alias.conf').read_bytes()
                 self.assertIn(b'proxy_pass http://127.0.0.1:8789;', planplan)
                 self.assertNotIn(b'127.0.0.1:8790', planplan)
@@ -142,7 +170,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertIn('location ^~ /v1/study/ {', locations)
         self.assertIn('location ~ ^/v1/study/ { return 404; }', locations)
         patterns = re.findall(r'location ~ "([^"]+)"', locations)
-        self.assertEqual(len(patterns), 54)
+        self.assertEqual(len(patterns), 69)
         uuid = '3f623e5a-1111-4111-8111-111111111111'
         base = '/v1/study/sets/' + uuid
         valid = [base + '/copy-preview', '/v1/study/trash/' + uuid, '/v1/study/folders/' + uuid, '/v1/study/folders/' + uuid + '/remove', '/v1/study/folders/' + uuid + '/sets', '/v1/study/folders/unfiled/sets', base + '/folder', '/v1/study/calendar/events/' + uuid, base, base + '/materials', base + '/materials/' + uuid.upper(), base + '/files', base + '/files/' + uuid + '/content',
@@ -170,7 +198,14 @@ class ReleaseChecks(unittest.TestCase):
                  base + '/quizzes', base + '/quizzes/' + uuid, base + '/quizzes/' + uuid + '/attempts',
                  base + '/quizzes/' + uuid + '/attempts/' + uuid,
                  base + '/quizzes/' + uuid + '/attempts/' + uuid + '/answers',
-                 base + '/quizzes/' + uuid + '/attempts/' + uuid + '/submit']
+                 base + '/quizzes/' + uuid + '/attempts/' + uuid + '/submit',
+                 '/v1/study/experiences/' + uuid, '/v1/study/experiences/' + uuid + '/restore',
+                 base + '/materials/' + uuid + '/versions', base + '/materials/' + uuid + '/versions/1', base + '/materials/' + uuid + '/versions/2147483647/restore',
+                 base + '/flashcard-favorites', base + '/flashcard-decks/' + uuid + '/cards/' + uuid + '/favorite',
+                 base + '/plans/' + uuid + '/units', base + '/plans/' + uuid + '/units/' + uuid,
+                 base + '/apps/' + uuid + '/builds', base + '/apps/' + uuid + '/builds/' + uuid,
+                 base + '/apps/' + uuid + '/versions', base + '/apps/' + uuid + '/versions/1',
+                 base + '/assignments/' + uuid + '/submissions', base + '/assignments/' + uuid + '/submissions/' + uuid]
         matched = set()
         for path in valid:
             indices = [i for i, pattern in enumerate(patterns) if re.fullmatch(pattern, path)]
@@ -196,22 +231,38 @@ class ReleaseChecks(unittest.TestCase):
                      base + '/quizzes/', base + '/quizzes/not-a-uuid', base + '/quizzes/' + uuid + '/attempts/not-a-uuid',
                      base + '/quizzes/' + uuid + '/attempts/' + uuid + '/answers/extra',
                      base + '/quizzes/' + uuid + '/attempts/' + uuid + '/submit/extra',
-                     base + '/quizzes/' + uuid + '/answers']:
+                     base + '/quizzes/' + uuid + '/answers',
+                     '/v1/study/experiences/not-a-uuid', '/v1/study/experiences/' + uuid + '/restore/extra',
+                     base + '/materials/' + uuid + '/versions/0', base + '/materials/' + uuid + '/versions/01',
+                     base + '/materials/' + uuid + '/versions/-1', base + '/materials/' + uuid + '/versions/12345678901',
+                     base + '/materials/' + uuid + '/versions/1/delete',
+                     base + '/flashcard-favorites/extra', base + '/flashcard-decks/' + uuid + '/cards/' + uuid + '/favorite/extra',
+                     base + '/plans/' + uuid + '/units/not-a-uuid', base + '/plans/' + uuid + '/units/' + uuid + '/delete',
+                     base + '/apps/' + uuid + '/builds/not-a-uuid', base + '/apps/' + uuid + '/builds/' + uuid + '/retry',
+                     base + '/apps/' + uuid + '/versions/0', base + '/apps/' + uuid + '/versions/01',
+                     base + '/apps/' + uuid + '/versions/1/run', base + '/apps/' + uuid + '/source',
+                     base + '/assignments/not-a-uuid/submissions', base + '/assignments/' + uuid + '/submissions/not-a-uuid',
+                     base + '/assignments/' + uuid + '/submissions/' + uuid + '/submit', base + '/assignments/' + uuid + '/grade',
+                     '/v1/study/admin', '/v1/planplan/apps/' + uuid]:
             self.assertFalse(any(re.fullmatch(pattern, path) for pattern in patterns), path)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 15)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 20)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH)$) { return 405; }'), 10)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 21)
-        self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 19)
-        self.assertEqual(locations.count('if ($request_method !~ ^(PATCH)$) { return 405; }'), 2)
-        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 67)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 27)
+        self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 21)
+        self.assertEqual(locations.count('if ($request_method !~ ^(PATCH)$) { return 405; }'), 3)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH|DELETE)$) { return 405; }'), 1)
+        self.assertEqual(locations.count('if ($request_method !~ ^(PUT|DELETE)$) { return 405; }'), 1)
+        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 83)
         self.assertIn('location = /v1/study/generation-usage {', locations)
         self.assertIn('location = /v1/study/search {', locations)
         self.assertIn('location = /v1/study/folders {', locations)
         for path in ['settings', 'events', 'time-options', 'task-event', 'conflicts']:
             self.assertIn('location = /v1/study/calendar/' + path + ' {', locations)
         self.assertEqual(locations.count('client_max_body_size 8256k;'), 1)
-        self.assertEqual(locations.count('client_max_body_size 32k;'), 14)
+        self.assertEqual(locations.count('client_max_body_size 32k;'), 17)
         self.assertEqual(locations.count('client_max_body_size 256k;'), 2)
+        self.assertEqual(locations.count('client_max_body_size 512k;'), 2)
+        self.assertEqual(locations.count('client_max_body_size 1k;'), 1)
         self.assertNotIn('client_max_body_size client_max_body_size', locations)
         self.assertNotIn('127.0.0.1:8789', locations)
         for directive in ['proxy_set_header Host $http_host;', 'proxy_set_header Origin $http_origin;',
@@ -219,7 +270,52 @@ class ReleaseChecks(unittest.TestCase):
                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
                           'proxy_cache off;', 'proxy_no_cache 1;', 'proxy_next_upstream off;',
                           'proxy_hide_header Cache-Control;']:
-            self.assertEqual(locations.count(directive), 67)
+            self.assertEqual(locations.count(directive), 83)
+
+    def test_new_page_api_allowlist_matches_only_the_reviewed_methods_and_body_limits(self):
+        uuid = '3f623e5a-1111-4111-8111-111111111111'
+        base = '/v1/study/sets/' + uuid
+        expected = {
+            '/v1/study/experiences': (['GET', 'POST'], '512k'),
+            '/v1/study/experiences/' + uuid: (['GET', 'PATCH', 'DELETE'], '512k'),
+            '/v1/study/experiences/' + uuid + '/restore': (['POST'], None),
+            base + '/materials/' + uuid + '/versions': (['GET'], None),
+            base + '/materials/' + uuid + '/versions/1': (['GET'], None),
+            base + '/materials/' + uuid + '/versions/1/restore': (['POST'], None),
+            base + '/flashcard-favorites': (['GET'], None),
+            base + '/flashcard-decks/' + uuid + '/cards/' + uuid + '/favorite': (['PUT', 'DELETE'], '1k'),
+            base + '/plans/' + uuid + '/units': (['GET', 'POST'], '32k'),
+            base + '/plans/' + uuid + '/units/' + uuid: (['PATCH'], '32k'),
+            base + '/apps/' + uuid + '/builds': (['GET', 'POST'], None),
+            base + '/apps/' + uuid + '/builds/' + uuid: (['GET'], None),
+            base + '/apps/' + uuid + '/versions': (['GET', 'POST'], None),
+            base + '/apps/' + uuid + '/versions/1': (['GET'], None),
+            base + '/assignments/' + uuid + '/submissions': (['GET', 'POST'], '32k'),
+            base + '/assignments/' + uuid + '/submissions/' + uuid: (['GET'], None),
+        }
+        locations = renderer.study_api_locations()
+        blocks = re.findall(r'location (?:= (\S+)|~ "([^"]+)") \{\n(.*?)\n[ ]+\}', locations, re.S)
+        for path, (methods, body_limit) in expected.items():
+            matched = [body for exact, pattern, body in blocks if exact == path or pattern and re.fullmatch(pattern, path)]
+            self.assertEqual(len(matched), 1, path)
+            block = matched[0]
+            allowed = re.search(r'if \(\$request_method !~ \^\(([^)]+)\)\$\)', block).group(1).split('|')
+            self.assertEqual(allowed, methods, path)
+            size = re.search(r'client_max_body_size (\S+);', block)
+            self.assertEqual(size.group(1) if size else None, body_limit, path)
+            self.assertIn('proxy_pass http://127.0.0.1:8790;', block)
+            self.assertNotIn('127.0.0.1:8789', block)
+        # The published review list and every generated proxy location must agree
+        # in both directions, including exact methods rather than route counts only.
+        used = set()
+        for template, methods in renderer.STUDY_API_ROUTES.items():
+            path = re.sub(r'\{([^}]+)\}', lambda match: '1' if match.group(1) == 'version' else '0' if match.group(1) == 'questionIndex' else uuid, template)
+            candidates = [(index, body) for index, (exact, pattern, body) in enumerate(blocks) if exact == path or pattern and re.fullmatch(pattern, path)]
+            self.assertEqual(len(candidates), 1, template)
+            index, block = candidates[0]
+            self.assertEqual(re.search(r'if \(\$request_method !~ \^\(([^)]+)\)\$\)', block).group(1).split('|'), methods, template)
+            used.add(index)
+        self.assertEqual(used, set(range(len(blocks))))
 
     def test_study_api_surgical_insertion_preserves_existing_config_and_guards_duplicates(self):
         original = '''server { server_name study.clyna.ai; }

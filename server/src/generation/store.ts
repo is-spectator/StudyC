@@ -4,6 +4,8 @@ import type { Db, Queryable, Transaction } from '../db/db.js';
 import { requireActiveUser } from '../services/identity.js';
 import { validateProviderConfig } from './provider.js';
 import { normalizeConfig, PROMPTS } from './kinds.js';
+import { rawFromMiniAppDocument, validateMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
+import { validateAssignmentGradeResult } from './assignment-grade.js';
 import { GenerationError, MAX_SOURCES, MAX_SOURCE_BYTES, NOT_SENT_USAGE, UNKNOWN_USAGE,
   type ClaimedGeneration, type GenerationInput, type GenerationOutcome, type GenerationPolicy,
   type GenerationProviderConfig, type GenerationSnapshot, type GenerationStatus, type GenerationUsage, type GenerationKind, type GenerationResult } from './types.js';
@@ -254,6 +256,18 @@ export class GenerationStore {
       if (existing.job_id !== job.id || existing.request_kind !== 'retry') throw new GenerationError('idempotency_conflict', '该请求标识已用于其他生成操作。');
       return { job: await this.present(q, job), replayed: true };
     }
+    if (job.kind === 'mini_app') {
+      // The generic retry endpoint must not spend quota for an archived app.
+      // Cancellation remains available to clean up an existing queued attempt.
+      const [app] = await q.query(`SELECT e.id FROM study_mini_app_builds b JOIN study_experiences e ON e.id=b.app_id
+        WHERE b.job_id=$1 AND b.user_id=$2 AND b.study_set_id=$3 AND e.user_id=$2 AND e.study_set_id=$3 AND e.kind='app' AND e.archived_at IS NULL FOR SHARE OF e`, [job.id, user, set]);
+      if (!app) throw missing();
+    }
+    if (job.kind === 'assignment_grade') {
+      const [assignment] = await q.query(`SELECT e.id FROM study_assignment_submissions s JOIN study_experiences e ON e.id=s.assignment_id
+        WHERE s.job_id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND e.user_id=$2 AND e.study_set_id=$3 AND e.kind='assignment' AND e.archived_at IS NULL FOR SHARE OF e`, [job.id, user, set]);
+      if (!assignment) throw missing();
+    }
     if (!this.providerConfig) throw unavailable();
     const attempts = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE job_id=$1 ORDER BY number', [job.id]);
     if (!['failed', 'cancelled', 'interrupted'].includes(job.status) || attempts.some(attempt => ['queued', 'running'].includes(attempt.status))
@@ -378,6 +392,16 @@ export class GenerationStore {
   private matchesResult(job: JobRow, result: GenerationResult | null): boolean {
     if (!result || result.schemaVersion !== 1) return false;
     const config = job.input_snapshot.config;
+    if (job.kind === 'assignment_grade') {
+      try { validateAssignmentGradeResult(result, job.input_snapshot); return true; } catch { return false; }
+    }
+    if (job.kind === 'mini_app') {
+      try {
+        const document = validateMiniAppDocument(result);
+        const checked = validateMiniAppOutput(JSON.stringify(rawFromMiniAppDocument(document)), job.input_snapshot);
+        return JSON.stringify(document) === JSON.stringify(checked);
+      } catch { return false; }
+    }
     if (job.kind === 'study_outline') return 'points' in result && 'pointCount' in config && result.points.length === config.pointCount;
     if (job.kind === 'study_note') return 'sections' in result && 'sectionCount' in config && result.sections.length === config.sectionCount;
     if (job.kind === 'flashcards') return 'cards' in result && 'cardCount' in config && result.cards.length === config.cardCount;
