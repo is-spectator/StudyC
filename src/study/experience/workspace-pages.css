@@ -31,7 +31,7 @@
 .reading-controls { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; font-size:11px; color:#928c7f; }
 .reading-controls>span { margin-right:auto; }.reading-progress { height:3px; background:#e7e4d8; margin:19px 0 0; }
 .reading-progress>span { display:block; height:100%; background:#a8be75; }
-.reading-article { max-width:860px; margin:30px auto 0; max-height:65vh; overflow:auto; padding:0 20px 90px; scroll-behavior:smooth; }
+.reading-article { max-width:860px; margin:30px auto 0; max-height:65vh; overflow:auto; padding:0 20px 90px; scroll-behavior:auto; }
 .reading-article .note-markdown { font:15px/2.1 Inter,'PingFang SC',sans-serif; color:#37382e; overflow-wrap:anywhere; }
 .reading-article .note-markdown h2,.reading-article .note-markdown h3 { font-family:var(--serif); line-height:1.7; margin:28px 0 15px; }
 .reading-article p { margin:0 0 23px; white-space:pre-wrap; }

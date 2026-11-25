@@ -31,6 +31,10 @@ test('unsupported cloud tools have explicit unavailable routes and retain their 
   assert.deepEqual(parseStudyRoute('/platform/calendar'), { kind: 'calendar' });
   assert.deepEqual(parseStudyRoute('/platform/local-data'), { kind: 'local-data' });
 });
+test('the account review center is addressable without inventing a learning set',()=>{
+  assert.deepEqual(parseStudyRoute('/platform/review-center?filter=resumable'),{kind:'review-center'});
+  assert.deepEqual(parseStudyRoute('/platform/review-center/unknown'),{kind:'not-found'});
+});
 test('malformed and external paths never become a fallback learning set', () => {
   for (const path of ['/platform/studyset/not-an-id', `/platform/studyset/${a}/material/main`, `//evil.test/platform/studyset/${a}`, 'https://evil.test/platform', `/platform/studyset/${a}/unknown`, `/platform/studyset/${a}/constructor`, `/platform/studyset/${a}/__proto__`, '/platform\\studysets', '/platform/studyset/%31bad']) {
     assert.deepEqual(parseStudyRoute(path), { kind: 'not-found' });

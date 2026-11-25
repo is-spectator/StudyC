@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
-  Clock3,
   Edit3,
   FileText,
   Grid2X2,
@@ -31,6 +30,7 @@ import { useDraftGuard } from "../organization/useDraftGuard";
 import { useOrganization } from "../organization/useOrganization";
 import OrganizationStatus from "../organization/OrganizationStatus";
 import MiniAppBuilder from "./MiniAppBuilder";
+import CloudMatchGame from "./CloudMatchGame";
 import { createMiniAppApi } from "./mini-app-api";
 import { studySetPath } from "../routes";
 import {
@@ -410,11 +410,15 @@ function InteractiveWorkspace({
           ) : null}
           {kind === "game" ? (
             view === "run" ? (
-              <MatchGame
-                key={current.id + ":" + current.version}
-                pairs={current.data.pairs as Pair[]}
+              current.studySetId ? <CloudMatchGame
+                key={current.id}
+                gameId={current.id}
+                studySetId={current.studySetId}
+                gameVersion={current.version}
                 title={current.title}
-              />
+                path={path}
+                onNavigate={navigate}
+              /> : <p role="alert">请将游戏保存到一个学习集后再开始云端对局。</p>
             ) : (
               <>
                 <div className="interactive-object-intro">
@@ -2259,173 +2263,6 @@ function PluginDetail({
         </p>
       </section>
     </div>
-  );
-}
-
-function shuffled<T>(items: T[]) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [result[index], result[other]] = [result[other]!, result[index]!];
-  }
-  return result;
-}
-function MatchGame({ pairs, title }: { pairs: Pair[]; title: string }) {
-  const [cards, setCards] = useState(() =>
-      shuffled(
-        pairs.flatMap((pair, index) => [
-          { id: index + ":term", pair: index, text: pair.term },
-          { id: index + ":definition", pair: index, text: pair.definition },
-        ]),
-      ),
-    ),
-    [chosen, setChosen] = useState<string[]>([]),
-    [matched, setMatched] = useState<number[]>([]),
-    [attempts, setAttempts] = useState(0),
-    [wrong, setWrong] = useState(false),
-    [started, setStarted] = useState<number | null>(null),
-    [elapsed, setElapsed] = useState(0),
-    [announcement, setAnnouncement] = useState("选择两张互相对应的卡片。");
-  const lock = useRef(false),
-    delay = useRef<ReturnType<typeof setTimeout> | null>(null),
-    startedRef = useRef<number | null>(null);
-  const complete = matched.length === pairs.length;
-  useEffect(() => {
-    if (!started || complete) return;
-    const tick = setInterval(() => setElapsed(Date.now() - started), 250);
-    return () => clearInterval(tick);
-  }, [started, complete]);
-  useEffect(
-    () => () => {
-      if (delay.current) clearTimeout(delay.current);
-    },
-    [],
-  );
-  function pick(id: string) {
-    const card = cards.find((item) => item.id === id);
-    if (
-      !card ||
-      lock.current ||
-      chosen.includes(id) ||
-      matched.includes(card.pair) ||
-      complete
-    )
-      return;
-    if (!startedRef.current) {
-      startedRef.current = Date.now();
-      setStarted(startedRef.current);
-    }
-    if (!chosen.length) {
-      setChosen([id]);
-      return;
-    }
-    const first = cards.find((item) => item.id === chosen[0])!;
-    setChosen([first.id, id]);
-    setAttempts((value) => value + 1);
-    if (first.pair === card.pair) {
-      const next = [...matched, card.pair];
-      setMatched(next);
-      setChosen([]);
-      setAnnouncement(
-        next.length === pairs.length
-          ? `全部 ${pairs.length} 对已完成。`
-          : "配对正确。继续下一组。",
-      );
-      if (next.length === pairs.length && startedRef.current)
-        setElapsed(Date.now() - startedRef.current);
-    } else {
-      lock.current = true;
-      setWrong(true);
-      setAnnouncement("这两张还不对应，再试一次。");
-      delay.current = setTimeout(() => {
-        setChosen([]);
-        setWrong(false);
-        lock.current = false;
-        delay.current = null;
-      }, 750);
-    }
-  }
-  function replay() {
-    if (delay.current) clearTimeout(delay.current);
-    delay.current = null;
-    lock.current = false;
-    startedRef.current = null;
-    setCards(
-      shuffled(
-        pairs.flatMap((pair, index) => [
-          { id: index + ":term", pair: index, text: pair.term },
-          { id: index + ":definition", pair: index, text: pair.definition },
-        ]),
-      ),
-    );
-    setChosen([]);
-    setMatched([]);
-    setAttempts(0);
-    setWrong(false);
-    setStarted(null);
-    setElapsed(0);
-    setAnnouncement("新的一轮，选择两张互相对应的卡片。");
-  }
-  return (
-    <section className="interactive-match-game">
-      <header>
-        <div>
-          <small>知识配对</small>
-          <h1>{title}</h1>
-        </div>
-        <button className="btn" onClick={replay}>
-          <RotateCcw size={15} />
-          重新开始
-        </button>
-      </header>
-      <div className="interactive-game-stats">
-        <span>
-          <Clock3 size={16} />
-          {(elapsed / 1000).toFixed(1)} 秒
-        </span>
-        <span>
-          {matched.length} / {pairs.length} 对
-        </span>
-        <span>{attempts} 次配对尝试</span>
-      </div>
-      <p className="interactive-game-feedback" role="status" aria-live="polite">
-        {announcement}
-      </p>
-      {complete ? (
-        <div className="interactive-game-result">
-          <span>
-            <Check size={35} />
-          </span>
-          <h2>全部配对完成</h2>
-          <p>
-            完成 {matched.length} 对 · 尝试 {attempts} 次 · 配对正确率{" "}
-            {attempts ? Math.round((100 * matched.length) / attempts) : 0}%
-          </p>
-          <button className="btn btn-black" onClick={replay}>
-            <RotateCcw size={16} />
-            再玩一轮
-          </button>
-        </div>
-      ) : null}
-      <div className="interactive-match-board">
-        {cards.map((card) => (
-          <button
-            key={card.id}
-            className={`${chosen.includes(card.id) ? "is-selected" : ""} ${matched.includes(card.pair) ? "is-matched" : ""} ${wrong && chosen.includes(card.id) ? "is-wrong" : ""}`}
-            disabled={matched.includes(card.pair) || complete}
-            aria-pressed={chosen.includes(card.id)}
-            aria-label={card.text}
-            onClick={() => pick(card.id)}
-          >
-            {matched.includes(card.pair) ? <Check size={20} /> : null}
-            <span>{card.text}</span>
-          </button>
-        ))}
-      </div>
-      <p className="interactive-footnote">
-        从第一次点击开始计时。成绩只统计本轮实际配对，重开页面会开始新一轮。
-      </p>
-    </section>
   );
 }
 

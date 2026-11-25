@@ -1,4 +1,4 @@
-export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade';
+export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade' | 'read_article';
 export type Language = 'zh-CN' | 'en';
 export interface OutlineConfig { language: Language; pointCount: number }
 export interface ChatConfig { language: Language; question: string; history: { question: string; answer: string }[] }
@@ -20,7 +20,9 @@ export interface RubricItem { id: string; description: string; maxPoints: number
 export interface AssignmentGradeConfig { language: Language; submission: string; rubric: RubricItem[] }
 export interface AssignmentGradeItem { id: string; score: number; feedback: string; submissionEvidence: {quote: string; start: number; end: number}; citations: GenerationCitation[] }
 export interface AssignmentGradeResult { schemaVersion: 1; items: AssignmentGradeItem[]; totalScore: number; maxScore: number; summary: string }
-export type GenerationConfig = OutlineConfig | ChatConfig | FlashcardConfig | QuizConfig | NoteConfig | MiniAppConfig | AssignmentGradeConfig;
+export interface ReadArticleConfig { language: Language; request: string; sectionCount: number }
+export interface ReadArticleResult { schemaVersion: 1; title: string; sections: {heading:string;paragraphs:{text:string;citations:GenerationCitation[]}[]}[] }
+export type GenerationConfig = OutlineConfig | ChatConfig | FlashcardConfig | QuizConfig | NoteConfig | MiniAppConfig | AssignmentGradeConfig | ReadArticleConfig;
 export type GenerationStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 export interface GenerationInput {
   clientRequestId: string;
@@ -41,7 +43,7 @@ export interface SourceSnapshot {
 }
 export interface GenerationSnapshot {
   schemaVersion: 1;
-  promptVersion: 'study-outline-v1' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1';
+  promptVersion: 'study-outline-v1' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1';
   sources: SourceSnapshot[];
   config: GenerationInput['config'];
 }
@@ -88,7 +90,7 @@ export interface FlashcardResult { schemaVersion: 1; title: string; cards: { fro
 export interface QuizQuestion { type: 'single_choice' | 'true_false'; prompt: string; options: string[]; answerIndex: number; explanation: string; citations: GenerationCitation[] }
 export interface QuizResult { schemaVersion: 1; title: string; questions: QuizQuestion[] }
 export interface NoteResult { schemaVersion: 1; title: string; sections: { heading: string; body: string; citations: GenerationCitation[] }[] }
-export type GenerationResult = OutlineResult | ChatResult | FlashcardResult | QuizResult | NoteResult | MiniAppDocument | AssignmentGradeResult;
+export type GenerationResult = OutlineResult | ChatResult | FlashcardResult | QuizResult | NoteResult | MiniAppDocument | AssignmentGradeResult | ReadArticleResult;
 export interface GenerationUsage {
   state: 'reported' | 'unknown' | 'not_sent';
   inputTokens: number | null;

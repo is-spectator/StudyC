@@ -1,8 +1,9 @@
 import { validateMiniAppDocument } from './mini-app.js';
 import { validateAssignmentGradeConfig } from './assignment-grade.js';
+import { validateReadArticleConfig } from './read-article.js';
 import { GenerationError, type GenerationConfig, type GenerationKind, type GenerationSnapshot } from './types.js';
 export const PROMPTS: Record<GenerationKind, GenerationSnapshot['promptVersion']> = {
-  study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1', mini_app: 'mini-app-v1', assignment_grade: 'assignment-grade-v1',
+  study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1', mini_app: 'mini-app-v1', assignment_grade: 'assignment-grade-v1', read_article:'read-article-v1',
 };
 export const snapshotKind = (snapshot: GenerationSnapshot): GenerationKind | undefined =>
   (Object.keys(PROMPTS) as GenerationKind[]).find(kind => PROMPTS[kind] === snapshot.promptVersion);
@@ -14,7 +15,8 @@ export function normalizeConfig(kind: GenerationKind, value: GenerationConfig): 
   if (kind === 'assignment_grade') {
     try { return validateAssignmentGradeConfig(value); } catch { throw invalid(); }
   }
-  if (kind === 'mini_app' && 'request' in value && keys('request','theme','font','baseDocument')
+  if (kind === 'read_article') { try { return validateReadArticleConfig(value); } catch { throw invalid(); } }
+  if (kind === 'mini_app' && 'baseDocument' in value && keys('request','theme','font','baseDocument')
     && typeof value.request === 'string' && value.request.trim() && value.request.length <= 2000 && !/[\u0000\uD800-\uDFFF]/u.test(value.request)
     && ['cream','teal','purple'].includes(value.theme) && ['sans','serif'].includes(value.font)) {
     try { return { language:value.language, request:value.request, theme:value.theme, font:value.font,

@@ -2,6 +2,9 @@ import {registerImportRoutes} from './local-import.js';
 import {registerExperienceRoutes} from './experiences.js';
 import {registerMiniAppRoutes} from './mini-apps.js';
 import {registerAssignmentSubmissionRoutes} from './assignment-submissions.js';
+import {registerReviewCenterRoutes} from './review-center.js';
+import {registerMatchSessionRoutes} from './match-sessions.js';
+import {registerReadingBuildRoutes} from './reading-builds.js';
 import {registerPageLearningRoutes} from './page-learning.js';
 import {registerCopyRoutes} from './content-copy.js';
 import {registerTrashRoutes} from './trash.js';
@@ -105,6 +108,14 @@ export function createApp(db: Db, options: AppOptions) {
   app.use('/v1/study/*', requireStudySession(options.sessionFetch));
   app.use('/v1/study/*', async (c, next) => {
     const path = c.req.path;
+    if ((path === '/v1/study/review-center' || path === '/v1/study/review-center/decks') && c.req.method !== 'GET') return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
+    const matchCollection = /^\/v1\/study\/sets\/[^/]+\/games\/[^/]+\/match-sessions$/.test(path);
+    const matchRead = /^\/v1\/study\/sets\/[^/]+\/games\/[^/]+\/match-sessions\/[^/]+(?:\/actions\/[^/]+)?$/.test(path);
+    const matchAction = /^\/v1\/study\/sets\/[^/]+\/games\/[^/]+\/match-sessions\/[^/]+\/actions$/.test(path);
+    const readingCollection = /^\/v1\/study\/sets\/[^/]+\/reading-builds$/.test(path);
+    const readingDetail = /^\/v1\/study\/sets\/[^/]+\/reading-builds\/[^/]+$/.test(path);
+    const readingSave = /^\/v1\/study\/sets\/[^/]+\/reading-builds\/[^/]+\/save$/.test(path);
+    if ((matchCollection && !['GET','POST'].includes(c.req.method)) || (matchRead && c.req.method !== 'GET') || (matchAction && c.req.method !== 'POST') || (readingCollection && !['GET','POST'].includes(c.req.method)) || (readingDetail && c.req.method !== 'GET') || (readingSave && c.req.method !== 'POST')) return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     const favoritesRead = /^\/v1\/study\/sets\/[^/]+\/flashcard-favorites$/.test(path);
     const favoriteMutation = /^\/v1\/study\/sets\/[^/]+\/flashcard-decks\/[^/]+\/cards\/[^/]+\/favorite$/.test(path);
     const unitsCollection = /^\/v1\/study\/sets\/[^/]+\/plans\/[^/]+\/units$/.test(path);
@@ -181,6 +192,9 @@ export function createApp(db: Db, options: AppOptions) {
   registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerAssignmentSubmissionRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerPageLearningRoutes(app, db, limits);
+  registerReviewCenterRoutes(app, db);
+  registerMatchSessionRoutes(app, db, limits);
+  registerReadingBuildRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerGenerationRoutes(app, options.generationStore, limits);
   registerChatRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerFlashcardRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

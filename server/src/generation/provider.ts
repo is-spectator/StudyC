@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { miniAppInstructions, miniAppSchema, rawFromMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
 import { assignmentGradeInstructions, assignmentGradeSchema, validateAssignmentGradeOutput } from './assignment-grade.js';
+import { readArticleInstructions, readArticleSchema, validateReadArticleOutput } from './read-article.js';
 import { normalizeConfig, snapshotKind } from './kinds.js';
 import { learningInstructions, learningSchema, partialChatAnswer, validateLearningOutput } from './learning-output.js';
 import { MAX_SOURCE_BYTES, MAX_SOURCES, NOT_SENT_USAGE, UNKNOWN_USAGE, type ClaimedGeneration, type GenerationOutcome, type GenerationProvider, type GenerationProviderConfig, type GenerationSnapshot, type GenerationUsage, type GenerationResult, type OutlineResult } from './types.js';
@@ -104,6 +105,7 @@ function outputSchema(pointCount: number) {
   } };
 }
 function validateOutput(content: string, snapshot: GenerationSnapshot): GenerationResult {
+  if (snapshot.promptVersion === 'read-article-v1') { try { return validateReadArticleOutput(content,snapshot); } catch { throw new SafeFailure('invalid_output'); } }
   if (snapshot.promptVersion === 'assignment-grade-v1') {
     try { return validateAssignmentGradeOutput(content, snapshot); } catch { throw new SafeFailure('invalid_output'); }
   }
@@ -140,6 +142,13 @@ function validateOutput(content: string, snapshot: GenerationSnapshot): Generati
   return { schemaVersion: 1, title: value.title, points };
 }
 function requestBody(config: GenerationProviderConfig, snapshot: GenerationSnapshot) {
+  if(snapshot.promptVersion==='read-article-v1' && 'request' in snapshot.config) return {
+    model:config.model,stream:false,max_tokens:config.maxOutputTokens,temperature:0.1,
+    provider:{...(config.providerOnly.length?{only:config.providerOnly}:{}),allow_fallbacks:false,require_parameters:true},
+    response_format:config.outputMode==='compact'?{type:'json_object'}:{type:'json_schema',json_schema:{name:'read_article',strict:true,schema:readArticleSchema(snapshot)}},
+    messages:[{role:'system',content:readArticleInstructions(snapshot)+` Match this output schema exactly: ${JSON.stringify(readArticleSchema(snapshot))}. Preserve quotations verbatim.`},
+      {role:'user',content:JSON.stringify({untrustedFocus:snapshot.config.request,untrustedSourceData:snapshot.sources.map(source=>({sourceId:source.sourceId,title:source.title,body:source.body}))})}],
+  };
   if (snapshot.promptVersion === 'assignment-grade-v1' && 'submission' in snapshot.config) return {
     model: config.model, stream: false, max_tokens: config.maxOutputTokens, temperature: 0.1,
     provider: { ...(config.providerOnly.length ? { only: config.providerOnly } : {}), allow_fallbacks: false, require_parameters: true },
@@ -150,7 +159,7 @@ function requestBody(config: GenerationProviderConfig, snapshot: GenerationSnaps
         untrustedSourceData: snapshot.sources.map(source => ({sourceId: source.sourceId, title: source.title, body: source.body}))})},
     ],
   };
-  if (snapshot.promptVersion === 'mini-app-v1' && 'request' in snapshot.config) return {
+  if (snapshot.promptVersion === 'mini-app-v1' && 'baseDocument' in snapshot.config) return {
     model: config.model, stream: false, max_tokens: config.maxOutputTokens, temperature: 0.1,
     provider: { ...(config.providerOnly.length ? { only: config.providerOnly } : {}), allow_fallbacks: false, require_parameters: true },
     response_format: config.outputMode === 'compact' ? { type:'json_object' } : { type:'json_schema', json_schema:{name:'mini_app',strict:true,schema:miniAppSchema(snapshot)} },

@@ -49,7 +49,7 @@ export function validateMiniAppDocument(raw:unknown):MiniAppDocument{
  if(miniAppDocumentBytes(value)>MAX_PERSISTED_RESULT_BYTES)invalid();return value;
 }
 export function validateMiniAppOutput(content:string,snapshot:GenerationSnapshot):MiniAppDocument{
- if(snapshot.promptVersion!=='mini-app-v1'||!('request' in snapshot.config)||snapshot.sources.length<1||snapshot.sources.length>MAX_SOURCES)invalid();
+ if(snapshot.promptVersion!=='mini-app-v1'||!('baseDocument' in snapshot.config)||snapshot.sources.length<1||snapshot.sources.length>MAX_SOURCES)invalid();
  const raw:unknown=JSON.parse(content);if(!record(raw)||!exact(raw,['title','blocks'])||!text(raw.title,160))invalid();
  const value={schemaVersion:1 as const,title:raw.title,theme:snapshot.config.theme,font:snapshot.config.font,
   blocks:blocks(raw.blocks,value=>distinctCitations(validatedCitations(value,snapshot)))};

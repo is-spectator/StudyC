@@ -40,6 +40,7 @@ import {
   Search,
   X,
   CalendarDays,
+  CalendarClock,
   FolderOpen,
   Trash2,
   ChevronDown,
@@ -79,6 +80,7 @@ const TrashPanel = lazy(() => import('./trash/TrashPanel'));
 const FoldersPanel = lazy(() => import('./folders/FoldersPanel'));
 const SearchPanel = lazy(() => import('./search/SearchPanel'));
 const CalendarPanel = lazy(() => import('./calendar/CalendarPanel'));
+const ReviewCenter = lazy(() => import('./review-center/ReviewCenter'));
 const PlansPanel = lazy(() => import('./plans/PlansPanel'));
 const NotesPanel = lazy(() => import('./notes/NotesPanel'));
 const MistakesPanel = lazy(() => import('./mistakes/MistakesPanel'));
@@ -365,7 +367,7 @@ export default function StudyWorkspace() {
   useEffect(() => { setAssistantDraft(null); }, [auth.user?.id]);
   useEffect(() => {
     const title =
-      route.kind === 'experience' ? route.title : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
+      route.kind === 'experience' ? route.title : route.kind === 'review-center' ? '复习中心' : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
         ? "导入旧文本资料"
         : route.kind === "copy"
           ? "复制学习内容"
@@ -438,6 +440,7 @@ export default function StudyWorkspace() {
       kind: "calendar",
       Icon: CalendarDays,
     },
+    {path:'/platform/review-center',title:'复习中心',kind:'review-center',Icon:CalendarClock},
     {
       path: "/platform/folders",
       title: "文件夹",
@@ -475,6 +478,7 @@ export default function StudyWorkspace() {
     (
       {
         calendar: "学习日历",
+        'review-center': '复习中心',
         search: "搜索学习内容",
         folders: "文件夹",
         trash: "回收站",
@@ -748,6 +752,7 @@ export default function StudyWorkspace() {
           {route.kind === 'redirect' ? <Loading text="正在打开页面…"/> : null}
           {route.kind === 'experience' && (!setId || currentSet.data) ? <ExperienceWorkspace key={`${auth.user?.id}:${setId}:${route.tool}`} tool={route.tool} studySetId={setId} materials={materials.items} path={path} onNavigate={go}/> : null}
           {route.kind === 'home' ? <HomePage onNavigate={go} onCreate={() => setDialog({mode:'create'})} revision={libraryRevision}/> : null}
+          {route.kind === 'review-center' ? <ReviewCenter key={auth.user?.id} onNavigate={go}/> : null}
           {route.kind === "sets" ? (
             <LibraryPage
               path={path}

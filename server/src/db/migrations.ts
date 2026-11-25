@@ -3,6 +3,8 @@ import { EXPERIENCE_TABLES, EXPERIENCE_SQL, MATERIAL_VERSION_CAPTURE_BODY, MATER
 import { PAGE_LEARNING_TABLES, PAGE_LEARNING_SQL } from './page-learning-schema.js';
 import { MINI_APP_TABLES, MINI_APP_SQL, MINI_APP_OWNER_BODY, MINI_APP_IMMUTABLE_BODY } from './mini-app-schema.js';
 import { ASSIGNMENT_TABLES, ASSIGNMENT_SQL, ASSIGNMENT_OWNER_BODY, ASSIGNMENT_IMMUTABLE_BODY } from './assignment-schema.js';
+import { MATCH_SESSIONS_TABLES, MATCH_SESSIONS_SQL, MATCH_SESSION_OWNER_BODY, MATCH_SESSION_IMMUTABLE_BODY, MATCH_ACTION_IMMUTABLE_BODY } from './match-sessions-schema.js';
+import { READING_BUILDS_TABLES, READING_BUILDS_SQL, READING_BUILDS_OWNER_BODY, READING_BUILDS_IMMUTABLE_BODY } from './reading-builds-schema.js';
 import {COPY_TABLES,COPY_SQL} from './copy-schema.js';
 import {TRASH_TABLES,TRASH_SQL} from './trash-schema.js';
 import {FOLDER_TABLES,FOLDERS_SQL} from './folders-schema.js';
@@ -178,7 +180,7 @@ async function verifyFileSchema(q: Transaction): Promise<string> {
   return hash(actual);
 }
 
-async function generationShape(q: Queryable, legacy = false, learningV4 = false, learningV9 = false, learningV18 = false) {
+async function generationShape(q: Queryable, legacy = false, learningV4 = false, learningV9 = false, learningV18 = false, learningV19 = false) {
   const [fn] = await q.query<{ body: string; security_definer: boolean; language: string; result: string }>(`SELECT p.prosrc AS body,
     p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result
     FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_generation_immutable()')`);
@@ -201,6 +203,11 @@ async function generationShape(q: Queryable, legacy = false, learningV4 = false,
   }
   if (learningV18 && await exists(q,'study_assignment_submissions')) for (const item of jobs.constraints) {
     if (item.contype === 'c' && /\bkind\b/.test(item.definition)) item.definition="CHECK (kind = ANY (ARRAY['study_outline'::text, 'chat_answer'::text, 'flashcards'::text, 'quiz'::text, 'study_note'::text, 'mini_app'::text]))";
+  }
+  // v21 adds the private reading kind. Keep v19's stored definition intact;
+  // the v21 fingerprint below owns and verifies the complete new constraint.
+  if (learningV19 && await exists(q,'study_reading_builds')) for (const item of jobs.constraints) {
+    if (item.contype === 'c' && /\bkind\b/.test(item.definition)) item.definition="CHECK (kind = ANY (ARRAY['study_outline'::text, 'chat_answer'::text, 'flashcards'::text, 'quiz'::text, 'study_note'::text, 'mini_app'::text, 'assignment_grade'::text]))";
   }
   return { jobs, attempts: await tableShape(q, 'study_generation_attempts'),
     budget: await tableShape(q, 'study_generation_daily_budget'), immutable: { ...fn, body: whitespace(fn.body) } };
@@ -251,6 +258,8 @@ export const LEARNING_MIGRATIONS = [
   { version: 17, name: 'studyc_card_favorites_and_plan_units', sql: PAGE_LEARNING_SQL, tables: PAGE_LEARNING_TABLES },
   { version: 18, name: 'studyc_declarative_mini_app_versions', sql: MINI_APP_SQL, tables: MINI_APP_TABLES },
   { version: 19, name: 'studyc_formal_assignment_submissions', sql: ASSIGNMENT_SQL, tables: ASSIGNMENT_TABLES },
+  { version: 20, name: 'studyc_match_sessions_and_action_receipts', sql: MATCH_SESSIONS_SQL, tables: MATCH_SESSIONS_TABLES },
+  { version: 21, name: 'studyc_generated_reading_articles', sql: READING_BUILDS_SQL, tables: READING_BUILDS_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
@@ -289,7 +298,19 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
       if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body)!==whitespace(body!)) throw new Error('StudyC assignment submission function drift');
       functions.push({...fn,body:whitespace(fn.body)});
     }
-    return {tables,functions,generations:await generationShape(q)};
+    return {tables,functions,generations:await generationShape(q,false,false,false,false,true)};
+  }
+  if (migration.version === 20 || migration.version === 21) {
+    const functions = [];
+    const guards = migration.version === 20
+      ? [['studyc_match_session_owner', MATCH_SESSION_OWNER_BODY], ['studyc_match_session_immutable', MATCH_SESSION_IMMUTABLE_BODY], ['studyc_match_action_immutable', MATCH_ACTION_IMMUTABLE_BODY]]
+      : [['studyc_reading_build_owner', READING_BUILDS_OWNER_BODY], ['studyc_reading_build_immutable', READING_BUILDS_IMMUTABLE_BODY]];
+    for (const [name, body] of guards) {
+      const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`, [name+'()']);
+      if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body)!==whitespace(body!)) throw new Error('StudyC learning continuity function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return migration.version === 21 ? {tables,functions,generations:await generationShape(q)} : {tables,functions};
   }
   if (migration.version !== 4) return { tables };
   const [fn] = await q.query<{ body: string; security_definer: boolean; language: string; result: string }>(`SELECT p.prosrc AS body,

@@ -13,6 +13,7 @@ export type StudyRoute =
   | { kind: 'notes'; studySetId: string }
   | { kind: 'plans'; studySetId: string }
   | { kind: 'calendar' }
+  | { kind: 'review-center' }
   | { kind: 'search' }
   | { kind: 'folders' }
   | { kind: 'trash' }
@@ -48,6 +49,7 @@ export function parseStudyRoute(value: string): StudyRoute {
   if (path === '/platform/folders') return {kind:'folders'};
   if (path === '/platform/search') return {kind:'search'};
   if (path === '/platform/calendar') return {kind:'calendar'};
+  if (path === '/platform/review-center') return {kind:'review-center'};
   if (path === '/platform/local-data') return { kind: 'local-data' };
   if (path === '/platform/profile') return {kind:'redirect',path:'/platform/settings'};
   const global = ({ '/platform/qbank':['qbank','我的题库'], '/platform/apps':['app','学习工具'], '/platform/plugins':['plugin','教学插件'], '/platform/settings':['settings','设置'] } as const)[path];

@@ -39,6 +39,15 @@ STUDY_API_ROUTES = {
     '/v1/study/sets/{setId}/generations/{jobId}/cancel': ['POST'],
     '/v1/study/sets/{setId}/generations/{jobId}/retry': ['POST'],
     '/v1/study/generation-usage': ['GET'],
+    '/v1/study/review-center': ['GET'],
+    '/v1/study/review-center/decks': ['GET'],
+    '/v1/study/sets/{setId}/reading-builds': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/reading-builds/{jobId}': ['GET'],
+    '/v1/study/sets/{setId}/reading-builds/{jobId}/save': ['POST'],
+    '/v1/study/sets/{setId}/games/{gameId}/match-sessions': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/games/{gameId}/match-sessions/{sessionId}': ['GET'],
+    '/v1/study/sets/{setId}/games/{gameId}/match-sessions/{sessionId}/actions': ['POST'],
+    '/v1/study/sets/{setId}/games/{gameId}/match-sessions/{sessionId}/actions/{requestId}': ['GET'],
     '/v1/study/search': ['GET'],
     '/v1/study/imports': ['POST'],
     '/v1/study/imports/status': ['GET'],
@@ -155,6 +164,8 @@ def study_api_locations() -> str:
               proxy_location('= /v1/study/sets', ['GET', 'POST'], 4),
               proxy_location('= /v1/study/experiences', ['GET', 'POST'], 4, '512k'),
               proxy_location('= /v1/study/generation-usage', ['GET'], 4),
+              proxy_location('= /v1/study/review-center', ['GET'], 4),
+              proxy_location('= /v1/study/review-center/decks', ['GET'], 4),
               proxy_location('= /v1/study/search', ['GET'], 4),
               proxy_location('= /v1/study/imports', ['POST'], 4, '2m'),
               proxy_location('= /v1/study/imports/status', ['GET'], 4),
@@ -189,6 +200,13 @@ def study_api_locations() -> str:
                                    (f'/apps/{UUID_PATTERN}/versions/{VERSION_PATTERN}', ['GET'], ''),
                                    (f'/assignments/{UUID_PATTERN}/submissions', ['GET', 'POST'], '32k'),
                                    (f'/assignments/{UUID_PATTERN}/submissions/{UUID_PATTERN}', ['GET'], ''),
+                                   ('/reading-builds', ['GET', 'POST'], '16k'),
+                                   (f'/reading-builds/{UUID_PATTERN}', ['GET'], ''),
+                                   (f'/reading-builds/{UUID_PATTERN}/save', ['POST'], '256'),
+                                   (f'/games/{UUID_PATTERN}/match-sessions', ['GET', 'POST'], '16k'),
+                                   (f'/games/{UUID_PATTERN}/match-sessions/{UUID_PATTERN}', ['GET'], ''),
+                                   (f'/games/{UUID_PATTERN}/match-sessions/{UUID_PATTERN}/actions', ['POST'], '16k'),
+                                   (f'/games/{UUID_PATTERN}/match-sessions/{UUID_PATTERN}/actions/{UUID_PATTERN}', ['GET'], ''),
                                    ('/files', ['GET', 'POST'], '8256k'),
                                    (f'/files/{UUID_PATTERN}/content', ['GET'], ''),
                                    ('/generations', ['GET', 'POST'], ''),
@@ -309,7 +327,7 @@ def main() -> None:
                    'studyApiUpstream': '127.0.0.1:8790' if args.enable_study_api else None,
                    'studyApiEnabled': args.enable_study_api,
                    'studyApiRoutes': STUDY_API_ROUTES if args.enable_study_api else {},
-                   'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024, 'experienceLocationBytes': 512 * 1024, 'planUnitLocationBytes': 32 * 1024, 'favoriteLocationBytes': 1024, 'assignmentSubmissionLocationBytes': 32 * 1024} if args.enable_study_api else {}})
+                   'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024, 'experienceLocationBytes': 512 * 1024, 'planUnitLocationBytes': 32 * 1024, 'favoriteLocationBytes': 1024, 'assignmentSubmissionLocationBytes': 32 * 1024, 'matchLocationBytes': 16 * 1024, 'readingBuildLocationBytes': 16 * 1024, 'readingSaveLocationBytes': 256} if args.enable_study_api else {}})
     (args.output / 'review.json').write_text(json.dumps(review, indent=2) + '\n')
     (args.output / 'review.json').chmod(0o600)
     print(json.dumps({'reviewDirectory': str(args.output), 'status': review['status'], 'files': list(outputs)}))

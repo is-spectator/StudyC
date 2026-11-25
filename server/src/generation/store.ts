@@ -6,6 +6,7 @@ import { validateProviderConfig } from './provider.js';
 import { normalizeConfig, PROMPTS } from './kinds.js';
 import { rawFromMiniAppDocument, validateMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
 import { validateAssignmentGradeResult } from './assignment-grade.js';
+import { validateReadArticleResult } from './read-article.js';
 import { GenerationError, MAX_SOURCES, MAX_SOURCE_BYTES, NOT_SENT_USAGE, UNKNOWN_USAGE,
   type ClaimedGeneration, type GenerationInput, type GenerationOutcome, type GenerationPolicy,
   type GenerationProviderConfig, type GenerationSnapshot, type GenerationStatus, type GenerationUsage, type GenerationKind, type GenerationResult } from './types.js';
@@ -268,6 +269,7 @@ export class GenerationStore {
         WHERE s.job_id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND e.user_id=$2 AND e.study_set_id=$3 AND e.kind='assignment' AND e.archived_at IS NULL FOR SHARE OF e`, [job.id, user, set]);
       if (!assignment) throw missing();
     }
+    if(job.kind==='read_article') { const [build]=await q.query('SELECT job_id FROM study_reading_builds WHERE job_id=$1 AND user_id=$2 AND study_set_id=$3',[job.id,user,set]);if(!build)throw missing(); }
     if (!this.providerConfig) throw unavailable();
     const attempts = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE job_id=$1 ORDER BY number', [job.id]);
     if (!['failed', 'cancelled', 'interrupted'].includes(job.status) || attempts.some(attempt => ['queued', 'running'].includes(attempt.status))
@@ -392,6 +394,7 @@ export class GenerationStore {
   private matchesResult(job: JobRow, result: GenerationResult | null): boolean {
     if (!result || result.schemaVersion !== 1) return false;
     const config = job.input_snapshot.config;
+    if(job.kind==='read_article'){try{validateReadArticleResult(result,job.input_snapshot);return true;}catch{return false;}}
     if (job.kind === 'assignment_grade') {
       try { validateAssignmentGradeResult(result, job.input_snapshot); return true; } catch { return false; }
     }
