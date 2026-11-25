@@ -1,0 +1,428 @@
+.study-plans-page {
+  max-width: 1120px;
+  padding: 18px 24px 55px;
+}
+.study-plans-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+.study-plans-heading h1 {
+  font: 500 28px/1.35 var(--serif, Bitter, serif);
+  margin: 0;
+}
+.study-plans-mark {
+  width: 55px;
+  height: 55px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: #f2debd;
+  color: #5f5341;
+}
+.study-plans-heading > .btn {
+  margin-left: auto;
+}
+.study-plans-page .btn {
+  border-radius: 999px;
+  min-height: 33px;
+  padding: 7px 13px;
+  font:
+    500 12px/1.5 Inter,
+    "PingFang SC",
+    sans-serif;
+}
+.study-plans-page .btn:not(.btn-black) {
+  background: #fff;
+  border-color: #e6e3db;
+}
+.study-plans-tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid #e6e3db;
+  margin-bottom: 28px;
+  overflow: auto;
+}
+.study-plans-tabs > button,
+.study-plans-tabs > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 0 3px 13px;
+  color: #8b877e;
+  font:
+    12px/1.5 Inter,
+    "PingFang SC",
+    sans-serif;
+}
+.study-plans-tabs > .active {
+  color: #242220;
+  border-bottom-color: #242220;
+}
+.study-plans-tabs > span > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #eadc80;
+}
+.study-plan-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 0 8px 24px;
+}
+.study-plan-summary > div {
+  flex: 1;
+  min-width: 0;
+}
+.study-plan-summary h2 {
+  margin: 0 0 10px;
+  font: 500 22px/1.45 var(--serif, Bitter, serif);
+}
+.study-plan-summary p {
+  white-space: pre-wrap;
+  max-width: 70ch;
+  font-size: 13px;
+  line-height: 1.9;
+  margin: 0 0 12px;
+  color: #777167;
+}
+.study-plan-summary span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8e887d;
+  font-size: 11px;
+}
+.study-plan-summary > .btn {
+  flex-shrink: 0;
+}
+.study-plan-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  background: #f0eee6;
+  border-radius: 16px;
+  padding: 12px;
+}
+.study-plan-controls > label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #8c877d;
+}
+.study-plan-controls select {
+  border: 0;
+  background: transparent;
+  color: #6d675f;
+  max-width: 150px;
+  padding: 7px;
+  font:
+    12px/1.4 Inter,
+    "PingFang SC",
+    sans-serif;
+}
+.study-plan-controls .study-plan-search {
+  flex: 1;
+  min-width: 150px;
+  gap: 8px;
+  padding: 0 9px;
+}
+.study-plan-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  outline-offset: 4px;
+  background: transparent;
+  color: #242220;
+  font:
+    12px/1.5 Inter,
+    "PingFang SC",
+    sans-serif;
+}
+.study-plan-loaded {
+  font-size: 11px;
+  color: #999287;
+  margin: 14px 8px 28px;
+}
+.study-plan-timeline {
+  position: relative;
+  padding-left: 38px;
+}
+.study-plan-timeline::before {
+  content: "";
+  position: absolute;
+  top: 25px;
+  bottom: 30px;
+  left: 20px;
+  width: 1px;
+  background: #e0dcd3;
+}
+.study-plan-start {
+  position: relative;
+  display: flex;
+  gap: 17px;
+  align-items: center;
+  margin: 0 0 25px -38px;
+  font-size: 13px;
+}
+.study-plan-start > span {
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  background: #f6e9fd;
+  border-radius: 50%;
+  color: #8a6b9a;
+}
+.study-plans-page .org-task {
+  position: relative;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #e6e2d8;
+  border-radius: 0;
+  background: transparent;
+  padding: 17px 0 20px 10px;
+}
+.study-plans-page .org-task::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  position: absolute;
+  left: -27px;
+  top: 21px;
+  border: 1px dashed #c9c3b6;
+  border-radius: 50%;
+  background: #f7f6ef;
+}
+.study-plans-page .org-task:has(.is-complete)::before {
+  border-style: solid;
+  border-color: #d6c1e3;
+  background: #ecdff5;
+}
+.study-plans-page .org-task.is-cancelled {
+  opacity: 0.7;
+}
+.study-plans-page .org-task h3 {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 9px;
+}
+.study-plans-page .org-task-meta {
+  font-size: 11px;
+  gap: 7px 10px;
+}
+.study-plans-page .org-task-state {
+  background: #efede5;
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+.study-plans-page .org-task-details {
+  font-size: 12px;
+}
+.study-plans-page .org-task-details summary {
+  font-size: 11px;
+  color: #928a7e;
+}
+.study-plans-page .org-task form {
+  margin-top: 15px;
+  padding: 18px;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+.study-plan-list {
+  margin: 22px 0;
+}
+.study-plan-list-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #e5e1d8;
+  padding: 23px 7px;
+  color: #26231e;
+}
+.study-plan-list-row:hover {
+  background: #eeece4;
+}
+.study-plan-list-icon {
+  flex: 0 0 47px;
+  height: 47px;
+  background: #f2e6d3;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #8d7558;
+}
+.study-plan-list-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.study-plan-list-row h2 {
+  margin: 0 0 7px;
+  font: 500 19px/1.5 var(--serif, Bitter, serif);
+}
+.study-plan-list-row p {
+  margin: 0 0 7px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #837b70;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.study-plan-list-row small {
+  font-size: 11px;
+  color: #9b9388;
+}
+.study-plan-list-row > svg {
+  flex-shrink: 0;
+  color: #9b9388;
+}
+.study-plan-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: #a29b8d;
+}
+.study-plan-empty h2 {
+  color: #343029;
+  font: 500 23px/1.5 var(--serif, Bitter, serif);
+  margin: 17px 0 10px;
+}
+.study-plan-empty p {
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 0 0 20px;
+}
+.study-plan-form-page {
+  max-width: 680px;
+  margin: 25px auto;
+}
+.study-plan-form-page > .org-box {
+  background: #fffdf8;
+  border-color: #e5dfd3;
+  border-radius: 20px;
+  padding: 26px;
+}
+.study-plan-form-page h2,
+.study-plan-form-page h3 {
+  font: 500 23px/1.5 var(--serif, Bitter, serif);
+}
+.study-plans-page .field {
+  border-radius: 9px;
+  font:
+    13px/1.7 Inter,
+    "PingFang SC",
+    sans-serif;
+}
+.study-plan-load {
+  display: block;
+  margin: 25px auto 0;
+}
+@media (max-width: 600px) {
+  .study-plans-page {
+    padding: 14px 12px 40px;
+  }
+  .study-plans-heading {
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .study-plans-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+  .study-plans-heading h1 {
+    font-size: 24px;
+  }
+  .study-plans-heading > .btn {
+    margin-left: auto;
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+  .study-plan-summary {
+    padding: 0 0 22px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .study-plan-summary > div {
+    flex-basis: 100%;
+  }
+  .study-plan-summary h2 {
+    font-size: 21px;
+  }
+  .study-plan-controls {
+    gap: 7px;
+    padding: 10px;
+  }
+  .study-plan-controls .study-plan-search {
+    flex-basis: 100%;
+    padding: 0 2px;
+  }
+  .study-plan-controls select {
+    max-width: 120px;
+    padding: 5px 0;
+    font-size: 11px;
+  }
+  .study-plan-controls > .btn {
+    margin-left: auto;
+  }
+  .study-plan-timeline {
+    padding-left: 27px;
+  }
+  .study-plan-timeline::before {
+    left: 12px;
+  }
+  .study-plan-start {
+    margin-left: -27px;
+    gap: 10px;
+  }
+  .study-plan-start > span {
+    width: 28px;
+    height: 28px;
+  }
+  .study-plans-page .org-task {
+    padding-left: 5px;
+  }
+  .study-plans-page .org-task::before {
+    width: 15px;
+    height: 15px;
+    left: -22px;
+  }
+  .study-plans-page .org-task-summary {
+    gap: 10px;
+  }
+  .study-plans-page .org-task-summary > .btn {
+    margin-left: 0;
+  }
+  .study-plan-form-page > .org-box {
+    padding: 18px;
+  }
+  .study-plan-list-row {
+    gap: 11px;
+    padding: 20px 0;
+  }
+  .study-plan-list-icon {
+    flex-basis: 36px;
+    height: 40px;
+  }
+  .study-plan-list-row h2 {
+    font-size: 17px;
+  }
+  .study-plan-empty {
+    padding: 45px 8px;
+  }
+}

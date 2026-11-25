@@ -47,6 +47,13 @@ import {
   PanelLeft,
   PanelRightOpen,
   Upload,
+  AppWindow,
+  GraduationCap,
+  Headphones,
+  Highlighter,
+  Mic,
+  Puzzle,
+  Video,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { appStorage, captureStorageSession } from "../lib/account-storage";
@@ -78,6 +85,7 @@ const MistakesPanel = lazy(() => import('./mistakes/MistakesPanel'));
 const ChatPanel = lazy(() => import('./chat/ChatPanel'));
 const FlashcardsPanel = lazy(() => import('./flashcards/FlashcardsPanel'));
 const QuizzesPanel = lazy(() => import('./quizzes/QuizzesPanel'));
+const ExperienceWorkspace = lazy(() => import('./experience/ExperienceWorkspace'));
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 type PageState<T> = Page<T> & {
@@ -266,6 +274,7 @@ export default function StudyWorkspace() {
   const api = useMemo(() => createStudyApi(auth.request), [auth.request]);
   const { path, navigate } = useStudyNavigation();
   const route = parseStudyRoute(path);
+  useEffect(() => { if (route.kind === 'redirect') navigate(route.path); }, [path, navigate]);
   const setId = "studySetId" in route ? route.studySetId : undefined;
   const [selected, setSelected] = useState<{
     id?: string;
@@ -279,6 +288,8 @@ export default function StudyWorkspace() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [assistantVisible, setAssistantVisible] = useState(true);
+  const [lastChatThreads, setLastChatThreads] = useState<Record<string,string|undefined>>({});
+  useEffect(() => { if(route.kind === 'chat') setLastChatThreads(old => old[route.studySetId] === route.threadId ? old : {...old,[route.studySetId]:route.threadId}); }, [path]);
   const [assistantMobile, setAssistantMobile] = useState(false);
   const [assistantDraft, setAssistantDraft] = useState<{setId:string; question:string; materialIds:string[]} | null>(null);
   const [dialog, setDialog] = useState<
@@ -354,7 +365,7 @@ export default function StudyWorkspace() {
   useEffect(() => { setAssistantDraft(null); }, [auth.user?.id]);
   useEffect(() => {
     const title =
-      route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
+      route.kind === 'experience' ? route.title : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
         ? "导入旧文本资料"
         : route.kind === "copy"
           ? "复制学习内容"
@@ -370,7 +381,7 @@ export default function StudyWorkspace() {
                     ? "本机旧数据"
                     : (currentSet.data?.title ?? "我的学习集");
     document.title = `${title} | StudyC`;
-  }, [route.kind, currentSet.data?.title]);
+  }, [route.kind, route.kind === 'experience' ? route.title : '', currentSet.data?.title]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 5000);
@@ -433,6 +444,8 @@ export default function StudyWorkspace() {
       kind: "folders",
       Icon: FolderOpen,
     },
+    {path:'/platform/qbank',title:'我的题库',kind:'qbank',Icon:GraduationCap},
+    {path:'/platform/apps',title:'学习工具',kind:'app',Icon:AppWindow},
   ];
   const tools = [
     { suffix: "", title: "学习集概览", kind: "set", Icon: BookOpen },
@@ -447,9 +460,18 @@ export default function StudyWorkspace() {
     },
     { suffix: "mistakes", title: "错题", kind: "mistakes", Icon: BookOpen },
     { suffix: "notes", title: "笔记", kind: "notes", Icon: FileText },
+    { suffix: "tutor-me", title: "小C辅导", kind: "experience", Icon: GraduationCap },
+    { suffix: "read", title: "阅读", kind: "experience", Icon: BookOpen },
+    { suffix: "highlights", title: "高亮", kind: "experience", Icon: Highlighter },
+    { suffix: "audio-recap-v2", title: "音频回顾", kind: "experience", Icon: Headphones },
+    { suffix: "assignment-grader", title: "作业批改", kind: "experience", Icon: ClipboardCheck },
+    { suffix: "live-lecture", title: "课堂录音", kind: "experience", Icon: Mic },
+    { suffix: "explainers", title: "视频讲解", kind: "experience", Icon: Video },
+    { suffix: "arcade", title: "街机", kind: "experience", Icon: AppWindow },
+    { suffix: "plugins", title: "教学插件", kind: "experience", Icon: Puzzle },
   ];
   const sectionTitle =
-    tools.find((t) => t.kind === route.kind)?.title ??
+    (route.kind === 'experience' ? route.title : tools.find((t) => t.kind === route.kind)?.title) ??
     (
       {
         calendar: "学习日历",
@@ -467,7 +489,7 @@ export default function StudyWorkspace() {
     sets.reload();
     setLibraryRevision((v) => v + 1);
   };
-  const canShowAssistant = !!setId && ['set', 'materials', 'material'].includes(route.kind) && !!currentSet.data;
+  const canShowAssistant = !!setId && ['set','materials','material','flashcards','quizzes','mistakes','notes','plans','experience'].includes(route.kind) && !(route.kind==='experience'&&(route.tool==='tutor'||route.tool==='app'&&['build','app'].includes(new URLSearchParams(path.split('?')[1]).get('view')??''))) && !!currentSet.data;
   const closeAssistant = useCallback(() => {
     if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(false);
     else setAssistantVisible(false);
@@ -494,8 +516,8 @@ export default function StudyWorkspace() {
             href={target}
             title={title}
             aria-label={title}
-            aria-current={route.kind === kind ? "page" : undefined}
-            className={`rail-button ${route.kind === kind ? "active" : ""}`}
+            aria-current={(path.split("?")[0] === target) ? "page" : undefined}
+            className={`rail-button ${(path.split("?")[0] === target) ? "active" : ""}`}
             onClick={(event) => followLink(event, go, target)}
           >
             <Icon />
@@ -583,15 +605,15 @@ export default function StudyWorkspace() {
                 </div>
               </details>
               <div className="cloud-context-tools">
-                {tools.filter(tool => ['set', 'plans', 'chat'].includes(tool.kind)).map(({ suffix, title, kind, Icon }) => {
+                {tools.filter(tool => ['set','plans','chat'].includes(tool.kind)||['tutor-me','live-lecture'].includes(tool.suffix)).map(({ suffix, title, kind, Icon }) => {
                   const target =
                     studySetPath(setId) + (suffix ? "/" + suffix : "");
                   return (
                     <a
-                      key={kind}
+                      key={target}
                       href={target}
-                      aria-current={route.kind === kind ? "page" : undefined}
-                      className={`side-link ${route.kind === kind ? "active" : ""}`}
+                      aria-current={(path.split("?")[0] === target) ? "page" : undefined}
+                      className={`side-link ${(path.split("?")[0] === target) ? "active" : ""}`}
                       onClick={(event) => followLink(event, go, target)}
                     >
                       <Icon size={16} />
@@ -599,7 +621,7 @@ export default function StudyWorkspace() {
                     </a>
                   );
                 })}
-                <details className="trial-activity-menu"><summary><ClipboardCheck size={16}/>练习与活动<ChevronRight size={14}/></summary><div>{tools.filter(tool => !['set','plans','chat'].includes(tool.kind)).map(({suffix,title,Icon}) => <a className="side-link" key={suffix} href={studySetPath(setId)+'/'+suffix} onClick={event => followLink(event,go,studySetPath(setId)+'/'+suffix)}><Icon size={16}/><span>{title}</span></a>)}</div></details>
+                <details className="trial-activity-menu"><summary><ClipboardCheck size={16}/>练习与活动<ChevronRight size={14}/></summary><div>{tools.filter(tool => !['set','plans','chat'].includes(tool.kind)&&!['tutor-me','live-lecture'].includes(tool.suffix)).map(({suffix,title,Icon}) => <a className="side-link" key={suffix} href={studySetPath(setId)+'/'+suffix} onClick={event => followLink(event,go,studySetPath(setId)+'/'+suffix)}><Icon size={16}/><span>{title}</span></a>)}</div></details>
                 <button className="side-upload" onClick={() => go(studySetPath(setId)+'/materials?upload=1')}><Plus size={17}/>上传</button>
               </div>
               <div className="cloud-sidebar-label">
@@ -660,7 +682,7 @@ export default function StudyWorkspace() {
                 <a
                   key={target}
                   href={target}
-                  className={`side-link ${route.kind === kind ? "active" : ""}`}
+                  className={`side-link ${(path.split("?")[0] === target) ? "active" : ""}`}
                   onClick={(event) => followLink(event, go, target)}
                 >
                   <Icon size={17} />
@@ -723,6 +745,8 @@ export default function StudyWorkspace() {
         </header>
         <main className="main-scroll cloud-main-scroll">
           <ToolBoundary path={path}><Suspense fallback={<Loading text="正在打开学习工具…"/>}>
+          {route.kind === 'redirect' ? <Loading text="正在打开页面…"/> : null}
+          {route.kind === 'experience' && (!setId || currentSet.data) ? <ExperienceWorkspace key={`${auth.user?.id}:${setId}:${route.tool}`} tool={route.tool} studySetId={setId} materials={materials.items} path={path} onNavigate={go}/> : null}
           {route.kind === 'home' ? <HomePage onNavigate={go} onCreate={() => setDialog({mode:'create'})} revision={libraryRevision}/> : null}
           {route.kind === "sets" ? (
             <LibraryPage
@@ -927,7 +951,7 @@ export default function StudyWorkspace() {
           </Suspense></ToolBoundary>
         </main>
         </div>
-        {canShowAssistant ? <WorkspaceAssistant key={`${auth.user?.id}:${setId}`} materials={materials.items} materialsLoading={materials.loading} materialId={route.kind === 'material' ? route.materialId : undefined} collapsed={!assistantVisible && !assistantMobile} mobileOpen={assistantMobile} onClose={closeAssistant} onContinue={(question, materialIds) => { if (!setId) return; if (go(studySetPath(setId)+'/chat/new')) setAssistantDraft({setId,question,materialIds}); }}/> : null}
+        {canShowAssistant ? <WorkspaceAssistant key={`${auth.user?.id}:${setId}`} studySetId={setId!} threadId={lastChatThreads[setId!]} onThreadChange={threadId => setLastChatThreads(old => ({...old,[setId!]:threadId}))} materials={materials.items} materialsLoading={materials.loading} materialId={route.kind === 'material' ? route.materialId : undefined} collapsed={!assistantVisible && !assistantMobile} mobileOpen={assistantMobile} onClose={closeAssistant} onContinue={(question, materialIds, threadId) => { if (!setId) return; if (go(studySetPath(setId)+'/chat/'+(threadId ?? 'new'))) setAssistantDraft({setId,question,materialIds}); }}/> : null}
         {assistantMobile ? <button className="trial-assistant-scrim" aria-label="关闭聊天侧栏" onClick={() => setAssistantMobile(false)}/> : null}
       </div>
       {dialog ? (

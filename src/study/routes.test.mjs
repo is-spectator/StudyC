@@ -46,9 +46,26 @@ test('path builders use validated IDs, including distinct same-title entities', 
 
 test('flashcards open in the selected set and accept resumable query links only at the supported path', () => {
   assert.deepEqual(parseStudyRoute(`/platform/studyset/${b}/flashcards/?flashcardDeck=${a}&flashcardSession=${a}`), { kind: 'flashcards', studySetId: b.toLowerCase() });
-  for (const suffix of ['/create', '/new', `/${a}`, '/extra/path']) {
+  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/flashcards/create`), {kind:'redirect',path:`/platform/studyset/${a}/flashcards?flashcardView=create`});
+  for (const suffix of ['/new', `/${a}`, '/extra/path']) {
     assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/flashcards${suffix}`), { kind: 'not-found' });
   }
+});
+
+test('remaining tools retain owned set identifiers and support stable creation and detail links',()=>{
+  const expected={read:['reading','阅读'],highlights:['highlight','高亮'],'audio-recap-v2':['audio','音频回顾'],explainers:['video','视频讲解'],'assignment-grader':['assignment','作业批改'],'live-lecture':['recording','课堂录音'],'tutor-me':['tutor','小C辅导'],plugins:['plugin','教学插件'],arcade:['game','街机'],apps:['app','学习工具']};
+  for(const [suffix,[tool,title]] of Object.entries(expected)){
+    const root=`/platform/studyset/${a}/${suffix}`;
+    assert.deepEqual(parseStudyRoute(root),{kind:'experience',tool,title,studySetId:a});
+    assert.deepEqual(parseStudyRoute(root+'/create'),{kind:'redirect',path:root+'?view=create'});
+    assert.deepEqual(parseStudyRoute(root+'/'+b+'/view'),{kind:'redirect',path:root+'?item='+b.toLowerCase()});
+    assert.deepEqual(parseStudyRoute(root+'/not-a-uuid/view'),{kind:'not-found'});
+    assert.deepEqual(parseStudyRoute(root+'/'+b+'/view/extra'),{kind:'not-found'});
+  }
+  assert.deepEqual(parseStudyRoute('/platform/settings'),{kind:'experience',tool:'settings',title:'设置'});
+  assert.deepEqual(parseStudyRoute('/platform/apps'),{kind:'experience',tool:'app',title:'学习工具'});
+  assert.deepEqual(parseStudyRoute('/platform/profile'),{kind:'redirect',path:'/platform/settings'});
+  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/practice/quiz/create`),{kind:'redirect',path:`/platform/studyset/${a}/practice?view=create`});
 });
 test('quizzes open in their selected set without accepting unsupported subroutes', () => {
   assert.deepEqual(parseStudyRoute(`/platform/studyset/${b}/practice/?from=library`), { kind: 'quizzes', studySetId: b.toLowerCase() });

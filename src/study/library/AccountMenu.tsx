@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { Archive, LogOut } from "lucide-react";
+import { Archive, LogOut, Settings } from "lucide-react";
 export default function AccountMenu({
   onNavigate,
   onLogout,
@@ -32,7 +32,7 @@ export default function AccountMenu({
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
       return;
     e.preventDefault();
-    if (onNavigate("/platform/local-data") && ref.current)
+    if (onNavigate(e.currentTarget.getAttribute('href')!) && ref.current)
       ref.current.open = false;
   };
   return (
@@ -45,6 +45,7 @@ export default function AccountMenu({
         <span className="cloud-account-dot">C</span>
       </summary>
       <div>
+        <a href="/platform/settings" onClick={link}><Settings size={15}/>设置</a>
         <a href="/platform/local-data" onClick={link}>
           <Archive size={15} />
           导入与本机数据

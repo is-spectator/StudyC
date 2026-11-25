@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, FileText, LoaderCircle, MessageCircle, Plus, RefreshCw, Send, Square, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, ChevronDown, FileText, History, LoaderCircle, MessageCircle, PanelRightClose, Plus, RefreshCw, Send, Square, X } from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
 import { AuthApiError } from '../../auth/api';
 import type { MaterialSummary } from '../api';
+import { registerStudyLeaveGuard } from '../navigation';
 import './chat.css';
+import './chat-pages.css';
 
 type Citation = { sourceId: string; materialId: string; version: number; quote: string; start: number; end: number; page: number | null };
 type SnapshotSource = { sourceId: string; materialId: string; version: number; title: string; body: string };
@@ -28,10 +30,13 @@ const failures: Record<string, string> = {
 };
 function checked<T>(value: T): T { if (!value || typeof value !== 'object') throw new Error('服务返回了无效的数据。'); return value; }
 
-export default function ChatPanel({ studySetId, threadId, materials, onNavigate, initialDraft, onInitialDraftConsumed }: {
+export default function ChatPanel({ studySetId, threadId, materials, onNavigate, initialDraft, onInitialDraftConsumed, compact = false, onClose, onOpenFull, focusedMaterialId }: {
   studySetId: string; threadId?: string; materials: MaterialSummary[]; onNavigate: (path: string) => boolean;
   initialDraft?: { question: string; materialIds: string[] };
   onInitialDraftConsumed?: () => void;
+  compact?: boolean; onClose?: () => void;
+  focusedMaterialId?: string;
+  onOpenFull?: (question: string, materialIds: string[], threadId?: string) => void;
 }) {
   const auth = useAuth();
   const base = `/v1/study/sets/${studySetId}/chat/threads`;
@@ -47,15 +52,31 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate,
   const [streamRevision, setStreamRevision] = useState(0);
   const [draft, setDraft] = useState<{ turnId: string; attemptId: string; text: string } | null>(null);
   const [source, setSource] = useState<{ citation: Citation; snapshot?: SnapshotSource; title: string } | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showSources, setShowSources] = useState(false);
   const epoch = useRef(0);
   const pending = useRef<{ clientRequestId: string; question: string; sources: { materialId: string; version: number }[]; language: 'zh-CN' } | null>(null);
   const creation = useRef<string | null>(null);
   const carriedDraft = useRef(initialDraft ?? null);
+  const ownNavigation = useRef(false);
+  const latestInteraction = useRef({busy:false,question:''});
+  latestInteraction.current = {busy,question};
   const draftScope = useRef<string | null>(null);
   const retryRequest = useRef<{ turnId: string; clientRequestId: string } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const sourceDialog = useRef<HTMLElement>(null);
   const scope = `${auth.user?.id}:${studySetId}:${threadId ?? 'new'}`;
+  useEffect(() => {
+    const clear = registerStudyLeaveGuard(() => {
+      if(ownNavigation.current) return true;
+      if(pending.current || latestInteraction.current.busy) { setError('请先等当前操作结束，并核对尚未确认的提问。'); return false; }
+      return !latestInteraction.current.question.trim() || confirm('有尚未发送的问题，确定离开聊天吗？');
+    });
+    const unload = (event:BeforeUnloadEvent) => { if(pending.current || latestInteraction.current.busy || latestInteraction.current.question.trim()){event.preventDefault();event.returnValue='';} };
+    window.addEventListener('beforeunload',unload);
+    return () => { clear();window.removeEventListener('beforeunload',unload); };
+  }, []);
+  useEffect(() => { if (focusedMaterialId) setSelected(materials.some(item => item.id === focusedMaterialId) ? [focusedMaterialId] : []); }, [focusedMaterialId]);
 
   useEffect(() => {
     ++epoch.current; setError(''); setSource(null); setDraft(null); pending.current = null;
@@ -130,7 +151,7 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate,
     try {
       const data = await auth.request<{ thread: Thread }>(base, { method: 'POST', body: { clientRequestId: creation.current } });
       if (started !== epoch.current) return;
-      creation.current = null; carriedDraft.current = {question, materialIds:selected}; onNavigate(`${route}/${data.thread.id}`);
+      creation.current = null; carriedDraft.current = {question, materialIds:selected}; ownNavigation.current=true; try { onNavigate(`${route}/${data.thread.id}`); } finally { ownNavigation.current=false; }
     } catch (reason) { if (started === epoch.current) { if (rejectedWrite(reason)) creation.current = null; setError(errorMessage(reason)); } }
     finally { if (started === epoch.current) setBusy(false); }
   };
@@ -173,14 +194,21 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate,
     finally { if (started === epoch.current) setBusy(false); }
   };
 
-  return <div className="cloud-page chat-page">
-    <div className="cloud-page-heading"><div><span className="cloud-eyebrow">ASK YOUR MATERIALS</span><h1>和小C一起读懂资料</h1><p>选择资料再提问。回答会保留引用，以及生成时使用的资料版本。</p></div><button className="btn" disabled={busy} onClick={() => void startThread()}><Plus size={16} />新对话</button></div>
+  const composer = <div className="chat-compose">
+    {showSources ? <fieldset disabled={busy || !!running || !!pending.current}><legend>选择本轮资料（最多 5 份）</legend><div className="chat-source-list">{materials.map(item => <label key={item.id}><input type="checkbox" checked={selected.includes(item.id)} disabled={!selected.includes(item.id) && selected.length >= 5} onChange={event => setSelected(old => event.target.checked ? [...old, item.id] : old.filter(id => id !== item.id))}/><span>{item.title}<small>v{item.version}</small></span></label>)}</div>{!materials.length ? <p>请先添加文本或 PDF 资料。</p> : null}</fieldset> : null}
+    <form onSubmit={event => { event.preventDefault(); if (threadId) void send(); else void startThread(); }}>
+      <label className="sr-only" htmlFor={compact ? 'side-chat-question' : 'chat-question'}>向小C提问</label><textarea id={compact ? 'side-chat-question' : 'chat-question'} placeholder="向小C提问任何问题…" maxLength={2000} value={question} disabled={busy || !!running || !!pending.current} onChange={event => setQuestion(event.target.value)}/>
+      <div className="chat-compose-actions"><button type="button" className="trial-source-picker" aria-expanded={showSources} onClick={() => setShowSources(value => !value)}><Plus size={16}/>{selected.length ? `${selected.length} 份资料` : '选择资料'}</button><button className="chat-send-button" aria-label={threadId ? '发送问题' : '开始一个对话'} disabled={busy || !!running || !!pending.current || !!threadId && (!question.trim() || !selected.length)}>{threadId ? <Send size={17}/> : <><Plus size={16}/><span>开始对话</span></>}</button></div>
+    </form>
+  </div>;
+  return <div className={`cloud-page chat-page source-chat ${compact ? 'is-compact' : ''}`}>
+    <header className="source-chat-toolbar"><button disabled={busy || !!pending.current} onClick={() => setShowHistory(value => !value)} aria-expanded={showHistory}><History size={16}/>{compact ? '聊天' : '对话历史'}<ChevronDown size={13}/></button><span/>{compact && onOpenFull ? <button aria-label="在完整聊天中打开" disabled={busy || !!pending.current} onClick={() => { ownNavigation.current=true; try { onOpenFull(question, selected, threadId); } finally { ownNavigation.current=false; } }}><ArrowUpRight size={17}/></button> : null}<button aria-label="新对话" disabled={busy || !!running || !!pending.current} onClick={() => { if (threadId) onNavigate(`${route}/new`); else { setQuestion(''); setSelected([]); } setShowHistory(false); }}><Plus size={18}/></button>{onClose ? <button aria-label="收起聊天" onClick={onClose}><PanelRightClose size={17}/></button> : null}</header>
     <div className="chat-layout">
-      <aside className="chat-history" aria-label="对话历史"><h2>对话历史</h2>{threads.map(item => <button key={item.id} className={item.id === threadId ? 'selected' : ''} onClick={() => onNavigate(`${route}/${item.id}`)}><MessageCircle size={15} /><span>{item.title}<small>{new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(item.createdAt))}</small></span></button>)}{!loading && !threads.length ? <p>新的问题，从这里开始。</p> : null}</aside>
+      {showHistory ? <aside className="chat-history" aria-label="对话历史"><h2>对话历史</h2>{threads.map(item => <button key={item.id} disabled={busy || !!pending.current} className={item.id === threadId ? 'selected' : ''} onClick={() => { onNavigate(`${route}/${item.id}`); setShowHistory(false); }}><MessageCircle size={15} /><span>{item.title}<small>{new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(item.createdAt))}</small></span></button>)}{!loading && !threads.length ? <p>新的问题，从这里开始。</p> : null}</aside> : null}
       <section className="chat-conversation" aria-label="资料问答">
         {error ? <div className="cloud-error" role="alert"><p>{error}</p>{pending.current ? <button className="btn" disabled={busy} onClick={() => void confirmPending()}>核对上次提问</button> : <button className="btn" onClick={() => { setRevision(value => value + 1); setStreamRevision(value => value + 1); }}>重新连接</button>}</div> : null}
         {loading ? <div className="cloud-loading" role="status"><LoaderCircle size={18} />正在读取对话…</div> : null}
-        {!loading && !threadId ? <div className="chat-welcome"><img src="/assets/studyc/xiaoc-avatar.svg" alt="小C" /><h2>你的资料里，有哪些值得追问？</h2><p>{question ? `待提问：${question}` : '小C会依据你选中的内容回答，资料不够时也会告诉你。'}</p><button className="btn btn-black" disabled={busy} onClick={() => void startThread()}>开始一个对话</button></div> : null}
+        {!loading && !threadId ? <div className="chat-welcome"><img src="/assets/studyc/xiaoc-avatar.svg" alt="小C"/><h1>有什么可以帮你的吗？</h1><div className="source-chat-suggestions">{['这个学习集是关于什么的？', '帮我解释资料里的重点', '这些知识点之间有什么联系？'].map(text => <button key={text} onClick={() => { setQuestion(text); document.getElementById(compact ? 'side-chat-question' : 'chat-question')?.focus(); }}><BookOpen size={15}/>{text}</button>)}</div></div> : null}
         {threadId ? <>
           <div className="chat-turns" aria-live="polite">
             {!loading && !turns.length ? <div className="chat-welcome compact"><BookOpen size={30} /><p>可以问一个概念、比较两段内容，或让小C解释重点。</p></div> : null}
@@ -191,16 +219,13 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate,
                   const snapshot = turn.job.inputSnapshot?.sources.find(item => item.sourceId === citation.sourceId);
                   const title = snapshot?.title ?? turn.job.sources.find(item => item.sourceId === citation.sourceId)?.title ?? '引用资料';
                   return <button key={`${citation.sourceId}:${citation.start}`} onClick={() => setSource({ citation, snapshot, title })}><FileText size={12} />{index + 1}. {title}{citation.page ? ` · 第 ${citation.page} 页` : ''} · v{citation.version}</button>;
-                })}</div></> : active(turn.job) ? turn.job.status === 'cancelled' ? <p role="status">正在停止生成，完成后可以重新生成…</p> : <><p className="chat-answer-text">{draft?.turnId === turn.id && draft.text ? draft.text : turn.job.status === 'queued' ? '正在排队…' : '正在阅读资料…'}</p><small>生成中 · 引用核验完成后保存回答</small><button className="chat-text-button" disabled={busy} onClick={() => void act(turn, 'stop')}><Square size={12} />停止生成</button></> : <><p>{turn.job.status === 'cancelled' ? '这次生成已停止。' : turn.job.status === 'interrupted' ? '上一次生成中断，可以明确重试。' : failures[turn.job.errorCode ?? ''] ?? '这次回答未能完成，请稍后重试。'}</p>{turn.job.attemptCount < 3 && turns.at(-1)?.id === turn.id ? <button className="chat-text-button" disabled={busy || !!running} onClick={() => void act(turn, 'retry')}><RefreshCw size={13} />重新生成</button> : <small>{turn.job.attemptCount >= 3 ? '已达到重试次数，请重新提问。' : '可在下方继续提问。'}</small>}</>}
+                })}</div></> : active(turn.job) ? turn.job.status === 'cancelled' ? <p role="status">正在停止生成，完成后可以重新生成…</p> : <><p className="chat-answer-text">{draft?.turnId === turn.id && draft.text ? draft.text : turn.job.status === 'queued' ? '正在排队…' : '正在阅读资料…'}</p><small>生成中 · 引用核验完成后保存回答</small><button className="chat-text-button" disabled={busy} onClick={() => void act(turn, 'stop')}><Square size={12} />停止生成</button></> : <><p>{turn.job.status === 'cancelled' ? '这次生成已停止。' : turn.job.status === 'interrupted' ? '上一次生成中断，可以明确重试。' : failures[turn.job.errorCode ?? ''] ?? '这次回答未能完成，请稍后重试。'}</p>{turn.job.attemptCount < 3 && turns.at(-1)?.id === turn.id ? <button className="chat-text-button" disabled={busy || !!running || !!pending.current} onClick={() => void act(turn, 'retry')}><RefreshCw size={13} />重新生成</button> : <small>{turn.job.attemptCount >= 3 ? '已达到重试次数，请重新提问。' : '可在下方继续提问。'}</small>}</>}
                 <small className="chat-source-meta">使用 {turn.job.sources.map(item => `${item.title} v${item.version}`).join('、')}</small>
               </div></div>
             </article>)}<div ref={bottom} />
           </div>
-          <div className="chat-compose">
-            <fieldset disabled={busy || !!running}><legend>选择本轮资料（最多 5 份）</legend><div className="chat-source-list">{materials.map(item => <label key={item.id}><input type="checkbox" checked={selected.includes(item.id)} disabled={!selected.includes(item.id) && selected.length >= 5} onChange={event => setSelected(old => event.target.checked ? [...old, item.id] : old.filter(id => id !== item.id))} /><span>{item.title}<small>v{item.version}</small></span></label>)}</div>{!materials.length ? <p>请先回到学习集添加文本或 PDF 资料。</p> : null}</fieldset>
-            <form onSubmit={event => { event.preventDefault(); void send(); }}><label className="sr-only" htmlFor="chat-question">向小C提问</label><textarea id="chat-question" placeholder="关于这些资料，你想了解什么？" maxLength={2000} value={question} disabled={busy || !!running} onChange={event => setQuestion(event.target.value)} /><button className="btn btn-black" aria-label="发送问题" disabled={busy || !!running || !question.trim() || !selected.length}><Send size={17} />发送</button></form>
-          </div>
         </> : null}
+        {composer}
       </section>
     </div>
     {source ? <div className="chat-source-backdrop" onClick={() => setSource(null)}><section ref={sourceDialog} role="dialog" aria-modal="true" aria-labelledby="chat-source-title" className="chat-source-dialog" onClick={event => event.stopPropagation()}><header><div><small>生成时的资料快照 · v{source.citation.version}{source.citation.page ? ` · 第 ${source.citation.page} 页` : ''}</small><h2 id="chat-source-title">{source.title}</h2></div><button className="icon-button" aria-label="关闭引用" onClick={() => setSource(null)}><X /></button></header><blockquote>{source.citation.quote}</blockquote>{source.snapshot ? <pre>{source.snapshot.body.slice(0, source.citation.start)}<mark>{source.snapshot.body.slice(source.citation.start, source.citation.end)}</mark>{source.snapshot.body.slice(source.citation.end)}</pre> : null}<a className="btn" href={`/platform/studyset/${studySetId}/material/${source.citation.materialId}`}>查看当前资料</a></section></div> : null}

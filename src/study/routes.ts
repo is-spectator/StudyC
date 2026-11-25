@@ -1,4 +1,6 @@
 export type StudyRoute =
+  | { kind: 'redirect'; path: string }
+  | { kind: 'experience'; tool: 'highlight'|'reading'|'audio'|'video'|'assignment'|'recording'|'tutor'|'plugin'|'game'|'app'|'settings'|'qbank'; title: string; studySetId?: string }
   | { kind: 'home' }
   | { kind: 'sets' }
   | { kind: 'set'; studySetId: string }
@@ -26,6 +28,12 @@ const tools: Record<string, string> = {
   'tutor-me': '小C辅导', 'live-lecture': '学习录音', 'audio-recap-v2': '音频复习',
   'assignment-grader': '作业批改', explainers: '视频讲解', arcade: '互动练习', read: '阅读',
 };
+const experiences = {
+  'tutor-me': ['tutor','小C辅导'], 'live-lecture': ['recording','课堂录音'],
+  'audio-recap-v2': ['audio','音频回顾'], 'assignment-grader': ['assignment','作业批改'],
+  explainers: ['video','视频讲解'], arcade: ['game','街机'], read: ['reading','阅读'],
+  highlights: ['highlight','高亮'], plugins: ['plugin','教学插件'], apps: ['app','学习工具'],
+} as const;
 
 export function parseStudyRoute(value: string): StudyRoute {
   if (!value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f]/.test(value)) return { kind: 'not-found' };
@@ -41,11 +49,24 @@ export function parseStudyRoute(value: string): StudyRoute {
   if (path === '/platform/search') return {kind:'search'};
   if (path === '/platform/calendar') return {kind:'calendar'};
   if (path === '/platform/local-data') return { kind: 'local-data' };
-  const global = ({ '/platform/calendar': '日历', '/platform/qbank': '题库', '/platform/apps': '学习工具', '/platform/settings': '账户设置' } as Record<string, string>)[path];
-  if (global) return { kind: 'unavailable', title: global };
+  if (path === '/platform/profile') return {kind:'redirect',path:'/platform/settings'};
+  const global = ({ '/platform/qbank':['qbank','我的题库'], '/platform/apps':['app','学习工具'], '/platform/plugins':['plugin','教学插件'], '/platform/settings':['settings','设置'] } as const)[path];
+  if (global) return {kind:'experience',tool:global[0],title:global[1]};
   const parts = path.split('/');
   if (parts[1] !== 'platform' || parts[2] !== 'studyset' || !uuid.test(parts[3] ?? '')) return { kind: 'not-found' };
   const studySetId = parts[3].toLowerCase();
+  const root = studySetPath(studySetId), params = new URLSearchParams(value.split('?')[1]?.split('#')[0] ?? '');
+  if (parts[4] === 'calendar' && parts.length === 5) return {kind:'redirect',path:'/platform/calendar'};
+  if (parts[4] === 'flashcards' && parts.length === 6 && parts[5] === 'create') { params.set('flashcardView','create'); return {kind:'redirect',path:root+'/flashcards?'+params}; }
+  if (parts[4] === 'flashcards' && parts.length === 7 && uuid.test(parts[5]) && ['view','edit','study'].includes(parts[6])) { params.set('flashcardDeck',parts[5].toLowerCase()); return {kind:'redirect',path:root+'/flashcards?'+params}; }
+  if (parts[4] === 'practice' && parts.length === 7 && ['quiz','test'].includes(parts[5]) && parts[6] === 'create') { params.set('view','create'); return {kind:'redirect',path:root+'/practice?'+params}; }
+  const experience = Object.hasOwn(experiences, parts[4]) ? experiences[parts[4] as keyof typeof experiences] : undefined;
+  if (experience) {
+    if(parts.length === 6 && parts[5] === 'create'){params.set('view','create');return {kind:'redirect',path:root+'/'+parts[4]+'?'+params};}
+    if(parts.length === 6 && uuid.test(parts[5])){params.set('item',parts[5].toLowerCase());return {kind:'redirect',path:root+'/'+parts[4]+'?'+params};}
+    if(parts.length === 7 && uuid.test(parts[5]) && ['view','edit','play','run'].includes(parts[6])){params.set('item',parts[5].toLowerCase());return {kind:'redirect',path:root+'/'+parts[4]+'?'+params};}
+    return parts.length===5 ? {kind:'experience',tool:experience[0],title:experience[1],studySetId} : {kind:'not-found'};
+  }
   if (parts.length === 4) return { kind: 'set', studySetId };
   if (parts.length === 5 && parts[4] === 'materials') return { kind: 'materials', studySetId };
   if ((parts.length === 6 || parts.length === 7 && parts[6] === 'note') && parts[4] === 'material') {

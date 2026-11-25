@@ -1,4 +1,20 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type CSSProperties,
+} from "react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  Clock3,
+  Plus,
+  Settings as SettingsIcon,
+} from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
 import { studySetPath } from "../routes";
 import { useOrganization, uuidPattern } from "../organization/useOrganization";
@@ -36,6 +52,21 @@ const commonZones = [
   "Australia/Lord_Howe",
 ];
 const inactive = (e: Event) => !!e.cancelledAt || !!e.taskCancelledAt;
+type CalendarView = "day" | "week" | "month";
+function displayRange(date: string, view: CalendarView) {
+  if (view !== "month") return viewRange(date, view);
+  const first = date.slice(0, 7) + "-01";
+  const from = addDays(
+    first,
+    -((new Date(first + "T12:00:00Z").getUTCDay() + 6) % 7),
+  );
+  return { from, to: addDays(from, 41) };
+}
+function moveMonth(date: string, amount: number) {
+  const value = new Date(date.slice(0, 7) + "-01T12:00:00Z");
+  value.setUTCMonth(value.getUTCMonth() + amount);
+  return value.toISOString().slice(0, 10);
+}
 export default function CalendarPanel({
   onNavigate,
 }: {
@@ -49,10 +80,11 @@ export default function CalendarPanel({
     [dayRanges, setDayRanges] = useState<DayRange[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
     [anchor, setAnchor] = useState(""),
-    [view, setView] = useState<"day" | "week">("week"),
+    [view, setView] = useState<CalendarView>("week"),
     [detail, setDetail] = useState<Event | null>(null),
     [creating, setCreating] = useState(false),
     [showZone, setShowZone] = useState(false),
+    [eventEditing, setEventEditing] = useState(false),
     [context, setContext] = useState<Awaited<ReturnType<Api["task"]>> | null>(
       null,
     );
@@ -82,7 +114,8 @@ export default function CalendarPanel({
     )
       throw new Error("日历地址无效。");
     const mode = params.get("view") ?? "week";
-    if (mode !== "day" && mode !== "week") throw new Error("日历视图无效。");
+    if (mode !== "day" && mode !== "week" && mode !== "month")
+      throw new Error("日历视图无效。");
     const [s, e, t] = await Promise.all([
       api.settings(),
       eventId ? api.get(eventId) : null,
@@ -102,7 +135,7 @@ export default function CalendarPanel({
       new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date
     )
       throw new Error("日历日期无效。");
-    const range = viewRange(date, mode),
+    const range = displayRange(date, mode),
       page = await api.list(range.from, range.to);
     setSettings({
       ...s,
@@ -121,32 +154,59 @@ export default function CalendarPanel({
   useEffect(() => {
     void op.run(load);
   }, [api]);
-  const range = anchor ? viewRange(anchor, view) : null,
-    editing = creating || !!detail;
+  const range = anchor ? displayRange(anchor, view) : null,
+    editing = creating || eventEditing;
+  const today = settings ? dateInZone(new Date(), settings.timeZone) : "";
+  const monthDays = anchor
+    ? Array.from({ length: 42 }, (_, index) =>
+        addDays(displayRange(anchor, "month").from, index),
+      )
+    : [];
+  const step = (amount: number) =>
+    view === "month"
+      ? moveMonth(anchor, amount)
+      : addDays(anchor, amount * (view === "day" ? 1 : 7));
+  const board = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (board.current) board.current.scrollTop = view === "month" ? 0 : 7 * 48;
+  }, [anchor, view, creating, eventEditing, detail?.id, showZone]);
   return (
     <section className="organization-panel calendar-panel">
-      <header className="cloud-page-heading">
-        <div>
-          <span className="cloud-eyebrow">LEARNING CALENDAR</span>
-          <h1>学习日历</h1>
-          <p>把学习安排到具体日期，保留自己的时间节奏。</p>
-        </div>
-        <div className="org-actions">
-          <button
-            className="btn"
-            disabled={op.busy || editing || showZone || !settings}
-            onClick={() => setShowZone(true)}
-          >
-            显示时区：{settings?.timeZone ?? "正在读取"}
-          </button>
-          <button
-            className="btn btn-black"
-            disabled={op.busy || editing || showZone || !settings?.enabled}
-            onClick={() => setCreating(true)}
-          >
-            新建日程
-          </button>
-        </div>
+      <header className="calendar-page-heading">
+        <span>
+          <CalendarDays size={27} />
+        </span>
+        <h1>
+          {showZone
+            ? "日历设置"
+            : creating
+              ? "新建日程"
+              : detail
+                ? eventEditing
+                  ? "编辑日程"
+                  : "日程详情"
+                : "学习日历"}
+        </h1>
+        {showZone || editing || detail ? null : (
+          <div>
+            <button
+              className="btn btn-black"
+              disabled={op.busy || !settings?.enabled}
+              onClick={() => setCreating(true)}
+            >
+              <Plus size={17} />
+              添加日程
+            </button>
+            <button
+              className="icon-button"
+              aria-label="日历设置"
+              disabled={op.busy || !settings}
+              onClick={() => setShowZone(true)}
+            >
+              <SettingsIcon size={19} />
+            </button>
+          </div>
+        )}
       </header>
       <OrganizationStatus
         {...op}
@@ -156,158 +216,300 @@ export default function CalendarPanel({
         <p role="status">日历暂时只允许查看。</p>
       ) : null}
       {showZone && settings ? (
-        <ZoneEditor
-          settings={settings}
-          api={api}
-          onCancel={() => setShowZone(false)}
-          onSaved={() => {
-            setShowZone(false);
-            void op.run(load);
-          }}
-        />
+        <div className="calendar-form-page">
+          <ZoneEditor
+            settings={settings}
+            api={api}
+            onCancel={() => setShowZone(false)}
+            onSaved={() => {
+              setShowZone(false);
+              void op.run(load);
+            }}
+          />
+        </div>
       ) : null}
       {context?.event && !detail ? (
-        <div className="org-box">
+        <div className="org-box calendar-existing">
           <h2>这个任务已有安排</h2>
           <p>
             {context.task.title}：{context.event.title}
           </p>
-          <button
-            className="btn"
-            onClick={() => onNavigate(path(context.event!.id))}
-          >
-            打开已有日程
-          </button>
-          <button className="btn" onClick={() => onNavigate(path())}>
-            查看日历
-          </button>
+          <div className="org-actions">
+            <button
+              className="btn btn-black"
+              onClick={() => onNavigate(path(context.event!.id))}
+            >
+              打开已有日程
+            </button>
+            <button className="btn" onClick={() => onNavigate(path())}>
+              查看日历
+            </button>
+          </div>
         </div>
       ) : null}
-      {editing && settings ? (
-        <EventEditor
-          key={detail?.id ?? context?.task.taskId ?? "new"}
-          event={detail}
-          api={api}
-          settings={settings}
-          date={anchor}
-          source={context?.task ?? null}
-          onCancel={() => {
-            if (detail || context) onNavigate(path());
-            else setCreating(false);
-          }}
-          onSaved={(e) => {
-            setCreating(false);
-            setDetail(null);
-            const target = path(
-              undefined,
-              e.time.kind === "all_day"
-                ? e.time.date
-                : dateInZone(e.time.startsAt, settings.timeZone),
-            );
-            if (location.pathname + location.search === target)
-              void op.run(load);
-            else onNavigate(target);
-          }}
-          onNavigate={onNavigate}
-        />
+      {detail && !eventEditing && settings && !showZone ? (
+        <article className="calendar-detail">
+          <button
+            className="calendar-return"
+            onClick={() => onNavigate(path())}
+          >
+            <ArrowLeft size={15} />
+            返回日历
+          </button>
+          <span className={`calendar-detail-kind is-${detail.kind}`}>
+            {kinds[detail.kind]}
+          </span>
+          <h2>{detail.title}</h2>
+          <p className="calendar-detail-time">
+            <CalendarDays size={17} />
+            {detail.time.kind === "all_day"
+              ? detail.time.date
+              : new Intl.DateTimeFormat("zh-CN", {
+                  timeZone: settings.timeZone,
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                }).format(new Date(detail.time.startsAt))}
+            <Clock3 size={16} />
+            {formatCalendarTime(detail, settings.timeZone)}
+          </p>
+          <p className="org-small">
+            显示时区 {settings.timeZone}
+            {detail.time.kind === "timed"
+              ? ` · 创建时区 ${detail.time.timeZone}`
+              : " · 全天日期不随时区改变"}
+          </p>
+          {inactive(detail) ? (
+            <p role="status" className="calendar-detail-inactive">
+              {detail.cancelledAt ? "此日程已取消" : "关联任务已取消，安排暂停"}
+            </p>
+          ) : null}
+          <p className="calendar-detail-description">
+            {detail.description || "尚未填写日程说明。"}
+          </p>
+          {detail.sourceTask ? (
+            <button
+              className="org-text-link"
+              onClick={() =>
+                onNavigate(
+                  studySetPath(detail.sourceTask!.studySetId) +
+                    "/study-plan?planId=" +
+                    detail.sourceTask!.planId,
+                )
+              }
+            >
+              打开来源学习计划
+            </button>
+          ) : null}
+          <div className="org-actions">
+            <button
+              className="btn btn-black"
+              disabled={op.busy || !settings.enabled}
+              onClick={() => setEventEditing(true)}
+            >
+              编辑日程
+            </button>
+          </div>
+        </article>
       ) : null}
-      {range && settings ? (
+      {editing && settings && !showZone ? (
+        <div className="calendar-form-page">
+          <EventEditor
+            key={detail?.id ?? context?.task.taskId ?? "new"}
+            event={detail}
+            api={api}
+            settings={settings}
+            date={anchor}
+            source={context?.task ?? null}
+            onCancel={() => {
+              if (detail || context) onNavigate(path());
+              else setCreating(false);
+              setEventEditing(false);
+            }}
+            onSaved={(saved) => {
+              setCreating(false);
+              setEventEditing(false);
+              setDetail(null);
+              const target = path(
+                undefined,
+                saved.time.kind === "all_day"
+                  ? saved.time.date
+                  : dateInZone(saved.time.startsAt, settings.timeZone),
+              );
+              if (location.pathname + location.search === target)
+                void op.run(load);
+              else onNavigate(target);
+            }}
+            onNavigate={onNavigate}
+          />
+        </div>
+      ) : null}
+      {range && settings && !showZone && !editing && !detail ? (
         <>
           <div className="calendar-window">
-            <div className="org-actions">
+            <div className="calendar-date-controls">
               <button
                 className="btn"
                 disabled={op.busy}
-                aria-label="上一时段"
-                onClick={() =>
-                  onNavigate(
-                    path(undefined, addDays(anchor, view === "day" ? -1 : -7)),
-                  )
-                }
-              >
-                ←
-              </button>
-              <label>
-                查看日期
-                <input
-                  className="field"
-                  type="date"
-                  value={anchor}
-                  disabled={op.busy}
-                  onChange={(e) => {
-                    if (e.target.value)
-                      onNavigate(path(undefined, e.target.value));
-                  }}
-                />
-              </label>
-              <button
-                className="btn"
-                disabled={op.busy}
-                aria-label="下一时段"
-                onClick={() =>
-                  onNavigate(
-                    path(undefined, addDays(anchor, view === "day" ? 1 : 7)),
-                  )
-                }
-              >
-                →
-              </button>
-              <button
-                className="btn"
-                disabled={op.busy}
-                onClick={() =>
-                  onNavigate(
-                    path(undefined, dateInZone(new Date(), settings.timeZone)),
-                  )
-                }
+                onClick={() => onNavigate(path(undefined, today))}
               >
                 今天
               </button>
+              <button
+                className="icon-button"
+                aria-label="上一时段"
+                disabled={op.busy}
+                onClick={() => onNavigate(path(undefined, step(-1)))}
+              >
+                <ChevronLeft size={19} />
+              </button>
+              <button
+                className="icon-button"
+                aria-label="下一时段"
+                disabled={op.busy}
+                onClick={() => onNavigate(path(undefined, step(1)))}
+              >
+                <ChevronRight size={19} />
+              </button>
+              <label className="calendar-anchor">
+                <span>
+                  {view === "month"
+                    ? anchor.slice(0, 7).replace("-", "年") + "月"
+                    : range.from === range.to
+                      ? range.from
+                      : `${range.from} – ${range.to}`}
+                </span>
+                <input
+                  type="date"
+                  aria-label="查看日期"
+                  value={anchor}
+                  disabled={op.busy}
+                  onChange={(event) => {
+                    if (event.target.value)
+                      onNavigate(path(undefined, event.target.value));
+                  }}
+                />
+              </label>
             </div>
-            <div className="org-actions">
-              <button
-                className={`btn ${view === "day" ? "btn-black" : ""}`}
-                disabled={op.busy}
-                onClick={() => onNavigate(path(undefined, anchor, "day"))}
-              >
-                日视图
-              </button>
-              <button
-                className={`btn ${view === "week" ? "btn-black" : ""}`}
-                disabled={op.busy}
-                onClick={() => onNavigate(path(undefined, anchor, "week"))}
-              >
-                周视图
-              </button>
+            <div
+              className="calendar-view-tabs"
+              role="group"
+              aria-label="日历视图"
+            >
+              {(
+                [
+                  ["day", "日"],
+                  ["week", "周"],
+                  ["month", "月"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  aria-pressed={view === mode}
+                  disabled={op.busy}
+                  onClick={() => onNavigate(path(undefined, anchor, mode))}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
-          <p>
-            {range.from}
-            {range.from !== range.to ? " 至 " + range.to : ""} · 时间按{" "}
-            {settings.timeZone} 显示，全天事件保留原日期。
-          </p>
-          <div className={`calendar-days ${view === "day" ? "is-day" : ""}`}>
-            {Array.from({ length: view === "day" ? 1 : 7 }, (_, i) => {
-              const day = addDays(range.from, i),
-                boundary = dayRanges.find((d) => d.date === day),
-                items = boundary
-                  ? events.filter((e) => eventInDay(e, boundary))
-                  : [];
-              return (
-                <Day
-                  key={day}
-                  day={day}
-                  events={items}
-                  zone={settings.timeZone}
-                  disabled={op.busy || showZone}
-                  onSelect={(e) => onNavigate(path(e.id))}
-                />
-              );
-            })}
+          <div className="calendar-layout">
+            <aside className="calendar-mini">
+              <div className="calendar-mini-heading">
+                <strong>{anchor.slice(0, 7).replace("-", "年")}月</strong>
+                <button
+                  className="icon-button"
+                  aria-label="上个月"
+                  disabled={op.busy}
+                  onClick={() =>
+                    onNavigate(path(undefined, moveMonth(anchor, -1)))
+                  }
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label="下个月"
+                  disabled={op.busy}
+                  onClick={() =>
+                    onNavigate(path(undefined, moveMonth(anchor, 1)))
+                  }
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+              <div className="calendar-mini-grid">
+                {["一", "二", "三", "四", "五", "六", "日"].map((day) => (
+                  <span key={day}>{day}</span>
+                ))}
+                {monthDays.map((day) => (
+                  <button
+                    key={day}
+                    aria-label={`查看 ${day}`}
+                    aria-pressed={day === anchor}
+                    className={`${day === today ? "is-today" : ""} ${day.slice(0, 7) !== anchor.slice(0, 7) ? "is-other-month" : ""}`}
+                    disabled={op.busy}
+                    onClick={() => onNavigate(path(undefined, day))}
+                  >
+                    {Number(day.slice(-2))}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="calendar-zone-link"
+                onClick={() => setShowZone(true)}
+              >
+                <SettingsIcon size={14} />
+                {settings.timeZone}
+              </button>
+              <p>定时日程按此时区显示，全天安排保留原日期。</p>
+            </aside>
+            <div className="calendar-schedule">
+              <p className="calendar-zone-caption">
+                {settings.timeZone}
+                {cursor ? " · 尚有日程未加载" : ""}
+              </p>
+              <div className="calendar-board-scroll" ref={board}>
+                <div className={`calendar-days is-${view}`}>
+                  {Array.from(
+                    { length: view === "day" ? 1 : view === "week" ? 7 : 42 },
+                    (_, index) => {
+                      const day = addDays(range.from, index),
+                        boundary = dayRanges.find((item) => item.date === day);
+                      return (
+                        <Day
+                          key={day}
+                          day={day}
+                          events={
+                            boundary
+                              ? events.filter((event) =>
+                                  eventInDay(event, boundary),
+                                )
+                              : []
+                          }
+                          zone={settings.timeZone}
+                          disabled={op.busy}
+                          month={view === "month"}
+                          boundary={boundary}
+                          today={today}
+                          otherMonth={
+                            view === "month" &&
+                            day.slice(0, 7) !== anchor.slice(0, 7)
+                          }
+                          onSelect={(event) => onNavigate(path(event.id))}
+                          onDate={() => onNavigate(path(undefined, day, "day"))}
+                        />
+                      );
+                    },
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
           {cursor ? (
             <button
-              className="btn"
+              className="btn calendar-load"
               disabled={op.busy}
               onClick={() =>
                 void op.run(async () => {
@@ -320,7 +522,7 @@ export default function CalendarPanel({
                   setEvents((old) => [
                     ...old,
                     ...page.items.filter(
-                      (n) => !old.some((e) => e.id === n.id),
+                      (next) => !old.some((item) => item.id === next.id),
                     ),
                   ]);
                   setCursor(page.nextCursor);
@@ -335,79 +537,176 @@ export default function CalendarPanel({
     </section>
   );
 }
+
 function Day({
   day,
   events,
   zone,
   disabled,
   onSelect,
+  onDate,
+  month,
+  today,
+  otherMonth,
+  boundary,
 }: {
   day: string;
   events: Event[];
   zone: string;
   disabled: boolean;
-  onSelect: (e: Event) => void;
+  onSelect: (event: Event) => void;
+  onDate: () => void;
+  month: boolean;
+  today: string;
+  otherMonth: boolean;
+  boundary?: DayRange;
 }) {
-  const active = events.filter((e) => !inactive(e));
-  const overlaps = active.some((a, i) =>
+  const ordered = [...events].sort(
+    (a, b) =>
+      (a.time.kind === "all_day" ? -1 : 0) -
+        (b.time.kind === "all_day" ? -1 : 0) ||
+      (a.time.kind === "timed" && b.time.kind === "timed"
+        ? Date.parse(a.time.startsAt) - Date.parse(b.time.startsAt)
+        : 0) ||
+      a.id.localeCompare(b.id),
+  );
+  const active = events.filter((event) => !inactive(event));
+  const overlaps = active.some((first, index) =>
     active
-      .slice(i + 1)
+      .slice(index + 1)
       .some(
-        (b) =>
-          a.time.kind === "all_day" ||
-          b.time.kind === "all_day" ||
-          (Date.parse(a.time.startsAt) < Date.parse(b.time.endsAt) &&
-            Date.parse(a.time.endsAt) > Date.parse(b.time.startsAt)),
+        (second) =>
+          first.time.kind === "all_day" ||
+          second.time.kind === "all_day" ||
+          (Date.parse(first.time.startsAt) < Date.parse(second.time.endsAt) &&
+            Date.parse(first.time.endsAt) > Date.parse(second.time.startsAt)),
       ),
   );
-  return (
-    <section className="calendar-day">
-      <h2>
-        {day.slice(5)}{" "}
-        <small>
-          {new Intl.DateTimeFormat("zh-CN", {
-            weekday: "short",
-            timeZone: "UTC",
-          }).format(new Date(day + "T12:00:00Z"))}
-        </small>
-      </h2>
-      {overlaps ? (
-        <p className="calendar-overlap" role="status">
-          当前显示的安排有时间重叠
-        </p>
+  const beginning = boundary ? Date.parse(boundary.startsAt) : 0,
+    end = boundary ? Date.parse(boundary.endsAt) : 0,
+    duration = end - beginning;
+  const laneEnds: number[] = [];
+  const blocks = ordered
+    .filter((event) => event.time.kind === "timed")
+    .map((event) => {
+      if (event.time.kind !== "timed") return null;
+      const start = Math.max(beginning, Date.parse(event.time.startsAt)),
+        finish = Math.min(end, Date.parse(event.time.endsAt));
+      let lane = laneEnds.findIndex((last) => last <= start);
+      if (lane < 0) lane = laneEnds.length;
+      laneEnds[lane] = Math.max(finish, start + 40 * 60000);
+      return { event, start, finish, lane };
+    })
+    .filter((value): value is NonNullable<typeof value> => value !== null);
+  const button = (event: Event, style?: CSSProperties) => (
+    <button
+      className={`calendar-event is-${event.kind} ${inactive(event) ? "is-inactive" : ""}`}
+      key={event.id}
+      disabled={disabled}
+      onClick={() => onSelect(event)}
+      style={style}
+      title={`${event.title} · ${formatCalendarTime(event, zone)}`}
+    >
+      <strong>{event.title}</strong>
+      <span>{formatCalendarTime(event, zone)}</span>
+      {event.cancelledAt ? (
+        <small>已取消</small>
+      ) : event.taskCancelledAt ? (
+        <small>关联任务已取消，安排暂停</small>
       ) : null}
-      {!events.length ? <p className="org-small">暂无安排</p> : null}
-      {[...events]
-        .sort(
-          (a, b) =>
-            (a.time.kind === "all_day" ? -1 : 0) -
-              (b.time.kind === "all_day" ? -1 : 0) ||
-            (a.time.kind === "timed" && b.time.kind === "timed"
-              ? Date.parse(a.time.startsAt) - Date.parse(b.time.startsAt)
-              : 0) ||
-            a.id.localeCompare(b.id),
-        )
-        .map((e) => (
-          <button
-            className={`calendar-event ${inactive(e) ? "is-inactive" : ""}`}
-            key={e.id}
-            disabled={disabled}
-            onClick={() => onSelect(e)}
-          >
-            <strong>{e.title}</strong>
-            <span>
-              {kinds[e.kind]} · {formatCalendarTime(e, zone)}
-            </span>
-            {e.cancelledAt ? (
-              <small>已取消</small>
-            ) : e.taskCancelledAt ? (
-              <small>关联任务已取消，安排暂停</small>
+    </button>
+  );
+  return (
+    <section
+      className={`calendar-day ${day === today ? "is-today" : ""} ${otherMonth ? "is-other-month" : ""}`}
+    >
+      <h2>
+        <button
+          onClick={onDate}
+          disabled={disabled}
+          aria-label={`查看 ${day} 日程`}
+        >
+          <small>
+            {new Intl.DateTimeFormat("zh-CN", {
+              weekday: "short",
+              timeZone: "UTC",
+            }).format(new Date(day + "T12:00:00Z"))}
+          </small>
+          <span>{month ? Number(day.slice(-2)) : day.slice(5)}</span>
+        </button>
+      </h2>
+      {month ? (
+        <div className="calendar-month-events">
+          {ordered.slice(0, 3).map((event) => button(event))}
+          {ordered.length > 3 ? (
+            <button className="calendar-more-events" onClick={onDate}>
+              另有 {ordered.length - 3} 项
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <div className="calendar-all-day">
+            <small>全天</small>
+            {ordered
+              .filter((event) => event.time.kind === "all_day")
+              .map((event) => button(event))}
+            {overlaps ? (
+              <p className="calendar-overlap" role="status">
+                安排有时间重叠
+              </p>
             ) : null}
-          </button>
-        ))}
+          </div>
+          <div
+            className="calendar-hours"
+            style={{ height: Math.max(1, duration / 3600000) * 48 }}
+          >
+            {duration > 0 ? (
+              Array.from(
+                { length: Math.ceil(duration / 3600000) },
+                (_, index) => (
+                  <div
+                    className="calendar-hour"
+                    key={index}
+                    style={{ top: (100 * index * 3600000) / duration + "%" }}
+                  >
+                    <span>
+                      {new Intl.DateTimeFormat("zh-CN", {
+                        timeZone: zone,
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hourCycle: "h23",
+                        ...(duration !== 86400000
+                          ? { timeZoneName: "shortOffset" }
+                          : {}),
+                      }).format(new Date(beginning + index * 3600000))}
+                    </span>
+                  </div>
+                ),
+              )
+            ) : (
+              <p className="calendar-no-events">
+                此日期在当前时区没有有效时段。
+              </p>
+            )}
+            {duration > 0
+              ? blocks.map(({ event, start, finish, lane }) =>
+                  button(event, {
+                    position: "absolute",
+                    top: (100 * (start - beginning)) / duration + "%",
+                    height: (100 * (finish - start)) / duration + "%",
+                    left: `calc(35px + ${lane} * (100% - 35px) / ${laneEnds.length})`,
+                    width: `calc((100% - 35px) / ${laneEnds.length} - 3px)`,
+                  }),
+                )
+              : null}
+          </div>
+        </>
+      )}
     </section>
   );
 }
+
 function ZoneEditor({
   settings,
   api,

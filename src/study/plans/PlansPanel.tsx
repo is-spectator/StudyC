@@ -1,4 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  ListFilter,
+  Plus,
+  Route,
+  Search,
+} from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
 import { studySetPath, materialPath } from "../routes";
 import { registerStudyLeaveGuard } from "../navigation";
@@ -12,6 +21,8 @@ import {
   type Evidence,
 } from "./api";
 import "../organization/organization.css";
+import "./plans.css";
+import PlanUnits from '../experience/PlanUnits';
 type Props = { studySetId: string; onNavigate: (path: string) => boolean };
 const labels = { material: "资料", deck: "闪卡", quiz: "测验", note: "笔记" };
 export function activityPath(set: string, a: Activity) {
@@ -52,6 +63,11 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
     setPlans(page.items);
     setCursor(page.nextCursor);
     setEnabled(page.enabled);
+    if (!selected) {
+      setPlan(null);
+      setTasks([]);
+      setTaskCursor(null);
+    }
     if (selected) {
       const [p, t] = await Promise.all([
         api.get(selected),
@@ -64,109 +80,247 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
   };
   useEffect(() => {
     void op.run(load);
-  }, [api]);
+  }, [api, selected]);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [sort, setSort] = useState("order");
+  const shownPlans = plans.filter((item) =>
+    `${item.title} ${item.goal}`
+      .toLocaleLowerCase()
+      .includes(query.trim().toLocaleLowerCase()),
+  );
+  const shownTasks = tasks
+    .filter((task) => {
+      if (filter === "all") return true;
+      if (filter === "cancelled") return !!task.cancelledAt;
+      if (task.cancelledAt) return false;
+      const complete = !!task.manualCompletedAt || !!task.evidence.length;
+      return filter === "complete" ? complete : !complete;
+    })
+    .filter((task) =>
+      `${task.title} ${task.activity?.title ?? ""}`
+        .toLocaleLowerCase()
+        .includes(query.trim().toLocaleLowerCase()),
+    )
+    .sort((a, b) =>
+      sort === "date"
+        ? (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")
+        : sort === "title"
+          ? a.title.localeCompare(b.title, "zh-CN")
+          : 0,
+    );
   const upsert = (task: Task) =>
     setTasks((old) =>
-      old.some((t) => t.id === task.id)
-        ? old.map((t) => (t.id === task.id ? task : t))
+      old.some((item) => item.id === task.id)
+        ? old.map((item) => (item.id === task.id ? task : item))
         : [task, ...old],
     );
+  const completed = tasks.filter(
+    (task) =>
+      !task.cancelledAt && (task.manualCompletedAt || task.evidence.length),
+  ).length;
   return (
-    <section className="organization-panel">
-      <header className="cloud-page-heading">
-        <div>
-          <h1>{plan?.title ?? "学习目标与计划"}</h1>
-          <p>安排学习目标，逐步完成每天的任务。</p>
-        </div>
+    <section className="organization-panel study-plans-page">
+      <header className="study-plans-heading">
+        <span className="study-plans-mark">
+          <Route size={27} />
+        </span>
+        <h1>学习计划</h1>
         {plan ? (
           <button
             className="btn"
-            disabled={op.busy}
+            disabled={op.busy || editor}
             onClick={() => onNavigate(base)}
           >
-            返回计划列表
+            <ArrowLeft size={15} />
+            全部计划
           </button>
         ) : (
           <button
             className="btn btn-black"
-            disabled={!enabled || op.busy}
+            disabled={!enabled || op.busy || editor}
             onClick={() => setEditor(true)}
           >
+            <Plus size={16} />
             新建计划
           </button>
         )}
       </header>
+      <nav className="study-plans-tabs" aria-label="计划视图">
+        <button
+          className={!plan ? "active" : ""}
+          onClick={() => onNavigate(base)}
+          disabled={op.busy || editor || !plan}
+        >
+          全部计划
+        </button>
+        {plan ? (
+          <span className="active" aria-current="page">
+            <i />
+            {plan.title}
+          </span>
+        ) : null}
+      </nav>
       {!enabled ? <p role="status">计划暂时只允许查看。</p> : null}
       <OrganizationStatus
         {...op}
         onRetry={() => void op.run(op.retry ?? load, !!op.retry)}
       />
       {editor ? (
-        <PlanEditor
-          key={plan?.id ?? "new"}
-          plan={plan}
-          api={api}
-          onCancel={() => setEditor(false)}
-          onSaved={(p) => {
-            setEditor(false);
-            if (plan) setPlan(p);
-            else onNavigate(base + "?planId=" + p.id);
-          }}
-        />
-      ) : null}
-      {plan ? (
+        <div className="study-plan-form-page">
+          <PlanEditor
+            key={plan?.id ?? "new"}
+            plan={plan}
+            api={api}
+            onCancel={() => setEditor(false)}
+            onSaved={(saved) => {
+              setEditor(false);
+              if (plan) setPlan(saved);
+              else onNavigate(base + "?planId=" + saved.id);
+            }}
+          />
+        </div>
+      ) : plan ? (
         <>
-          <div className="org-box org-plan-goal">
-            <h2>学习目标</h2>
-            <p className="org-prose">{plan.goal || "还没有填写目标说明。"}</p>
-            <p className="org-small">目标日期：{plan.dueDate ?? "未安排"}</p>
+          <div className="study-plan-summary">
+            <div>
+              <h2>{plan.title}</h2>
+              <p>{plan.goal || "为这个计划添加一个清楚的学习目标。"}</p>
+              <span>
+                <CalendarDays size={14} />
+                {plan.dueDate ? `目标日期 ${plan.dueDate}` : "尚未设定目标日期"}
+              </span>
+            </div>
             <button
               className="btn"
               disabled={!enabled || op.busy}
               onClick={() => setEditor(true)}
             >
-              编辑目标与日期
+              编辑计划
             </button>
           </div>
-          <div className="org-heading">
-            <h2>学习任务</h2>
+          <PlanUnits key={plan.id} studySetId={studySetId} planId={plan.id} tasks={tasks}/>
+          <div className="study-plan-controls">
+            <label className="study-plan-search">
+              <Search size={16} />
+              <input
+                aria-label="查找学习任务"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="查找学习任务…"
+              />
+            </label>
+            <label>
+              <ListFilter size={14} />
+              <select
+                aria-label="任务状态"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              >
+                <option value="all">全部任务</option>
+                <option value="pending">待完成</option>
+                <option value="complete">已有完成记录</option>
+                <option value="cancelled">已取消</option>
+              </select>
+            </label>
+            <label>
+              <select
+                aria-label="任务排序"
+                value={sort}
+                onChange={(event) => setSort(event.target.value)}
+              >
+                <option value="order">计划顺序</option>
+                <option value="date">日期排序</option>
+                <option value="title">名称排序</option>
+              </select>
+            </label>
             <button
               className="btn"
-              disabled={!enabled || op.busy}
-              onClick={() => setAddTask(!addTask)}
+              disabled={!enabled || op.busy || addTask}
+              onClick={() => setAddTask(true)}
             >
+              <Plus size={15} />
               添加任务
             </button>
           </div>
-          <p className="org-small">打开任务开始学习，或手动记录完成情况。</p>
+          <p className="study-plan-loaded">
+            已加载 {tasks.length} 项任务 · {completed} 项已有完成记录
+            {taskCursor ? " · 继续加载可查看其余任务" : ""}
+          </p>
           {addTask ? (
-            <TaskCreator
-              api={api}
-              disabled={op.busy || !enabled || !!op.retry}
-              onCancel={() => setAddTask(false)}
-              onCreate={(body) => {
-                const input = { ...body, clientRequestId: crypto.randomUUID() };
-                void op.run(async () => {
-                  upsert(await api.saveTask(plan.id, undefined, input));
-                  setAddTask(false);
-                }, true);
-              }}
-            />
-          ) : null}
-          {!tasks.length && !op.busy ? <p>尚未添加任务。</p> : null}
-          {tasks.map((t) => (
-            <TaskCard
-              key={t.id}
-              task={t}
-              enabled={enabled}
-              api={api}
-              onSaved={upsert}
-              onNavigate={onNavigate}
-            />
-          ))}
+            <div className="study-plan-form-page">
+              <TaskCreator
+                api={api}
+                disabled={op.busy || !enabled || !!op.retry}
+                onCancel={() => setAddTask(false)}
+                onCreate={(body) => {
+                  const input = {
+                    ...body,
+                    clientRequestId: crypto.randomUUID(),
+                  };
+                  void op.run(async () => {
+                    upsert(await api.saveTask(plan.id, undefined, input));
+                    setAddTask(false);
+                  }, true);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="study-plan-timeline">
+              <div className="study-plan-start">
+                <span>
+                  <Route size={19} />
+                </span>
+                <strong>从这里开始学习</strong>
+              </div>
+              {shownTasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  enabled={enabled}
+                  api={api}
+                  onSaved={upsert}
+                  onNavigate={onNavigate}
+                />
+              ))}
+              {!shownTasks.length && !op.busy && !op.error ? (
+                <div className="study-plan-empty">
+                  <Route size={28} />
+                  <h2>
+                    {tasks.length ? "没有匹配的任务" : "为目标安排第一步"}
+                  </h2>
+                  <p>
+                    {tasks.length
+                      ? "换个关键词或任务状态继续查找。"
+                      : "添加一份资料、一次闪卡复习，或记录自己的学习任务。"}
+                  </p>
+                  {!tasks.length ? (
+                    <button
+                      className="btn btn-black"
+                      disabled={!enabled}
+                      onClick={() => setAddTask(true)}
+                    >
+                      <Plus size={15} />
+                      添加任务
+                    </button>
+                  ) : (
+                    <button
+                      className="btn"
+                      onClick={() => {
+                        setQuery("");
+                        setFilter("all");
+                      }}
+                    >
+                      清除筛选
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          )}
           {taskCursor ? (
             <button
-              className="btn"
+              className="btn study-plan-load"
               disabled={op.busy}
               onClick={() =>
                 void op.run(async () => {
@@ -174,7 +328,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
                   setTasks((old) => [
                     ...old,
                     ...page.items.filter(
-                      (n) => !old.some((t) => t.id === n.id),
+                      (next) => !old.some((item) => item.id === next.id),
                     ),
                   ]);
                   setTaskCursor(page.nextCursor);
@@ -187,22 +341,64 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
         </>
       ) : (
         <>
-          <div className="org-grid">
-            {plans.map((p) => (
+          <div className="study-plan-controls">
+            <label className="study-plan-search">
+              <Search size={16} />
+              <input
+                aria-label="查找学习计划"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="查找学习计划…"
+              />
+            </label>
+          </div>
+          <div className="study-plan-list">
+            {shownPlans.map((item) => (
               <button
-                className="org-box org-select"
-                key={p.id}
-                onClick={() => onNavigate(base + "?planId=" + p.id)}
+                className="study-plan-list-row"
+                key={item.id}
+                onClick={() => onNavigate(base + "?planId=" + item.id)}
               >
-                <h2>{p.title}</h2>
-                <p>{p.goal.slice(0, 140) || "打开计划安排任务"}</p>
-                <small>目标日期：{p.dueDate ?? "未设定"}</small>
+                <span className="study-plan-list-icon">
+                  <Route size={22} />
+                </span>
+                <div>
+                  <h2>{item.title}</h2>
+                  <p>{item.goal || "打开计划安排任务"}</p>
+                  <small>
+                    {item.dueDate
+                      ? `目标日期 ${item.dueDate}`
+                      : "尚未设定目标日期"}
+                  </small>
+                </div>
+                <ArrowRight size={18} />
               </button>
             ))}
           </div>
+          {!shownPlans.length && !op.busy && !op.error ? (
+            <div className="study-plan-empty">
+              <Route size={34} />
+              <h2>{plans.length ? "没有匹配的计划" : "从一个学习目标开始"}</h2>
+              <p>
+                {plans.length
+                  ? "换个关键词继续查找。"
+                  : "给想学的内容一个方向，再安排可以完成的小任务。"}
+              </p>
+              {!plans.length ? (
+                <button
+                  className="btn btn-black"
+                  disabled={!enabled}
+                  onClick={() => setEditor(true)}
+                >
+                  <Plus size={16} />
+                  新建计划
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {cursor ? (
             <button
-              className="btn"
+              className="btn study-plan-load"
               disabled={op.busy}
               onClick={() =>
                 void op.run(async () => {
@@ -210,7 +406,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
                   setPlans((old) => [
                     ...old,
                     ...page.items.filter(
-                      (n) => !old.some((t) => t.id === n.id),
+                      (next) => !old.some((item) => item.id === next.id),
                     ),
                   ]);
                   setCursor(page.nextCursor);
@@ -220,17 +416,17 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
               加载更多计划
             </button>
           ) : null}
-          {!plans.length && !op.busy ? (
-            <div className="org-box">
-              <h2>从一个学习目标开始</h2>
-              <p>例如：理解水循环，并通过一次测验检查掌握情况。</p>
-            </div>
+          {query && cursor ? (
+            <p className="org-small">
+              正在已加载的计划中查找；继续加载可查看其余计划。
+            </p>
           ) : null}
         </>
       )}
     </section>
   );
 }
+
 function useDraftGuard(dirty: boolean) {
   const ref = useRef(dirty);
   ref.current = dirty;
@@ -274,13 +470,16 @@ function PlanEditor({
     [latest, setLatest] = useState<Plan | null>(null),
     [dirty, setDirty] = useState(false);
   const clearGuard = useDraftGuard(dirty);
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Native date inputs may still be committing their final segment when
+    // the form submits. Read the submitted control rather than a stale render.
+    const submittedDate = new FormData(e.currentTarget).get("dueDate");
     const input = {
       clientRequestId: crypto.randomUUID(),
       title,
       goal,
-      dueDate: dueDate || null,
+      dueDate: typeof submittedDate === "string" && submittedDate ? submittedDate : null,
       ...(base ? { version: base } : {}),
     };
     void op.run(async () => {
@@ -333,6 +532,7 @@ function PlanEditor({
         <input
           className="field"
           type="date"
+          name="dueDate"
           value={dueDate}
           disabled={op.busy || !!op.retry}
           onChange={(e) => {
@@ -467,9 +667,10 @@ function TaskCreator({
       className="org-box"
       onSubmit={(e) => {
         e.preventDefault();
+        const submittedDate = new FormData(e.currentTarget).get("dueDate");
         onCreate({
           title,
-          dueDate: date || null,
+          dueDate: typeof submittedDate === "string" && submittedDate ? submittedDate : null,
           activity: kind === "manual" ? null : { kind, id },
         });
       }}
@@ -491,6 +692,7 @@ function TaskCreator({
           <input
             className="field"
             type="date"
+            name="dueDate"
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
@@ -549,9 +751,13 @@ function TaskCreator({
                         setCursor(p.nextCursor);
                       }
                     })
-                    .catch((e) => {
+                    .catch((reason) => {
                       if (alive.current && e === optionEpoch.current)
-                        setError(e.message);
+                        setError(
+                          reason instanceof Error
+                            ? reason.message
+                            : "活动暂时无法读取。",
+                        );
                     })
                     .finally(() => {
                       if (alive.current && e === optionEpoch.current)
@@ -728,7 +934,8 @@ function TaskCard({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            mutate({ title, dueDate: dueDate || null });
+            const submittedDate = new FormData(e.currentTarget).get("dueDate");
+            mutate({ title, dueDate: typeof submittedDate === "string" && submittedDate ? submittedDate : null });
           }}
         >
           <label>
@@ -747,6 +954,7 @@ function TaskCard({
             <input
               className="field"
               type="date"
+              name="dueDate"
               value={dueDate}
               disabled={op.busy || !!op.retry}
               onChange={(e) => setDate(e.target.value)}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, Eye, Heading2, List, PenLine, Quote, Redo2, RefreshCw, Save, Undo2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Download, Eye, Heading2, History, List, PenLine, Quote, Redo2, RefreshCw, Save, Undo2 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { AuthApiError } from '../auth/api';
 import { captureStorageSession } from '../lib/account-storage';
@@ -7,6 +7,7 @@ import { createStudyApi, type TextMaterial } from './api';
 import { acknowledgesAttempt, createDraftStore, sameText, type MaterialDraft, type SaveAttempt } from './drafts';
 import { registerStudyLeaveGuard } from './navigation';
 import SafeMarkdown from './notes/SafeMarkdown';
+import MaterialHistory from './experience/MaterialHistory';
 import './editor.css';
 import './editor-trial.css';
 
@@ -47,6 +48,7 @@ export default function MaterialEditor({ studySetId, materialId, onNavigate, onS
   const [view, setView] = useState<'read' | 'edit'>(materialId ? 'read' : 'edit');
   const [font, setFont] = useState('Inter, "PingFang SC", sans-serif');
   const [fontSize, setFontSize] = useState(15);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
   const history = useRef<{ past: TextSnapshot[]; future: TextSnapshot[]; field: string; at: number }>({ past: [], future: [], field: '', at: 0 });
   const readingBody = useMemo(() => {
@@ -265,8 +267,10 @@ export default function MaterialEditor({ studySetId, materialId, onNavigate, onS
 
   return <section className="study-editor trial-editor" aria-label="文本资料编辑器">
     <div className="study-editor-toolbar"><button className="trial-editor-back" onClick={() => onNavigate(`/platform/studyset/${studySetId}/materials`)}><ArrowLeft size={15}/>返回资料</button>
+      {materialId ? <button className="icon-button" aria-label="打开版本历史" title="版本历史" disabled={loading||busy||!!loadError} onClick={()=>setHistoryOpen(true)}><History size={18}/></button> : null}
       <div className="study-editor-save"><span role="status" className={isDirty() ? 'is-unsaved' : 'is-saved'}>{!isDirty() && server.current && <CheckCircle2 size={14}/>} {status || '新建文本资料'}</span><button className="btn btn-black" disabled={draftBlocked || busy || loading || !!loadError || !!conflict || (!!materialId && !isDirty())} onClick={() => void save()}><Save size={15}/>{busy ? '正在保存…' : materialId ? '保存更改' : '保存资料'}</button></div>
     </div>
+    {historyOpen && materialId && server.current ? <MaterialHistory studySetId={studySetId} materialId={materialId} currentVersion={server.current.version} hasUnsavedChanges={isDirty()||draftBlocked||!!conflict} onClose={()=>setHistoryOpen(false)} onRestore={remote=>{if(!alive.current||isDirty())return;server.current=remote;const next={...latest.current,title:remote.title,body:remote.body,baseVersion:remote.version,pending:undefined,updatedAt:Date.now()};latest.current=next;setDraft(next);clearDraft(studySetId,id);history.current={past:[],future:[],field:'',at:0};setConflict(null);setError('');setStatus('已恢复为新的云端版本');setHistoryOpen(false);setView('read');onSaved(remote);}}/> : null}
     {loading ? <p role="status">正在加载资料…</p> : loadError ? <div className="study-editor-alert" role="alert"><AlertCircle/><div><p>{loadError}</p><button className="btn" onClick={() => setLoadAttempt(v => v + 1)}><RefreshCw size={15}/>重新加载</button>{initial.draft && <button className="btn" onClick={download}>下载本机草稿</button>}</div></div> : <>
       <div className="trial-editor-formatbar" role="toolbar" aria-label="笔记显示与编辑工具">
         <label className="trial-editor-font"><span className="trial-editor-sr-only">笔记显示字体</span><select aria-label="笔记显示字体" value={font} onChange={event => setFont(event.target.value)}><option value={'Inter, "PingFang SC", sans-serif'}>Inter</option><option value={'"Songti SC", SimSun, serif'}>宋体</option><option value={'"SFMono-Regular", Consolas, monospace'}>等宽</option></select></label>
