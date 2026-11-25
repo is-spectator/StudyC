@@ -2,12 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   BookOpen,
-  CalendarDays,
   Clock3,
   FileText,
-  Folder,
   FolderPlus,
-  Layers,
   Plus,
   RefreshCw,
   Search,
@@ -17,6 +14,7 @@ import type { StudySet } from "../api";
 import { studySetPath } from "../routes";
 import { createLibraryApi, type LibrarySet, type LibrarySort } from "./api";
 import SetActions, { setTone, studyDate } from "./SetActions";
+import "./library-trial.css";
 export default function LibraryPage({
   path,
   revision,
@@ -84,7 +82,7 @@ export default function LibraryPage({
       c.abort();
       ++epoch.current;
     };
-  }, [api, query, sort, revision, reload]);
+  }, [api, auth.user?.id, query, sort, revision, reload]);
   const filter = (q: string, nextSort = sort) => {
     const p = new URLSearchParams();
     if (q.trim()) p.set("q", q.trim());
@@ -126,21 +124,11 @@ export default function LibraryPage({
       }
     }
   };
-  const resume = !query ? items.find((s) => s.summary.continue) : undefined;
   return (
-    <div className="cloud-page library-page">
-      <header className="library-heading">
-        <div>
-          <h1>我的学习集</h1>
-          <p>找到上次的进度，继续今天的学习。</p>
-        </div>
-        <button className="btn" onClick={() => onNavigate("/platform/folders")}>
-          <Folder size={16} />
-          文件夹
-        </button>
-      </header>
-      <form className="library-toolbar" onSubmit={submit}>
-        <label className="library-search">
+    <div className="cloud-page library-page trial-library">
+      <h1 className="trial-library-heading">我的学习集</h1>
+      <form className="trial-library-toolbar" onSubmit={submit}>
+        <label className="trial-library-search">
           <Search size={18} />
           <input
             aria-label="搜索全部学习集"
@@ -153,7 +141,7 @@ export default function LibraryPage({
             <ArrowRight size={17} />
           </button>
         </label>
-        <label className="library-sort">
+        <label className="trial-library-sort">
           <Clock3 size={15} />
           <select
             aria-label="学习集排序"
@@ -166,7 +154,23 @@ export default function LibraryPage({
           </select>
         </label>
         <button
-          className="icon-button"
+          className="btn trial-library-secondary"
+          type="button"
+          onClick={() => onNavigate("/platform/search")}
+        >
+          <FileText size={16} />
+          查找资料
+        </button>
+        <button
+          className="btn trial-library-secondary"
+          type="button"
+          onClick={() => onNavigate("/platform/folders")}
+        >
+          <FolderPlus size={16} />
+          文件夹
+        </button>
+        <button
+          className="icon-button trial-library-refresh"
           type="button"
           title="刷新学习集"
           aria-label="刷新学习集列表"
@@ -175,7 +179,7 @@ export default function LibraryPage({
         >
           <RefreshCw size={17} />
         </button>
-        <button type="button" className="btn btn-black" onClick={onCreate}>
+        <button type="button" className="btn btn-black trial-library-create" onClick={onCreate}>
           <Plus size={16} />
           创建学习集
         </button>
@@ -196,68 +200,35 @@ export default function LibraryPage({
           </button>
         </div>
       ) : null}
-      {resume ? (
-        <section className="library-resume">
-          <span className="resume-mark">
-            <BookOpen size={24} />
-          </span>
-          <div>
-            <small>继续学习 · {resume.title}</small>
-            <h2>{resume.summary.continue!.label}</h2>
-            <p>
-              {resume.summary.dueCardCount
-                ? `${resume.summary.dueCardCount} 张闪卡待复习`
-                : "沿着自己的节奏，完成下一步。"}
-              {resume.summary.pendingTaskCount
-                ? ` · ${resume.summary.pendingTaskCount} 项任务待完成`
-                : ""}
-            </p>
-          </div>
-          <a
-            className="btn btn-black"
-            href={resume.summary.continue!.href}
-            onClick={(e) => {
-              if (!e.metaKey && !e.ctrlKey) {
-                e.preventDefault();
-                onNavigate(resume.summary.continue!.href);
-              }
-            }}
-          >
-            继续学习
-            <ArrowRight size={16} />
-          </a>
-        </section>
-      ) : null}
-      {!loading && !error && !items.length ? (
-        <section className="cloud-empty">
+      {!loading && !error && !items.length && query ? (
+        <section className="trial-library-empty">
           <FolderPlus size={32} />
-          <h2>{query ? "没有找到匹配的学习集" : "从你的第一份资料开始"}</h2>
-          <p>
-            {query
-              ? "试试更短的名称，或清除关键词查看全部学习集。"
-              : "为课程、考试或感兴趣的主题创建一个学习集。"}
-          </p>
+          <h2>没有找到匹配的学习集</h2>
+          <p>试试更短的名称，或清除关键词查看全部学习集。</p>
           <button
             className="btn btn-black"
-            onClick={() => (query ? filter("") : onCreate())}
+            onClick={() => filter("")}
           >
-            {query ? "查看全部学习集" : "创建学习集"}
+            查看全部学习集
           </button>
         </section>
       ) : null}
-      <div className="library-grid">
+      <div className="trial-library-grid" aria-label="学习集书架">
         {!query && !loading && !error ? (
-          <button className="library-new" onClick={onCreate}>
-            <span>
-              <Plus size={25} />
+          <button className="trial-library-new" onClick={onCreate}>
+            <span className="trial-new-book" aria-hidden="true">
+              <svg viewBox="0 0 160 220" className="trial-new-outline">
+                <path d="M18 1H142Q159 1 159 18V78Q159 87 152 92Q146 96 146 103V145Q146 153 153 158Q159 163 159 171V202Q159 219 142 219H18Q1 219 1 202V18Q1 1 18 1Z" />
+              </svg>
+              <span className="trial-new-plus"><Plus size={23} strokeWidth={1.25} /></span>
             </span>
             <strong>创建学习集</strong>
-            <small>把资料、笔记和练习放在一起</small>
+            <small>从任意一份资料开始</small>
           </button>
         ) : null}
         {items.map((item) => (
           <article
-            className={`library-card tone-${setTone(item.id)}`}
+            className={`trial-library-book tone-${setTone(item.id)}`}
             key={item.id}
             data-study-set-id={item.id}
           >
@@ -267,71 +238,51 @@ export default function LibraryPage({
               onNavigate={onNavigate}
             />
             <a
-              className="library-card-title"
+              className="trial-library-book-link"
               href={studySetPath(item.id)}
               onClick={(e) => {
-                if (!e.metaKey && !e.ctrlKey) {
+                if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                   e.preventDefault();
                   onNavigate(studySetPath(item.id));
                 }
               }}
             >
-              <span className="library-icon">
-                <BookOpen size={23} />
+              <span className="trial-book-cover" aria-hidden="true">
+                <span className="trial-book-front"><BookOpen size={25} strokeWidth={1.2} /></span>
               </span>
               <h2>{item.title}</h2>
             </a>
-            <div className="library-counts">
-              <span>
+            <div className="trial-book-meta">
+              <span aria-label={`${item.summary.materialCount} 份资料`} title={`${item.summary.materialCount} 份资料`}>
                 <FileText size={13} />
-                {item.summary.materialCount} 份资料
+                {item.summary.materialCount}
               </span>
-              <span>
-                <Layers size={13} />
-                {item.summary.deckCount} 套闪卡
-              </span>
-              <span>{item.summary.quizCount} 份测验</span>
-              {item.summary.noteCount ? (
-                <span>{item.summary.noteCount} 篇笔记</span>
-              ) : null}
+              <span className="trial-book-meta-divider" aria-hidden="true">|</span>
+              <span>{item.summary.lastStudiedAt
+                ? "学习于 " + studyDate(item.summary.lastStudiedAt)
+                : "更新于 " + studyDate(item.updatedAt)}</span>
             </div>
-            <div className="library-status">
-              {item.summary.dueCardCount ? (
-                <span className="due-pill">
-                  待复习 {item.summary.dueCardCount}
-                </span>
-              ) : null}
-              {item.summary.pendingTaskCount ? (
-                <span>
-                  <CalendarDays size={13} />
-                  {item.summary.pendingTaskCount} 项任务
-                </span>
-              ) : null}
-            </div>
-            <footer>
-              <small>
-                {item.summary.lastStudiedAt
-                  ? "上次学习 " + studyDate(item.summary.lastStudiedAt)
-                  : "尚未开始学习"}
-              </small>
+            {item.summary.continue ? (
               <a
-                href={item.summary.continue?.href ?? studySetPath(item.id)}
+                className="trial-book-resume"
+                href={item.summary.continue.href}
                 onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey) {
+                  if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                     e.preventDefault();
-                    onNavigate(
-                      item.summary.continue?.href ?? studySetPath(item.id),
-                    );
+                    onNavigate(item.summary.continue!.href);
                   }
                 }}
               >
-                {item.summary.continue ? "继续学习" : "打开学习集"}
+                继续学习
                 <ArrowRight size={14} />
               </a>
-            </footer>
+            ) : null}
           </article>
         ))}
       </div>
+      {!loading && !error && !items.length && !query ? (
+        <p className="trial-library-first-note">为课程、考试或感兴趣的主题创建一个学习集，把资料放在一起。</p>
+      ) : null}
       {cursor ? (
         <div className="cloud-load-more">
           <button

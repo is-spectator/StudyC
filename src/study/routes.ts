@@ -1,6 +1,8 @@
 export type StudyRoute =
+  | { kind: 'home' }
   | { kind: 'sets' }
   | { kind: 'set'; studySetId: string }
+  | { kind: 'materials'; studySetId: string }
   | { kind: 'material'; studySetId: string; materialId?: string }
   | { kind: 'chat'; studySetId: string; threadId?: string }
   | { kind: 'flashcards'; studySetId: string }
@@ -28,7 +30,8 @@ const tools: Record<string, string> = {
 export function parseStudyRoute(value: string): StudyRoute {
   if (!value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f]/.test(value)) return { kind: 'not-found' };
   const path = value.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
-  if (path === '/' || path === '/platform' || path === '/platform/studysets'
+  if (path === '/' || path === '/platform') return { kind: 'home' };
+  if (path === '/platform/studysets'
     || path === '/platform/onboarding' || path.startsWith('/platform/onboarding/')
     || path === '/platform/studyset/main' || path.startsWith('/platform/studyset/main/')) return { kind: 'sets' };
   if (path === '/platform/import') return {kind:'import'};
@@ -43,8 +46,9 @@ export function parseStudyRoute(value: string): StudyRoute {
   const parts = path.split('/');
   if (parts[1] !== 'platform' || parts[2] !== 'studyset' || !uuid.test(parts[3] ?? '')) return { kind: 'not-found' };
   const studySetId = parts[3].toLowerCase();
-  if (parts.length === 4 || parts.length === 5 && parts[4] === 'materials') return { kind: 'set', studySetId };
-  if (parts.length === 6 && parts[4] === 'material') {
+  if (parts.length === 4) return { kind: 'set', studySetId };
+  if (parts.length === 5 && parts[4] === 'materials') return { kind: 'materials', studySetId };
+  if ((parts.length === 6 || parts.length === 7 && parts[6] === 'note') && parts[4] === 'material') {
     if (parts[5] === 'new') return { kind: 'material', studySetId };
     if (uuid.test(parts[5])) return { kind: 'material', studySetId, materialId: parts[5].toLowerCase() };
   }

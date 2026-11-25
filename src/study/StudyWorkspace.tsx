@@ -1,21 +1,19 @@
 import AccountMenu from "./library/AccountMenu";
 import LibraryPage from "./library/LibraryPage";
 import SetOverview from "./library/SetOverview";
-import ImportPanel from "./import/ImportPanel";
-import CopyPanel from "./copy/CopyPanel";
-import TrashPanel from "./trash/TrashPanel";
-import FoldersPanel from "./folders/FoldersPanel";
-import SearchPanel from "./search/SearchPanel";
-import CalendarPanel from "./calendar/CalendarPanel";
-import PlansPanel from "./plans/PlansPanel";
-import NotesPanel from "./notes/NotesPanel";
-import MistakesPanel from "./mistakes/MistakesPanel";
+import HomePage from "./trial/HomePage";
+import MaterialsPage from "./trial/MaterialsPage";
+import WorkspaceAssistant from "./trial/WorkspaceAssistant";
+import FocusTimer from "./trial/FocusTimer";
+import ToolBoundary from "./trial/ToolBoundary";
 import {
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  lazy,
+  Suspense,
   type FormEvent,
   type MouseEvent,
 } from "react";
@@ -45,6 +43,10 @@ import {
   FolderOpen,
   Trash2,
   ChevronDown,
+  Home,
+  PanelLeft,
+  PanelRightOpen,
+  Upload,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { appStorage, captureStorageSession } from "../lib/account-storage";
@@ -56,15 +58,26 @@ import {
   type TextMaterial,
 } from "./api";
 import MaterialEditor from "./MaterialEditor";
-import ChatPanel from "./chat/ChatPanel";
-import FlashcardsPanel from "./flashcards/FlashcardsPanel";
-import QuizzesPanel from "./quizzes/QuizzesPanel";
 import { confirmStudyLeave, useStudyNavigation } from "./navigation";
 import { materialPath, parseStudyRoute, studySetPath } from "./routes";
 import "../app.css";
 import "../features/library.css";
 import "./workspace.css";
 import "./library/library.css";
+import "./trial/five-pages.css";
+
+const ImportPanel = lazy(() => import('./import/ImportPanel'));
+const CopyPanel = lazy(() => import('./copy/CopyPanel'));
+const TrashPanel = lazy(() => import('./trash/TrashPanel'));
+const FoldersPanel = lazy(() => import('./folders/FoldersPanel'));
+const SearchPanel = lazy(() => import('./search/SearchPanel'));
+const CalendarPanel = lazy(() => import('./calendar/CalendarPanel'));
+const PlansPanel = lazy(() => import('./plans/PlansPanel'));
+const NotesPanel = lazy(() => import('./notes/NotesPanel'));
+const MistakesPanel = lazy(() => import('./mistakes/MistakesPanel'));
+const ChatPanel = lazy(() => import('./chat/ChatPanel'));
+const FlashcardsPanel = lazy(() => import('./flashcards/FlashcardsPanel'));
+const QuizzesPanel = lazy(() => import('./quizzes/QuizzesPanel'));
 
 type Page<T> = { items: T[]; nextCursor: string | null };
 type PageState<T> = Page<T> & {
@@ -265,6 +278,9 @@ export default function StudyWorkspace() {
   const [libraryRevision, setLibraryRevision] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [assistantVisible, setAssistantVisible] = useState(true);
+  const [assistantMobile, setAssistantMobile] = useState(false);
+  const [assistantDraft, setAssistantDraft] = useState<{setId:string; question:string; materialIds:string[]} | null>(null);
   const [dialog, setDialog] = useState<
     { mode: "create" } | { mode: "rename"; studySet: StudySet } | null
   >(null);
@@ -297,8 +313,8 @@ export default function StudyWorkspace() {
       api.listMaterials(setId!, cursor, signal),
     [api, setId],
   );
-  const sets = usePaged<StudySet>(setId ? "sets" : undefined, listSets);
-  const materials = usePaged<MaterialSummary>(setId, listMaterials);
+  const sets = usePaged<StudySet>(auth.user?.id ? `${auth.user.id}:sets` : undefined, listSets);
+  const materials = usePaged<MaterialSummary>(setId ? `${auth.user?.id}:${setId}` : undefined, listMaterials);
   const currentSet =
     selected.id === setId
       ? selected
@@ -331,11 +347,14 @@ export default function StudyWorkspace() {
   useEffect(() => {
     setDialog(null);
     setMobile(false);
+    setAssistantMobile(false);
     document.querySelector(".cloud-main-scroll")?.scrollTo(0, 0);
   }, [path]);
+  useEffect(() => { setSidebarCollapsed(route.kind === 'material'); }, [route.kind]);
+  useEffect(() => { setAssistantDraft(null); }, [auth.user?.id]);
   useEffect(() => {
     const title =
-      route.kind === "import"
+      route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
         ? "导入旧文本资料"
         : route.kind === "copy"
           ? "复制学习内容"
@@ -389,6 +408,7 @@ export default function StudyWorkspace() {
     }
   };
   const globalLinks = [
+    { path: "/platform", title: "首页", kind: "home", Icon: Home },
     {
       path: "/platform/studysets",
       title: "我的学习集",
@@ -440,24 +460,31 @@ export default function StudyWorkspace() {
         import: "导入旧文本资料",
         "local-data": "导入与本机数据",
         material: "文本资料",
+        materials: "资料",
       } as Record<string, string>
     )[route.kind];
   const changed = () => {
     sets.reload();
     setLibraryRevision((v) => v + 1);
   };
+  const canShowAssistant = !!setId && ['set', 'materials', 'material'].includes(route.kind) && !!currentSet.data;
+  const closeAssistant = useCallback(() => {
+    if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(false);
+    else setAssistantVisible(false);
+  }, []);
+  const consumeAssistantDraft = useCallback(() => setAssistantDraft(null), []);
 
   return (
     <div
-      className={`app cloud-app ${setId ? "has-study-context" : "is-global-workspace"}`}
+      className={`app cloud-app five-page-workspace ${setId ? "has-study-context" : "is-global-workspace"} route-${route.kind}`}
     >
-      <nav className="rail cloud-rail" aria-label="主导航" inert={mobile}>
+      <nav className="rail cloud-rail" aria-label="主导航" inert={mobile || assistantMobile}>
         <a
           className="rail-button studyc-brand-link"
-          href="/platform/studysets"
+          href="/platform"
           title="StudyC"
           aria-label="StudyC 首页"
-          onClick={(event) => followLink(event, go, "/platform/studysets")}
+          onClick={(event) => followLink(event, go, "/platform")}
         >
           <span className="studyc-monogram">C</span>
         </a>
@@ -494,10 +521,11 @@ export default function StudyWorkspace() {
           onClick={() => setMobile(false)}
         />
       ) : null}
-      {(setId && !sidebarCollapsed) || mobile ? (
+      {((setId || route.kind === 'home') && !sidebarCollapsed) || mobile ? (
         <aside
           className={`set-sidebar cloud-sidebar ${mobile ? "is-open" : ""}`}
           aria-label="学习空间导航"
+          inert={assistantMobile}
         >
           <div className="cloud-sidebar-brand">
             <span>StudyC</span>
@@ -555,7 +583,7 @@ export default function StudyWorkspace() {
                 </div>
               </details>
               <div className="cloud-context-tools">
-                {tools.map(({ suffix, title, kind, Icon }) => {
+                {tools.filter(tool => ['set', 'plans', 'chat'].includes(tool.kind)).map(({ suffix, title, kind, Icon }) => {
                   const target =
                     studySetPath(setId) + (suffix ? "/" + suffix : "");
                   return (
@@ -571,9 +599,12 @@ export default function StudyWorkspace() {
                     </a>
                   );
                 })}
+                <details className="trial-activity-menu"><summary><ClipboardCheck size={16}/>练习与活动<ChevronRight size={14}/></summary><div>{tools.filter(tool => !['set','plans','chat'].includes(tool.kind)).map(({suffix,title,Icon}) => <a className="side-link" key={suffix} href={studySetPath(setId)+'/'+suffix} onClick={event => followLink(event,go,studySetPath(setId)+'/'+suffix)}><Icon size={16}/><span>{title}</span></a>)}</div></details>
+                <button className="side-upload" onClick={() => go(studySetPath(setId)+'/materials?upload=1')}><Plus size={17}/>上传</button>
               </div>
               <div className="cloud-sidebar-label">
                 资料
+                <a href={studySetPath(setId)+'/materials'} onClick={event => followLink(event,go,studySetPath(setId)+'/materials')}>查看全部</a>
                 <button
                   className="icon-button"
                   aria-label="新建文本资料"
@@ -599,7 +630,7 @@ export default function StudyWorkspace() {
                 {materials.loading ? (
                   <p className="cloud-sidebar-note">正在读取资料…</p>
                 ) : null}
-                {!materials.loading && !materials.items.length ? (
+                {!materials.loading && !materials.error && !materials.items.length ? (
                   <p className="cloud-sidebar-note">
                     添加第一份资料，开始学习。
                   </p>
@@ -624,7 +655,7 @@ export default function StudyWorkspace() {
               </div>
             </>
           ) : (
-            <div className="cloud-context-tools">
+            <><div className="cloud-context-tools">
               {globalLinks.map(({ path: target, title, kind, Icon }) => (
                 <a
                   key={target}
@@ -636,11 +667,12 @@ export default function StudyWorkspace() {
                   <span>{title}</span>
                 </a>
               ))}
-            </div>
+            </div><div className="cloud-sidebar-label">最近的学习集</div><div className="cloud-sidebar-sets">{sets.items.slice(0,8).map(item => <a key={item.id} className="side-link" href={studySetPath(item.id)} onClick={event => followLink(event,go,studySetPath(item.id))}><BookOpen size={15}/><span>{item.title}</span></a>)}{sets.error ? <button className="cloud-side-more" onClick={sets.reload}>重新读取学习集</button> : null}</div></>
           )}
         </aside>
       ) : null}
       <div className="main-area cloud-main" inert={mobile}>
+        <div className="trial-center" inert={assistantMobile}>
         <header className="topbar cloud-topbar">
           <div className="breadcrumb">
             <button
@@ -650,7 +682,7 @@ export default function StudyWorkspace() {
             >
               <Menu />
             </button>
-            {setId ? (
+            {setId || route.kind === 'home' ? (
               <button
                 className="icon-button cloud-context-toggle"
                 aria-label={
@@ -658,15 +690,15 @@ export default function StudyWorkspace() {
                 }
                 onClick={() => setSidebarCollapsed((v) => !v)}
               >
-                <Menu size={17} />
+                <PanelLeft size={18} />
               </button>
             ) : null}
-            <a
+            {route.kind === 'home' ? <span>首页</span> : <a
               href="/platform/studysets"
               onClick={(event) => followLink(event, go, "/platform/studysets")}
             >
               我的学习集
-            </a>
+            </a>}
             {setId ? (
               <>
                 <ChevronRight size={14} />
@@ -687,15 +719,11 @@ export default function StudyWorkspace() {
               </>
             ) : null}
           </div>
-          <span className="cloud-space-label">
-            <Cloud size={15} />
-            {import.meta.env.DEV &&
-            import.meta.env.VITE_LOCAL_ACCEPTANCE === "1"
-              ? "本地验收空间"
-              : "云端学习空间"}
-          </span>
+          <div className="trial-top-actions"><FocusTimer/>{canShowAssistant ? <button className="icon-button trial-chat-toggle" aria-label="展开聊天" onClick={() => { if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(value => !value); else setAssistantVisible(value => !value); }}><PanelRightOpen size={18}/></button> : null}</div>
         </header>
         <main className="main-scroll cloud-main-scroll">
+          <ToolBoundary path={path}><Suspense fallback={<Loading text="正在打开学习工具…"/>}>
+          {route.kind === 'home' ? <HomePage onNavigate={go} onCreate={() => setDialog({mode:'create'})} revision={libraryRevision}/> : null}
           {route.kind === "sets" ? (
             <LibraryPage
               path={path}
@@ -730,20 +758,7 @@ export default function StudyWorkspace() {
               onRename={(studySet) => setDialog({ mode: "rename", studySet })}
             />
           ) : null}
-          {route.kind === "material" && route.materialId && currentSet.data ? (
-            <div className="cloud-page">
-              <button
-                className="btn"
-                onClick={() =>
-                  go(
-                    `/platform/copy?setId=${route.studySetId}&materialId=${route.materialId}`,
-                  )
-                }
-              >
-                复制这份文本资料
-              </button>
-            </div>
-          ) : null}
+          {route.kind === 'materials' && currentSet.data ? <MaterialsPage key={`${auth.user?.id}:${setId}`} studySet={currentSet.data} api={api} materials={materials} path={path} onNavigate={go}/> : null}
           {route.kind === "material" && currentSet.data ? (
             <MaterialEditor
               key={`${auth.user?.id}:${route.studySetId}:${route.materialId ?? "new"}`}
@@ -782,6 +797,8 @@ export default function StudyWorkspace() {
               threadId={route.threadId}
               materials={materials.items}
               onNavigate={go}
+              initialDraft={assistantDraft?.setId === route.studySetId ? assistantDraft : undefined}
+              onInitialDraftConsumed={consumeAssistantDraft}
             />
           ) : null}
           {route.kind === "flashcards" && currentSet.data ? (
@@ -907,7 +924,11 @@ export default function StudyWorkspace() {
               </button>
             </div>
           ) : null}
+          </Suspense></ToolBoundary>
         </main>
+        </div>
+        {canShowAssistant ? <WorkspaceAssistant key={`${auth.user?.id}:${setId}`} materials={materials.items} materialsLoading={materials.loading} materialId={route.kind === 'material' ? route.materialId : undefined} collapsed={!assistantVisible && !assistantMobile} mobileOpen={assistantMobile} onClose={closeAssistant} onContinue={(question, materialIds) => { if (!setId) return; if (go(studySetPath(setId)+'/chat/new')) setAssistantDraft({setId,question,materialIds}); }}/> : null}
+        {assistantMobile ? <button className="trial-assistant-scrim" aria-label="关闭聊天侧栏" onClick={() => setAssistantMobile(false)}/> : null}
       </div>
       {dialog ? (
         <SetDialog

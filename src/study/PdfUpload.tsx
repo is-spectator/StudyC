@@ -18,7 +18,7 @@ function message(error: unknown): string {
   return '上传没有完成，请重试。';
 }
 
-export default function PdfUpload({ api, studySetId, onExtracted, hideRecords = false, onFilesChange }: { api: StudyApi; studySetId: string; onExtracted: () => void; hideRecords?: boolean; onFilesChange?: (files: SourceFile[]) => void }) {
+export default function PdfUpload({ api, studySetId, onExtracted, hideRecords = false, onFilesChange, onFilesStateChange, reloadKey = 0 }: { api: StudyApi; studySetId: string; onExtracted: () => void; hideRecords?: boolean; onFilesChange?: (files: SourceFile[]) => void; onFilesStateChange?: (state:{loading:boolean;error:string}) => void; reloadKey?: number }) {
   const [files, setFiles] = useState<SourceFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -30,15 +30,17 @@ export default function PdfUpload({ api, studySetId, onExtracted, hideRecords = 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setError('');
     void api.listFiles(studySetId, controller.signal).then(items => {
       if (!controller.signal.aborted) { setFiles(items); setLoading(false); }
     }).catch(reason => {
       if (!controller.signal.aborted && !isAbortError(reason)) { setError(message(reason)); setLoading(false); }
     });
     return () => controller.abort();
-  }, [api, studySetId]);
+  }, [api, studySetId, reloadKey]);
 
   useEffect(() => { onFilesChange?.(files); }, [files, onFilesChange]);
+  useEffect(() => { onFilesStateChange?.({loading,error}); }, [loading,error,onFilesStateChange]);
 
   async function upload(file: File) {
     if (!pending.current || pending.current.name !== file.name || pending.current.size !== file.size) {

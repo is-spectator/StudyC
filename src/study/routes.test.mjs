@@ -9,15 +9,22 @@ const a = '11111111-1111-4111-8111-111111111111';
 const b = 'ABCDEFAB-2222-4222-8222-222222222222';
 
 test('old fixed/onboarding entries open the set list without inventing an entity', () => {
-  for (const path of ['/', '/platform', '/platform/', '/platform/studysets', '/platform/onboarding?currentStep=studying', '/platform/studyset/main', '/platform/studyset/main/material/old']) {
+  for (const path of ['/platform/studysets', '/platform/onboarding?currentStep=studying', '/platform/studyset/main', '/platform/studyset/main/material/old']) {
     assert.deepEqual(parseStudyRoute(path), { kind: 'sets' });
   }
 });
 test('actual entity IDs survive direct links, trailing slashes and query strings', () => {
   assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}`), { kind: 'set', studySetId: a });
-  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/materials/`), { kind: 'set', studySetId: a });
+  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/materials/`), { kind: 'materials', studySetId: a });
   assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/material/new`), { kind: 'material', studySetId: a });
   assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/material/${b}?x=1`), { kind: 'material', studySetId: a, materialId: b.toLowerCase() });
+});
+test('home, collection, material library and editor are independently addressable', () => {
+  for (const path of ['/', '/platform', '/platform/']) assert.deepEqual(parseStudyRoute(path), {kind:'home'});
+  assert.deepEqual(parseStudyRoute('/platform/studysets'), {kind:'sets'});
+  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/materials?upload=1`), {kind:'materials',studySetId:a});
+  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/material/${b}/note`), {kind:'material',studySetId:a,materialId:b.toLowerCase()});
+  assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/materials/unknown`), {kind:'not-found'});
 });
 test('unsupported cloud tools have explicit unavailable routes and retain their set scope', () => {
   assert.deepEqual(parseStudyRoute(`/platform/studyset/${a}/study-plan`), { kind: 'plans', studySetId: a });

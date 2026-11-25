@@ -28,8 +28,10 @@ const failures: Record<string, string> = {
 };
 function checked<T>(value: T): T { if (!value || typeof value !== 'object') throw new Error('服务返回了无效的数据。'); return value; }
 
-export default function ChatPanel({ studySetId, threadId, materials, onNavigate }: {
+export default function ChatPanel({ studySetId, threadId, materials, onNavigate, initialDraft, onInitialDraftConsumed }: {
   studySetId: string; threadId?: string; materials: MaterialSummary[]; onNavigate: (path: string) => boolean;
+  initialDraft?: { question: string; materialIds: string[] };
+  onInitialDraftConsumed?: () => void;
 }) {
   const auth = useAuth();
   const base = `/v1/study/sets/${studySetId}/chat/threads`;
@@ -48,16 +50,19 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate 
   const epoch = useRef(0);
   const pending = useRef<{ clientRequestId: string; question: string; sources: { materialId: string; version: number }[]; language: 'zh-CN' } | null>(null);
   const creation = useRef<string | null>(null);
+  const carriedDraft = useRef(initialDraft ?? null);
+  const draftScope = useRef<string | null>(null);
   const retryRequest = useRef<{ turnId: string; clientRequestId: string } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const sourceDialog = useRef<HTMLElement>(null);
   const scope = `${auth.user?.id}:${studySetId}:${threadId ?? 'new'}`;
 
   useEffect(() => {
-    ++epoch.current; setError(''); setSource(null); setDraft(null); setQuestion(''); pending.current = null;
-    setSelected([]); setTurns([]); setBusy(false); retryRequest.current = null; creation.current = null;
+    ++epoch.current; setError(''); setSource(null); setDraft(null); pending.current = null;
+    if (draftScope.current !== scope) { const incoming = carriedDraft.current; setQuestion(incoming?.question ?? ''); setSelected(incoming?.materialIds ?? []); carriedDraft.current = null; draftScope.current = scope; if (incoming) onInitialDraftConsumed?.(); }
+    setTurns([]); setBusy(false); retryRequest.current = null; creation.current = null;
     return () => { ++epoch.current; };
-  }, [scope]);
+  }, [scope, onInitialDraftConsumed]);
   useEffect(() => {
     if (!source) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -125,7 +130,7 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate 
     try {
       const data = await auth.request<{ thread: Thread }>(base, { method: 'POST', body: { clientRequestId: creation.current } });
       if (started !== epoch.current) return;
-      creation.current = null; onNavigate(`${route}/${data.thread.id}`);
+      creation.current = null; carriedDraft.current = {question, materialIds:selected}; onNavigate(`${route}/${data.thread.id}`);
     } catch (reason) { if (started === epoch.current) { if (rejectedWrite(reason)) creation.current = null; setError(errorMessage(reason)); } }
     finally { if (started === epoch.current) setBusy(false); }
   };
@@ -175,7 +180,7 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate 
       <section className="chat-conversation" aria-label="资料问答">
         {error ? <div className="cloud-error" role="alert"><p>{error}</p>{pending.current ? <button className="btn" disabled={busy} onClick={() => void confirmPending()}>核对上次提问</button> : <button className="btn" onClick={() => { setRevision(value => value + 1); setStreamRevision(value => value + 1); }}>重新连接</button>}</div> : null}
         {loading ? <div className="cloud-loading" role="status"><LoaderCircle size={18} />正在读取对话…</div> : null}
-        {!loading && !threadId ? <div className="chat-welcome"><img src="/assets/studyc/xiaoc-avatar.svg" alt="小C" /><h2>你的资料里，有哪些值得追问？</h2><p>小C会依据你选中的内容回答，资料不够时也会告诉你。</p><button className="btn btn-black" disabled={busy} onClick={() => void startThread()}>开始一个对话</button></div> : null}
+        {!loading && !threadId ? <div className="chat-welcome"><img src="/assets/studyc/xiaoc-avatar.svg" alt="小C" /><h2>你的资料里，有哪些值得追问？</h2><p>{question ? `待提问：${question}` : '小C会依据你选中的内容回答，资料不够时也会告诉你。'}</p><button className="btn btn-black" disabled={busy} onClick={() => void startThread()}>开始一个对话</button></div> : null}
         {threadId ? <>
           <div className="chat-turns" aria-live="polite">
             {!loading && !turns.length ? <div className="chat-welcome compact"><BookOpen size={30} /><p>可以问一个概念、比较两段内容，或让小C解释重点。</p></div> : null}
