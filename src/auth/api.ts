@@ -9,6 +9,8 @@ export interface RequestOptions {
   onEvent?: (event: { event: string; data: unknown; id?: string }) => void;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Longer bounded wait for local image recognition. Defaults remain unchanged. */
+  timeoutMs?: number;
 }
 
 export class AuthApiError extends Error {
@@ -59,6 +61,7 @@ export async function authApi<T>(path: string, options: RequestOptions = {}, fet
   throwIfAborted(options.signal);
   if (!path.startsWith('/v1/') || path.includes('\\') || /[\r\n]/.test(path)) throw new AuthApiError('invalid_request', '请求地址无效。');
   if (options.formData !== undefined && options.body !== undefined) throw new AuthApiError('invalid_request', '请求格式不正确。');
+  if (options.timeoutMs !== undefined && (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 1000 || options.timeoutMs > 90_000)) throw new AuthApiError('invalid_request', '请求等待时间无效。');
   const headers = new Headers(options.headers);
   if (headers.has('Authorization') || headers.has('Cookie')) throw new AuthApiError('credential_conflict', '请使用浏览器账户会话。');
   headers.set('Accept', options.onEvent ? 'text/event-stream' : options.binary ? 'application/pdf, application/json' : 'application/json');
@@ -66,7 +69,7 @@ export async function authApi<T>(path: string, options: RequestOptions = {}, fet
   const service = path.startsWith('/v1/study/') ? '学习服务' : '账户服务';
   let response: Response;
   try {
-    const timeout = AbortSignal.timeout(options.onEvent ? 90_000 : 20_000);
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? (options.onEvent ? 90_000 : 20_000));
     response = await fetcher(path, {
       method: options.method ?? 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers,
       body: options.formData ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),

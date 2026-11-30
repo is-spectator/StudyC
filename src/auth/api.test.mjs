@@ -7,6 +7,18 @@ const secondId = '22222222-2222-4222-8222-222222222222';
 const csrfToken = 'a'.repeat(43);
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
+test('custom OCR timeout stays bounded and preserves caller cancellation', async () => {
+  for (const timeoutMs of [0, 999, 90001, Infinity, NaN, 1000.5]) {
+    await assert.rejects(authApi('/v1/study/image-text', { timeoutMs }, async () => assert.fail('invalid timeout must not fetch')), error => error.code === 'invalid_request');
+  }
+  const controller = new AbortController();
+  await assert.rejects(authApi('/v1/study/image-text', { timeoutMs: 60000, signal: controller.signal }, async (_path, options) => {
+    controller.abort();
+    assert.equal(options.signal.aborted, true);
+    return json({ text: 'late text' });
+  }), error => error.name === 'AbortError');
+});
+
 test('auth uses same-origin cookies without storing or exposing a bearer token', async () => {
   let request;
   const result = await authApi('/v1/auth/web/email/login', { method: 'POST', body: { email: 'test@example.test', password: 'synthetic password' } }, async (path, options) => {

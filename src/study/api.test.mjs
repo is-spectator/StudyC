@@ -15,6 +15,24 @@ const cursor = 'eyJ2IjoxfQ';
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
 const invalidResponse = error => error instanceof AuthApiError && error.code === 'invalid_response' && error.status === 502;
 
+test('image OCR uploads one image, validates text and rejects bad inputs before sending', async () => {
+  let seen, calls = 0;
+  const api = createStudyApi(async (path, options) => { calls++; seen = { path, ...options }; return { text: '水循环\nWater cycle', confidence: 90 }; });
+  const file = new File(['image bytes'], '笔记.PNG', { type: 'image/png' });
+  assert.deepEqual(await api.recognizeImage(setId, file), { text: '水循环\nWater cycle', confidence: 90 });
+  assert.equal(seen.path, `/v1/study/sets/${setId}/image-text`);
+  assert.equal(seen.formData.get('file').name, '笔记.PNG');
+  assert.deepEqual([...seen.formData.keys()], ['file']);
+  assert.equal(seen.timeoutMs, 60000);
+  for (const invalid of [new File([], 'empty.png'), new File(['x'], 'x.svg'), new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'huge.jpg')]) {
+    await assert.rejects(api.recognizeImage(setId, invalid), error => [400,413].includes(error.status));
+  }
+  assert.equal(calls, 1);
+  for (const result of [{ text: '', confidence: 0 }, { text: '有效', confidence: 101 }, { text: '\u0000', confidence: 90 }]) {
+    await assert.rejects(createStudyApi(async () => result).recognizeImage(setId, file), invalidResponse);
+  }
+});
+
 test('all eight API operations use the scoped contract and unwrap their response', async () => {
   const controller = new AbortController(), signal = controller.signal;
   const cases = [

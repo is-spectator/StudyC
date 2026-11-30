@@ -8,6 +8,7 @@ export interface CreateStudySetInput { clientRequestId: string; title: string }
 export interface UpdateStudySetInput { version: number; title: string }
 export interface CreateTextMaterialInput extends CreateStudySetInput { body: string }
 export interface UpdateTextMaterialInput { version: number; title?: string; body?: string }
+export interface ImageText { text: string; confidence: number }
 export type StudyRequest = <T>(path: string, options?: RequestOptions) => Promise<T>;
 export type SourceFileStatus = 'ready' | 'no_extractable_text' | 'encrypted_pdf' | 'invalid_pdf' | 'text_too_large' | 'too_many_pages';
 export interface SourceFile {
@@ -178,6 +179,19 @@ export function createStudyApi(request: StudyRequest) {
       formData.set('file', file, file.name);
       const value = await send(`/v1/study/sets/${target}/files`, { method: 'POST', formData, signal });
       return parseSourceFile(unwrap(value, 'file'), target);
+    },
+    async recognizeImage(setId: string, file: File, signal?: AbortSignal): Promise<ImageText> {
+      const target = id(setId);
+      if (!(file instanceof File) || file.size <= 0) throw invalidInput('请选择一张图片。');
+      if (!/\.(png|jpe?g)$/i.test(file.name)) throw invalidInput('图片请使用 JPG 或 PNG 格式。');
+      if (file.size > 8 * 1024 * 1024) throw new AuthApiError('payload_too_large', '图片不能超过 8 MiB。', 413);
+      const formData = new FormData();
+      formData.set('file', file, file.name);
+      const value = await send(`/v1/study/sets/${target}/image-text`, { method: 'POST', formData, signal, timeoutMs: 60_000 });
+      if (!record(value) || typeof value.text !== 'string' || !value.text.trim()
+        || unsupportedText.test(value.text) || new TextEncoder().encode(value.text).byteLength > TEXT_BODY_MAX_BYTES
+        || typeof value.confidence !== 'number' || !Number.isFinite(value.confidence) || value.confidence < 0 || value.confidence > 100) throw invalidResponse();
+      return { text: value.text, confidence: value.confidence };
     },
     async downloadPdf(setId: string, fileId: string, signal?: AbortSignal): Promise<Blob> {
       const target = id(setId);

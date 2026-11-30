@@ -11,10 +11,12 @@ export default function SetActions({
   set,
   onRename,
   onNavigate,
+  slim = false,
 }: {
   set: StudySet;
   onRename: (s: StudySet) => void;
   onNavigate: (path: string) => boolean;
+  slim?: boolean;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
@@ -66,7 +68,7 @@ export default function SetActions({
           <Pencil size={15} />
           重命名
         </button>
-        <button
+        {!slim ? <><button
           onClick={() =>
             act(() => onNavigate("/platform/folders?moveSetId=" + set.id))
           }
@@ -91,6 +93,7 @@ export default function SetActions({
           <Trash2 size={15} />
           移入回收站
         </button>
+        </> : null}
       </div>
     </details>
   );

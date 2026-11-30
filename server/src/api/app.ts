@@ -1,4 +1,6 @@
 import {registerSlimPlanRoutes} from './slim-plans.js';
+import { registerImageTextRoutes } from './image-text.js';
+import { recognizeImage, ImageRecognitionError, type ImageRecognizer } from '../services/image-text.js';
 import {registerImportRoutes} from './local-import.js';
 import {registerExperienceRoutes} from './experiences.js';
 import {registerMiniAppRoutes} from './mini-apps.js';
@@ -42,6 +44,7 @@ export interface AppOptions {
   sessionFetch?: typeof fetch;
   /** Always provide the store, even with generation disabled, to retain history/cancellation. */
   generationStore?: GenerationHttpStore;
+  imageRecognizer?: ImageRecognizer;
 }
 
 const statuses = { no_cards_due: 409,
@@ -83,6 +86,7 @@ export function createApp(db: Db, options: AppOptions) {
     c.header('Cache-Control', 'private, no-store');
   });
   app.onError((error, c) => {
+    if (error instanceof ImageRecognitionError) return c.json({ error: { code: error.code, message: error.message } }, 503);
     if (error instanceof GenerationError) {
       const code = { invalid_input: 400, not_found: 404, version_conflict: 409, idempotency_conflict: 409,
         job_conflict: 409, quota_exceeded: 429, service_unavailable: 503 } as const;
@@ -109,6 +113,7 @@ export function createApp(db: Db, options: AppOptions) {
   app.use('/v1/study/*', requireStudySession(options.sessionFetch));
   app.use('/v1/study/*', async (c, next) => {
     const path = c.req.path;
+    if (/^\/v1\/study\/sets\/[^/]+\/image-text$/.test(path) && c.req.method !== 'POST') return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     const slimCollection=/^\/v1\/study\/sets\/[^/]+\/slim-plans$/.test(path),slimDetail=/^\/v1\/study\/sets\/[^/]+\/slim-plans\/[^/]+$/.test(path),slimSave=/^\/v1\/study\/sets\/[^/]+\/slim-plans\/[^/]+\/save$/.test(path);
     if(slimCollection&&!['GET','POST'].includes(c.req.method)||slimDetail&&c.req.method!=='GET'||slimSave&&c.req.method!=='POST')return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     if ((path === '/v1/study/review-center' || path === '/v1/study/review-center/decks') && c.req.method !== 'GET') return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
@@ -214,6 +219,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerTrashRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
   registerQuizRoutes(app, db, options.generationStore, limits);
   if (options.fileRoot) registerFileRoutes(app, db, limits, options.fileRoot);
+  registerImageTextRoutes(app, db, limits, options.imageRecognizer ?? recognizeImage);
   // No PlanPlan or account-management routes are mounted.
   app.notFound(c => c.json({ error: { code: 'not_found', message: '没有找到该接口。' } }, 404));
   return app;

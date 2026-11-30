@@ -21,12 +21,14 @@ export default function LibraryPage({
   onNavigate,
   onCreate,
   onRename,
+  slim = false,
 }: {
   path: string;
   revision: number;
   onNavigate: (path: string) => boolean;
   onCreate: () => void;
   onRename: (s: StudySet) => void;
+  slim?: boolean;
 }) {
   const auth = useAuth(),
     api = useMemo(() => createLibraryApi(auth.request), [auth.request]),
@@ -153,7 +155,7 @@ export default function LibraryPage({
             <option value="title">名称排序</option>
           </select>
         </label>
-        <button
+        {!slim ? <><button
           className="btn trial-library-secondary"
           type="button"
           onClick={() => onNavigate("/platform/search")}
@@ -169,6 +171,7 @@ export default function LibraryPage({
           <FolderPlus size={16} />
           文件夹
         </button>
+        </> : null}
         <button
           className="icon-button trial-library-refresh"
           type="button"
@@ -233,6 +236,7 @@ export default function LibraryPage({
             data-study-set-id={item.id}
           >
             <SetActions
+              slim={slim}
               set={item}
               onRename={onRename}
               onNavigate={onNavigate}
@@ -265,11 +269,11 @@ export default function LibraryPage({
             {item.summary.continue ? (
               <a
                 className="trial-book-resume"
-                href={item.summary.continue.href}
+                href={slim ? studySetPath(item.id)+"/study-plan" : item.summary.continue.href}
                 onClick={(e) => {
                   if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                     e.preventDefault();
-                    onNavigate(item.summary.continue!.href);
+                    onNavigate(slim ? studySetPath(item.id)+"/study-plan" : item.summary.continue!.href);
                   }
                 }}
               >

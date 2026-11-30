@@ -6,6 +6,9 @@ import MaterialsPage from "./trial/MaterialsPage";
 import WorkspaceAssistant from "./trial/WorkspaceAssistant";
 import FocusTimer from "./trial/FocusTimer";
 import ToolBoundary from "./trial/ToolBoundary";
+import {parseSlimRoute, isSlimPage} from '../slim/routes';
+import {UploadDialog} from '../slim/Dialogs';
+import SlimPlans from '../slim/SlimPlans';
 import {
   useCallback,
   useEffect,
@@ -271,11 +274,11 @@ function followLink(
   navigate(path);
 }
 
-export default function StudyWorkspace() {
+export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   const auth = useAuth();
   const api = useMemo(() => createStudyApi(auth.request), [auth.request]);
   const { path, navigate } = useStudyNavigation();
-  const route = parseStudyRoute(path);
+  const route = slim ? parseSlimRoute(path) : parseStudyRoute(path);
   useEffect(() => { if (route.kind === 'redirect') navigate(route.path); }, [path, navigate]);
   const setId = "studySetId" in route ? route.studySetId : undefined;
   const [selected, setSelected] = useState<{
@@ -298,6 +301,7 @@ export default function StudyWorkspace() {
     { mode: "create" } | { mode: "rename"; studySet: StudySet } | null
   >(null);
   const [notice, setNotice] = useState("");
+  const [slimUpload,setSlimUpload]=useState(false);
   useEffect(() => {
     if (!mobile) return;
     const close = (event: KeyboardEvent) => {
@@ -327,6 +331,9 @@ export default function StudyWorkspace() {
     [api, setId],
   );
   const sets = usePaged<StudySet>(auth.user?.id ? `${auth.user.id}:sets` : undefined, listSets);
+  useEffect(()=>{
+    if(slim && ['/', '/platform'].includes(path.split('?')[0]) && parseStudyRoute(path).kind === 'home' && sets.loaded && sets.items[0] && !new URLSearchParams(path.split('?')[1]).has('space')) navigate(studySetPath(sets.items[0].id),{replace:true});
+  },[slim,path,sets.loaded,sets.items,navigate]);
   const materials = usePaged<MaterialSummary>(setId ? `${auth.user?.id}:${setId}` : undefined, listMaterials);
   const currentSet =
     selected.id === setId
@@ -361,6 +368,7 @@ export default function StudyWorkspace() {
     setDialog(null);
     setMobile(false);
     setAssistantMobile(false);
+    setSlimUpload(slim && route.kind === 'materials' && new URLSearchParams(path.split('?')[1]).get('upload') === '1');
     document.querySelector(".cloud-main-scroll")?.scrollTo(0, 0);
   }, [path]);
   useEffect(() => { setSidebarCollapsed(route.kind === 'material'); }, [route.kind]);
@@ -392,12 +400,18 @@ export default function StudyWorkspace() {
 
   const go = useCallback(
     (target: string) => {
+      if(slim && !isSlimPage(target)){setNotice('此页面未在 StudyC Slim 开放。');return false;}
       const accepted = navigate(target);
       if (accepted) setMobile(false);
       return accepted;
     },
-    [navigate],
+    [navigate,slim],
   );
+  const closeSlimUpload = () => {
+    setSlimUpload(false);
+    const query = new URLSearchParams(path.split('?')[1]);
+    if(query.has('upload')) {query.delete('upload');go(path.split('?')[0]+(query.size ? '?'+query : ''));}
+  };
   const updateSet = (studySet: StudySet) => {
     sets.upsert(studySet);
     setLibraryRevision((v) => v + 1);
@@ -514,7 +528,7 @@ export default function StudyWorkspace() {
         >
           <span className="studyc-monogram">C</span>
         </a>
-        {globalLinks.map(({ path: target, title, kind, Icon }) => (
+        {globalLinks.filter(link=>!slim || ['home','sets'].includes(link.kind)).map(({ path: target, title, kind, Icon }) => (
           <a
             key={target}
             href={target}
@@ -528,7 +542,7 @@ export default function StudyWorkspace() {
           </a>
         ))}
         <div className="rail-bottom">
-          <a
+          {!slim ? <a
             className={`rail-button ${route.kind === "trash" ? "active" : ""}`}
             title="回收站"
             aria-label="回收站"
@@ -536,8 +550,8 @@ export default function StudyWorkspace() {
             onClick={(event) => followLink(event, go, "/platform/trash")}
           >
             <Trash2 />
-          </a>
-          <AccountMenu onNavigate={go} onLogout={() => void logout()} />
+          </a> : null}
+          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} />
         </div>
       </nav>
       {mobile ? (
@@ -609,7 +623,7 @@ export default function StudyWorkspace() {
                 </div>
               </details>
               <div className="cloud-context-tools">
-                {tools.filter(tool => ['set','plans','chat'].includes(tool.kind)||['tutor-me','live-lecture'].includes(tool.suffix)).map(({ suffix, title, kind, Icon }) => {
+                {tools.filter(tool => ['set','plans','chat'].includes(tool.kind)||!slim&&['tutor-me','live-lecture'].includes(tool.suffix)).map(({ suffix, title, kind, Icon }) => {
                   const target =
                     studySetPath(setId) + (suffix ? "/" + suffix : "");
                   return (
@@ -625,8 +639,8 @@ export default function StudyWorkspace() {
                     </a>
                   );
                 })}
-                <details className="trial-activity-menu"><summary><ClipboardCheck size={16}/>练习与活动<ChevronRight size={14}/></summary><div>{tools.filter(tool => !['set','plans','chat'].includes(tool.kind)&&!['tutor-me','live-lecture'].includes(tool.suffix)).map(({suffix,title,Icon}) => <a className="side-link" key={suffix} href={studySetPath(setId)+'/'+suffix} onClick={event => followLink(event,go,studySetPath(setId)+'/'+suffix)}><Icon size={16}/><span>{title}</span></a>)}</div></details>
-                <button className="side-upload" onClick={() => go(studySetPath(setId)+'/materials?upload=1')}><Plus size={17}/>上传</button>
+                {!slim ? <details className="trial-activity-menu"><summary><ClipboardCheck size={16}/>练习与活动<ChevronRight size={14}/></summary><div>{tools.filter(tool => !['set','plans','chat'].includes(tool.kind)&&!['tutor-me','live-lecture'].includes(tool.suffix)).map(({suffix,title,Icon}) => <a className="side-link" key={suffix} href={studySetPath(setId)+'/'+suffix} onClick={event => followLink(event,go,studySetPath(setId)+'/'+suffix)}><Icon size={16}/><span>{title}</span></a>)}</div></details> : null}
+                <button className="side-upload" onClick={() => {const target=studySetPath(setId)+'/materials?upload=1';if(slim&&path===target)setSlimUpload(true);else go(target);}}><Plus size={17}/>上传</button>
               </div>
               <div className="cloud-sidebar-label">
                 资料
@@ -745,7 +759,7 @@ export default function StudyWorkspace() {
               </>
             ) : null}
           </div>
-          <div className="trial-top-actions"><FocusTimer/>{canShowAssistant ? <button className="icon-button trial-chat-toggle" aria-label="展开聊天" onClick={() => { if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(value => !value); else setAssistantVisible(value => !value); }}><PanelRightOpen size={18}/></button> : null}</div>
+          <div className="trial-top-actions">{!slim ? <FocusTimer/> : null}{canShowAssistant ? <button className="icon-button trial-chat-toggle" aria-label="展开聊天" onClick={() => { if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(value => !value); else setAssistantVisible(value => !value); }}><PanelRightOpen size={18}/></button> : null}</div>
         </header>
         <main className="main-scroll cloud-main-scroll">
           <ToolBoundary path={path}><Suspense fallback={<Loading text="正在打开学习工具…"/>}>
@@ -755,6 +769,7 @@ export default function StudyWorkspace() {
           {route.kind === 'review-center' ? <ReviewCenter key={auth.user?.id} onNavigate={go}/> : null}
           {route.kind === "sets" ? (
             <LibraryPage
+              slim={slim}
               path={path}
               revision={libraryRevision}
               onNavigate={go}
@@ -779,6 +794,7 @@ export default function StudyWorkspace() {
           ) : null}
           {route.kind === "set" && currentSet.data ? (
             <SetOverview
+              slim={slim}
               key={`${auth.user?.id}:${setId}`}
               set={currentSet.data}
               api={api}
@@ -787,7 +803,7 @@ export default function StudyWorkspace() {
               onRename={(studySet) => setDialog({ mode: "rename", studySet })}
             />
           ) : null}
-          {route.kind === 'materials' && currentSet.data ? <MaterialsPage key={`${auth.user?.id}:${setId}`} studySet={currentSet.data} api={api} materials={materials} path={path} onNavigate={go}/> : null}
+          {route.kind === 'materials' && currentSet.data ? <MaterialsPage reloadKey={libraryRevision} slim={slim} onUpload={slim ? ()=>setSlimUpload(true) : undefined} key={`${auth.user?.id}:${setId}`} studySet={currentSet.data} api={api} materials={materials} path={path} onNavigate={go}/> : null}
           {route.kind === "material" && currentSet.data ? (
             <MaterialEditor
               key={`${auth.user?.id}:${route.studySetId}:${route.materialId ?? "new"}`}
@@ -867,11 +883,11 @@ export default function StudyWorkspace() {
           ) : null}
           {route.kind === "plans" && currentSet.data ? (
             <div className="cloud-page">
-              <PlansPanel
+              {slim ? <SlimPlans key={`${auth.user?.id}:${route.studySetId}`} studySetId={route.studySetId} materials={materials.items} path={path} onNavigate={go}/> : <PlansPanel
                 key={`${auth.user?.id}:${route.studySetId}:${path}`}
                 studySetId={route.studySetId}
                 onNavigate={go}
-              />
+              />}
             </div>
           ) : null}
           {route.kind === "import" ? (
@@ -943,7 +959,7 @@ export default function StudyWorkspace() {
           ) : null}
           {route.kind === "not-found" ? (
             <div className="cloud-page cloud-unavailable">
-              <h1>没有找到这个页面</h1>
+              <h1>{slim ? "此页面未在 Slim 版开放" : "没有找到这个页面"}</h1>
               <p>请从学习集列表重新打开资料。</p>
               <button
                 className="btn btn-black"
@@ -975,6 +991,7 @@ export default function StudyWorkspace() {
           }}
         />
       ) : null}
+      {slim && slimUpload && setId && currentSet.data ? <UploadDialog key={`${auth.user?.id}:${setId}`} api={api} space={setId} onClose={closeSlimUpload} onSaved={()=>{closeSlimUpload();materials.reload();setLibraryRevision(v=>v+1);}}/> : null}
       {notice ? (
         <div role="status" className="toast">
           {notice}

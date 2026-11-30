@@ -23,7 +23,7 @@ import {
 import "../organization/organization.css";
 import "./plans.css";
 import PlanUnits from '../experience/PlanUnits';
-type Props = { studySetId: string; onNavigate: (path: string) => boolean };
+type Props = { studySetId: string; onNavigate: (path: string) => boolean; slim?:boolean; onGenerate?:()=>void; taskOrder?:string[] };
 const labels = { material: "资料", deck: "闪卡", quiz: "测验", note: "笔记" };
 export function activityPath(set: string, a: Activity) {
   const root = studySetPath(set);
@@ -35,7 +35,7 @@ export function activityPath(set: string, a: Activity) {
         ? `${root}/practice?quizId=${a.id}`
         : `${root}/notes?noteId=${a.id}`;
 }
-export default function PlansPanel({ studySetId, onNavigate }: Props) {
+export default function PlansPanel({ studySetId, onNavigate, slim = false, onGenerate, taskOrder }: Props) {
   const auth = useAuth(),
     op = useOrganization(auth.request),
     api = useMemo(
@@ -82,6 +82,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
     void op.run(load);
   }, [api, selected]);
   const [query, setQuery] = useState("");
+  const order = useMemo(()=>new Map(taskOrder?.map((id,index)=>[id,index]) ?? []),[taskOrder]);
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("order");
   const shownPlans = plans.filter((item) =>
@@ -107,7 +108,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
         ? (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")
         : sort === "title"
           ? a.title.localeCompare(b.title, "zh-CN")
-          : 0,
+          : slim && order.size ? (order.get(a.id) ?? 2147483647) - (order.get(b.id) ?? 2147483647) : 0,
     );
   const upsert = (task: Task) =>
     setTasks((old) =>
@@ -139,10 +140,10 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
           <button
             className="btn btn-black"
             disabled={!enabled || op.busy || editor}
-            onClick={() => setEditor(true)}
+            onClick={() => slim ? onGenerate?.() : setEditor(true)}
           >
             <Plus size={16} />
-            新建计划
+            {slim ? '从资料生成计划' : '新建计划'}
           </button>
         )}
       </header>
@@ -199,7 +200,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
               编辑计划
             </button>
           </div>
-          <PlanUnits key={plan.id} studySetId={studySetId} planId={plan.id} tasks={tasks}/>
+          {!slim ? <PlanUnits key={plan.id} studySetId={studySetId} planId={plan.id} tasks={tasks}/> : null}
           <div className="study-plan-controls">
             <label className="study-plan-search">
               <Search size={16} />
@@ -250,6 +251,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
           {addTask ? (
             <div className="study-plan-form-page">
               <TaskCreator
+                slim={slim}
                 api={api}
                 disabled={op.busy || !enabled || !!op.retry}
                 onCancel={() => setAddTask(false)}
@@ -275,6 +277,7 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
               </div>
               {shownTasks.map((task) => (
                 <TaskCard
+                  slim={slim}
                   key={task.id}
                   task={task}
                   enabled={enabled}
@@ -388,10 +391,10 @@ export default function PlansPanel({ studySetId, onNavigate }: Props) {
                 <button
                   className="btn btn-black"
                   disabled={!enabled}
-                  onClick={() => setEditor(true)}
+                  onClick={() => slim ? onGenerate?.() : setEditor(true)}
                 >
                   <Plus size={16} />
-                  新建计划
+                  {slim ? '从资料生成计划' : '新建计划'}
                 </button>
               ) : null}
             </div>
@@ -611,9 +614,11 @@ function TaskCreator({
   disabled,
   onCancel,
   onCreate,
+  slim = false,
 }: {
   api: ReturnType<typeof createPlanApi>;
   disabled: boolean;
+  slim?:boolean;
   onCancel: () => void;
   onCreate: (v: {
     title: string;
@@ -706,7 +711,7 @@ function TaskCreator({
             onChange={(e) => setKind(e.target.value)}
           >
             <option value="manual">手动任务</option>
-            {Object.entries(labels).map(([k, v]) => (
+            {Object.entries(labels).filter(([kind])=>!slim||kind==='material').map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
@@ -801,12 +806,14 @@ function TaskCard({
   api,
   onSaved,
   onNavigate,
+  slim = false,
 }: {
   task: Task;
   enabled: boolean;
   api: ReturnType<typeof createPlanApi>;
   onSaved: (t: Task) => void;
   onNavigate: (path: string) => boolean;
+  slim?:boolean;
 }) {
   const auth = useAuth(),
     op = useOrganization(auth.request),
@@ -1028,7 +1035,7 @@ function TaskCard({
             · {new Date(e.completedAt).toLocaleString("zh-CN")}
           </p>
         ))}
-        <button
+        {!slim ? <button
           className="btn"
           disabled={!!task.cancelledAt || op.busy}
           onClick={() =>
@@ -1043,7 +1050,7 @@ function TaskCard({
           }
         >
           安排到日历
-        </button>
+        </button> : null}
         {!editing ? (
           <div className="org-actions">
             <button

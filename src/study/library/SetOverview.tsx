@@ -17,12 +17,13 @@ type Materials = {
   loadMore: () => Promise<void>;
 };
 
-export default function SetOverview({ set, api, materials, onNavigate, onRename }: {
+export default function SetOverview({ set, api, materials, onNavigate, onRename, slim = false }: {
   set: StudySet;
   api: StudyApi;
   materials: Materials;
   onNavigate: (path: string) => boolean;
   onRename: (set: StudySet) => void;
+  slim?: boolean;
 }) {
   const auth = useAuth();
   const library = useMemo(() => createLibraryApi(auth.request), [auth.request]);
@@ -72,25 +73,26 @@ export default function SetOverview({ set, api, materials, onNavigate, onRename 
   const recommendations = [
     { path: root + "/chat/new", title: "问问小C", caption: "从问题出发", image: "pictogram-chat.svg", tone: "chat", Icon: MessageCircle },
     { path: firstMaterial ? materialPath(set.id, firstMaterial.id) : root + "/materials", title: "阅读资料", caption: "温故知新", image: "pictogram-read.svg", tone: "read", Icon: BookOpen },
-    { path: root + "/flashcards", title: "闪卡", caption: summary?.dueCardCount ? `${summary.dueCardCount} 张等待复习` : "记住关键知识", image: "pictogram-flashcards.svg", tone: "cards", Icon: Layers },
+    slim ? {path:root+'/study-plan',title:'学习计划',caption:'把资料变成每天的安排',image:'study-path.svg',tone:'cards',Icon:Route} : { path: root + "/flashcards", title: "闪卡", caption: summary?.dueCardCount ? `${summary.dueCardCount} 张等待复习` : "记住关键知识", image: "pictogram-flashcards.svg", tone: "cards", Icon: Layers },
   ];
   const quickActions = [
     { title: "上传资料", path: root + "/materials?upload=1", Icon: Upload },
     { title: "生成笔记", path: root + "/notes", Icon: FileText },
     { title: "开始测验", path: root + "/practice", Icon: ClipboardCheck },
     { title: "学习计划", path: root + "/study-plan", Icon: Route },
-  ];
+  ].filter(action=>!slim||['上传资料','学习计划'].includes(action.title));
 
   return <div className="cloud-page trial-overview">
     <header className="trial-overview-heading">
       <div className="trial-overview-cover"><img src="/assets/studyc/studyset-cover.png" alt="" /></div>
       <div className="trial-overview-title">
-        <div className="trial-overview-title-row"><h1>{set.title}</h1><SetActions set={set} onRename={onRename} onNavigate={onNavigate} /></div>
+        <div className="trial-overview-title-row"><h1>{set.title}</h1><SetActions slim={slim} set={set} onRename={onRename} onNavigate={onNavigate} /></div>
         <div className="trial-overview-facts" aria-label="学习集内容统计">
           <span><BookOpen size={17} /><b>{summary?.materialCount ?? "—"}</b> 份资料</span>
-          <span><Layers size={17} /><b>{summary?.deckCount ?? "—"}</b> 套闪卡</span>
+          {!slim ? <><span><Layers size={17} /><b>{summary?.deckCount ?? "—"}</b> 套闪卡</span>
           <span><ClipboardCheck size={17} /><b>{summary?.quizCount ?? "—"}</b> 份测验</span>
           {summary?.noteCount ? <span><FileText size={16} /><b>{summary.noteCount}</b> 篇笔记</span> : null}
+          </> : <span><CalendarDays size={17}/><b>{summary?.pendingTaskCount ?? '—'}</b> 项待学任务</span>}
         </div>
       </div>
     </header>
@@ -101,14 +103,14 @@ export default function SetOverview({ set, api, materials, onNavigate, onRename 
         <a className="btn" href={root + "/study-plan"} onClick={event => follow(event, root + "/study-plan")}>查看完整学习计划</a>
       </div>
       <div className="trial-overview-plan-tabs">
-        <a className="is-selected" href={summary?.continue?.href ?? root + "/study-plan"} onClick={event => follow(event, summary?.continue?.href ?? root + "/study-plan")}><span>01</span>{summary?.continue?.label ?? "开始今天的学习"}</a>
+        <a className="is-selected" href={slim ? root+"/study-plan" : summary?.continue?.href ?? root + "/study-plan"} onClick={event => follow(event, slim ? root+"/study-plan" : summary?.continue?.href ?? root + "/study-plan")}><span>01</span>{summary?.continue?.label ?? "开始今天的学习"}</a>
         {summary && summary.pendingTaskCount > 0 ? <a href={root + "/study-plan"} onClick={event => follow(event, root + "/study-plan")}><CalendarDays size={15} />{summary.pendingTaskCount} 项任务待完成</a> : null}
         {summary?.lastStudiedAt ? <span className="trial-overview-last-study"><Clock3 size={14} />上次学习 {studyDate(summary.lastStudiedAt)}</span> : null}
       </div>
       <div className="trial-overview-recommendation">
         <div className="trial-overview-recommendation-heading">
           <div><p>{summary?.continue ? "从上次停下的地方，继续前进" : "从你的资料出发，选择一种学习方式"}</p><h3><span className="trial-overview-topic-marker" />{summary?.continue?.label ?? (summary?.materialCount === 0 ? "添加第一份资料，开始学习" : "找到适合你的学习节奏")}</h3></div>
-          {summary?.continue ? <a className="trial-overview-resume" href={summary.continue.href} onClick={event => follow(event, summary.continue!.href)}>继续学习<ArrowRight size={15} /></a> : null}
+          {summary?.continue ? <a className="trial-overview-resume" href={slim ? root+"/study-plan" : summary.continue.href} onClick={event => follow(event, slim ? root+"/study-plan" : summary.continue!.href)}>继续学习<ArrowRight size={15} /></a> : null}
         </div>
         <div className="trial-overview-recommendation-grid">
           {recommendations.map(({ path, title, caption, image, tone, Icon }) => <a className={`trial-overview-modality is-${tone}`} key={title} href={path} onClick={event => follow(event, path)}>
@@ -117,8 +119,8 @@ export default function SetOverview({ set, api, materials, onNavigate, onRename 
             <span className="trial-overview-modality-label"><Icon size={20} />{title}<ArrowRight size={15} /></span>
           </a>)}
         </div>
-        <button className="btn trial-overview-explore" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "收起" : "探索更多"}<ChevronDown size={15} /></button>
-        {expanded ? <div className="trial-overview-more-tools">
+        {!slim ? <button className="btn trial-overview-explore" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "收起" : "探索更多"}<ChevronDown size={15} /></button> : null}
+        {!slim && expanded ? <div className="trial-overview-more-tools">
           <a href={root + "/notes"} onClick={event => follow(event, root + "/notes")}><FileText size={17} />生成笔记<ArrowRight size={15} /></a>
           <a href={root + "/practice"} onClick={event => follow(event, root + "/practice")}><ClipboardCheck size={17} />测验与考试<ArrowRight size={15} /></a>
           <a href={root + "/mistakes"} onClick={event => follow(event, root + "/mistakes")}><BookOpen size={17} />错题重练<ArrowRight size={15} /></a>

@@ -1,0 +1,65 @@
+import {
+  parseStudyRoute,
+  studySetPath,
+  type StudyRoute,
+} from "../study/routes.ts";
+
+const enabled = new Set([
+  "home",
+  "sets",
+  "set",
+  "materials",
+  "material",
+  "plans",
+  "chat",
+]);
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** The Slim build exposes the original StudyC pages, including their nested document views. */
+export function parseSlimRoute(path: string): StudyRoute {
+  if (
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    /[\\\u0000-\u001f]/.test(path)
+  )
+    return { kind: "not-found" };
+  const url = new URL(path, "https://study.clyna.ai"),
+    space = url.searchParams.get("space");
+  if (
+    space &&
+    uuid.test(space) &&
+    ["/", "/materials", "/plan", "/chat"].includes(url.pathname)
+  ) {
+    const root = studySetPath(space),
+      query = new URLSearchParams();
+    if (url.searchParams.get("upload") === "1") query.set("upload", "1");
+    const job = url.searchParams.get("plan"),
+      thread = url.searchParams.get("thread");
+    if (job && uuid.test(job) && url.pathname === "/plan")
+      query.set("slimJob", job);
+    const suffix =
+      url.pathname === "/materials"
+        ? "/materials"
+        : url.pathname === "/plan"
+          ? "/study-plan"
+          : url.pathname === "/chat"
+            ? "/chat/" + (thread && uuid.test(thread) ? thread : "new")
+            : "";
+    return {
+      kind: "redirect",
+      path: root + suffix + (query.size ? "?" + query : ""),
+    };
+  }
+  const route = parseStudyRoute(path);
+  if (route.kind === "home") return { kind: "sets" };
+  if (route.kind === "redirect")
+    return enabled.has(parseStudyRoute(route.path).kind)
+      ? route
+      : { kind: "not-found" };
+  return enabled.has(route.kind) ? route : { kind: "not-found" };
+}
+
+export function isSlimPage(path: string): boolean {
+  const route = parseSlimRoute(path);
+  return route.kind !== "not-found";
+}

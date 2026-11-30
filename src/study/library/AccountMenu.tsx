@@ -3,9 +3,11 @@ import { Archive, LogOut, Settings } from "lucide-react";
 export default function AccountMenu({
   onNavigate,
   onLogout,
+  slim = false,
 }: {
   onNavigate: (path: string) => boolean;
   onLogout: () => void;
+  slim?: boolean;
 }) {
   const ref = useRef<HTMLDetailsElement>(null),
     [open, setOpen] = useState(false);
@@ -45,11 +47,11 @@ export default function AccountMenu({
         <span className="cloud-account-dot">C</span>
       </summary>
       <div>
-        <a href="/platform/settings" onClick={link}><Settings size={15}/>设置</a>
+        {!slim ? <><a href="/platform/settings" onClick={link}><Settings size={15}/>设置</a>
         <a href="/platform/local-data" onClick={link}>
           <Archive size={15} />
           导入与本机数据
-        </a>
+        </a></> : null}
         <button
           onClick={() => {
             if (ref.current) ref.current.open = false;

@@ -22,7 +22,7 @@ export default function Modal({
   return (
     <dialog
       ref={ref}
-      className={"slim-modal" + (wide ? " is-wide" : "")}
+      className={"modal slim-native-dialog" + (wide ? " is-wide" : "")}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
