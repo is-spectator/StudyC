@@ -147,12 +147,12 @@ class ReleaseChecks(unittest.TestCase):
                     self.assertIn('proxy_pass http://127.0.0.1:8789;', auth_location)
                     self.assertNotIn('127.0.0.1:8790', auth_location)
                 self.assertEqual(text.count('proxy_pass http://127.0.0.1:8789;'), len(renderer.AUTH_METHODS))
-                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 92 if enabled else 0)
+                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 95 if enabled else 0)
                 if enabled:
-                    self.assertEqual(len(review['studyApiRoutes']), 92)
+                    self.assertEqual(len(review['studyApiRoutes']), 95)
                     self.assertEqual(text.count('client_max_body_size 2m;'), 3)
                     self.assertEqual(text.count('client_max_body_size 8256k;'), 1)
-                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 127)
+                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 131)
                     self.assertEqual(review['studyApiBodyLimits']['flashcardLocationBytes'], 32 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['experienceLocationBytes'], 512 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['planUnitLocationBytes'], 32 * 1024)
@@ -173,7 +173,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertIn('location ^~ /v1/study/ {', locations)
         self.assertIn('location ~ ^/v1/study/ { return 404; }', locations)
         patterns = re.findall(r'location ~ "([^"]+)"', locations)
-        self.assertEqual(len(patterns), 76)
+        self.assertEqual(len(patterns), 79)
         uuid = '3f623e5a-1111-4111-8111-111111111111'
         base = '/v1/study/sets/' + uuid
         valid = [base + '/copy-preview', '/v1/study/trash/' + uuid, '/v1/study/folders/' + uuid, '/v1/study/folders/' + uuid + '/remove', '/v1/study/folders/' + uuid + '/sets', '/v1/study/folders/unfiled/sets', base + '/folder', '/v1/study/calendar/events/' + uuid, base, base + '/materials', base + '/materials/' + uuid.upper(), base + '/files', base + '/files/' + uuid + '/content',
@@ -209,6 +209,7 @@ class ReleaseChecks(unittest.TestCase):
                  base + '/apps/' + uuid + '/builds', base + '/apps/' + uuid + '/builds/' + uuid,
                  base + '/apps/' + uuid + '/versions', base + '/apps/' + uuid + '/versions/1',
                  base + '/assignments/' + uuid + '/submissions', base + '/assignments/' + uuid + '/submissions/' + uuid,
+                 base + '/slim-plans', base + '/slim-plans/' + uuid, base + '/slim-plans/' + uuid + '/save',
                  base + '/reading-builds', base + '/reading-builds/' + uuid, base + '/reading-builds/' + uuid + '/save',
                  base + '/games/' + uuid + '/match-sessions', base + '/games/' + uuid + '/match-sessions/' + uuid,
                  base + '/games/' + uuid + '/match-sessions/' + uuid + '/actions',
@@ -250,6 +251,7 @@ class ReleaseChecks(unittest.TestCase):
                      base + '/apps/' + uuid + '/versions/1/run', base + '/apps/' + uuid + '/source',
                      base + '/assignments/not-a-uuid/submissions', base + '/assignments/' + uuid + '/submissions/not-a-uuid',
                      base + '/assignments/' + uuid + '/submissions/' + uuid + '/submit', base + '/assignments/' + uuid + '/grade',
+                     base + '/slim-plans/not-a-uuid', base + '/slim-plans/' + uuid + '/save/extra',
                      base + '/reading-builds/not-a-uuid', base + '/reading-builds/' + uuid + '/save/extra',
                      base + '/games/' + uuid + '/match-sessions/not-a-uuid',
                      base + '/games/' + uuid + '/match-sessions/' + uuid + '/actions/not-a-uuid',
@@ -257,14 +259,14 @@ class ReleaseChecks(unittest.TestCase):
                      '/v1/study/review-center/extra', '/v1/study/review-center/decks/extra',
                      '/v1/study/admin', '/v1/planplan/apps/' + uuid]:
             self.assertFalse(any(re.fullmatch(pattern, path) for pattern in patterns), path)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 22)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 23)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH)$) { return 405; }'), 10)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 32)
-        self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 23)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 33)
+        self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 24)
         self.assertEqual(locations.count('if ($request_method !~ ^(PATCH)$) { return 405; }'), 3)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH|DELETE)$) { return 405; }'), 1)
         self.assertEqual(locations.count('if ($request_method !~ ^(PUT|DELETE)$) { return 405; }'), 1)
-        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 92)
+        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 95)
         self.assertIn('location = /v1/study/generation-usage {', locations)
         self.assertIn('location = /v1/study/search {', locations)
         self.assertIn('location = /v1/study/folders {', locations)
@@ -282,7 +284,7 @@ class ReleaseChecks(unittest.TestCase):
                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
                           'proxy_cache off;', 'proxy_no_cache 1;', 'proxy_next_upstream off;',
                           'proxy_hide_header Cache-Control;']:
-            self.assertEqual(locations.count(directive), 92)
+            self.assertEqual(locations.count(directive), 95)
 
     def test_new_page_api_allowlist_matches_only_the_reviewed_methods_and_body_limits(self):
         uuid = '3f623e5a-1111-4111-8111-111111111111'
@@ -290,6 +292,9 @@ class ReleaseChecks(unittest.TestCase):
         expected = {
             '/v1/study/review-center': (['GET'], None),
             '/v1/study/review-center/decks': (['GET'], None),
+            base + '/slim-plans': (['GET', 'POST'], '16k'),
+            base + '/slim-plans/' + uuid: (['GET'], None),
+            base + '/slim-plans/' + uuid + '/save': (['POST'], '256'),
             base + '/reading-builds': (['GET', 'POST'], '16k'),
             base + '/reading-builds/' + uuid: (['GET'], None),
             base + '/reading-builds/' + uuid + '/save': (['POST'], '256'),

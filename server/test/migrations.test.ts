@@ -16,6 +16,7 @@ async function restoreV3(db: Awaited<ReturnType<typeof openTestDb>>) {
   await db.exec('DROP FUNCTION IF EXISTS studyc_assignment_submission_owner(); DROP FUNCTION IF EXISTS studyc_assignment_submission_immutable();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_match_session_owner(); DROP FUNCTION IF EXISTS studyc_match_session_immutable(); DROP FUNCTION IF EXISTS studyc_match_action_immutable();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_reading_build_owner(); DROP FUNCTION IF EXISTS studyc_reading_build_immutable();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_slim_plan_owner(); DROP FUNCTION IF EXISTS studyc_slim_plan_immutable();');
   await db.exec(`DROP FUNCTION studyc_schedule_owner(); DROP FUNCTION studyc_chat_turn_immutable(); DELETE FROM studyc_schema_migrations WHERE version>=4;
     ALTER TABLE study_generation_jobs DROP CONSTRAINT study_generation_jobs_kind_check;
     ALTER TABLE study_generation_jobs ADD CONSTRAINT study_generation_jobs_kind_check CHECK(kind='study_outline');`);

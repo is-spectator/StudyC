@@ -29,7 +29,7 @@ async function main() {
       console.log(JSON.stringify({ ok: true, command, service: 'studyc', release: config.releaseId }));
       return;
     }
-    const generationStore = new GenerationStore(db, generationPolicy, provider?.config ?? null);
+    const generationStore = new GenerationStore(db, generationPolicy, provider?.config ?? null,{excerptSources:process.env.STUDYC_SLIM==='1'});
     const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore });
     let sweeping: Promise<void> | undefined;
     const sweep = () => {

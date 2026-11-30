@@ -84,9 +84,11 @@ function validUsage(usage: GenerationUsage): GenerationUsage {
 
 export class GenerationStore {
   private readonly now: () => Date;
+  private readonly excerptSources: boolean;
   constructor(private readonly db: Db, private readonly policy: GenerationPolicy,
-    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date } = {}) {
+    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean } = {}) {
     this.now = options.now ?? (() => new Date());
+    this.excerptSources = options.excerptSources === true;
     if (Object.values(policy).some(value => !Number.isSafeInteger(value) || value < 1) || policy.maxAttempts > 3) throw new Error('Invalid generation policy');
     if (providerConfig) validateProviderConfig(providerConfig);
     this.policy = { ...policy };
@@ -122,6 +124,11 @@ export class GenerationStore {
         'SELECT id,version,title,body FROM study_materials WHERE user_id=$1 AND study_set_id=$2 AND id=$3 FOR SHARE', [user, set, wanted.materialId]);
       if (!material) throw missing();
       if (material.version !== wanted.version) throw new GenerationError('version_conflict', '资料已被修改，请重新读取后生成。');
+      const originalCharacters=material.body.length;
+      if(this.excerptSources){
+        const budget=Math.floor(MAX_SOURCE_BYTES/input.sources.length);
+        if(Buffer.byteLength(material.body)>budget)material.body=Buffer.from(material.body).subarray(0,budget).toString('utf8').replace(/\uFFFD$/,'');
+      }
       bytes += Buffer.byteLength(material.body, 'utf8');
       if (!material.body.trim() || bytes > MAX_SOURCE_BYTES) throw invalid();
       const files = await q.query<{ id: string; page_count: number; status: string }>(
@@ -133,11 +140,12 @@ export class GenerationStore {
         pages = await q.query<{ page: number; start: number; end: number }>(
           'SELECT page_number AS page,char_start AS start,char_end AS end FROM study_source_pages WHERE source_file_id=$1 AND user_id=$2 ORDER BY page_number', [file.id, user]);
         if (!pages.length || pages.length > file.page_count || pages.some((page, position) => page.page < 1 || page.page > file.page_count
-          || (position > 0 && page.page <= pages[position - 1]!.page) || page.start < 0 || page.end < page.start || page.end > material.body.length
+          || (position > 0 && page.page <= pages[position - 1]!.page) || page.start < 0 || page.end < page.start || page.end > originalCharacters
           || (position > 0 && page.start < pages[position - 1]!.end))) throw invalid();
+        if(this.excerptSources)pages=pages.filter(page=>page.start<material.body.length).map(page=>({...page,end:Math.min(page.end,material.body.length)}));
       }
       sources.push({ sourceId: `s${index + 1}`, materialId: material.id, version: material.version, title: material.title,
-        body: material.body, bodySha256: digest(material.body), sourceFileId: file?.id ?? null, pages,
+        body: material.body, bodySha256: digest(material.body), ...(this.excerptSources&&material.body.length<originalCharacters?{coverage:{originalCharacters,usedCharacters:material.body.length}}:{}), sourceFileId: file?.id ?? null, pages,
         pageProvenance: file ? material.version === 1 ? 'original_pdf' : 'edited_material' : 'plain_text' });
     }
     return { schemaVersion: 1, promptVersion: PROMPTS[input.kind], sources, config: input.config };

@@ -17,6 +17,9 @@ AUTH_METHODS = {
 }
 STUDY_API_ROUTES = {
     '/v1/study/sets': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/slim-plans': ['GET', 'POST'],
+    '/v1/study/sets/{setId}/slim-plans/{jobId}': ['GET'],
+    '/v1/study/sets/{setId}/slim-plans/{jobId}/save': ['POST'],
     '/v1/study/sets/{setId}': ['GET', 'PATCH'],
     '/v1/study/sets/{setId}/materials': ['GET', 'POST'],
     '/v1/study/sets/{setId}/materials/{materialId}': ['GET', 'PATCH'],
@@ -200,6 +203,9 @@ def study_api_locations() -> str:
                                    (f'/apps/{UUID_PATTERN}/versions/{VERSION_PATTERN}', ['GET'], ''),
                                    (f'/assignments/{UUID_PATTERN}/submissions', ['GET', 'POST'], '32k'),
                                    (f'/assignments/{UUID_PATTERN}/submissions/{UUID_PATTERN}', ['GET'], ''),
+                                   ('/slim-plans', ['GET', 'POST'], '16k'),
+                                   (f'/slim-plans/{UUID_PATTERN}', ['GET'], ''),
+                                   (f'/slim-plans/{UUID_PATTERN}/save', ['POST'], '256'),
                                    ('/reading-builds', ['GET', 'POST'], '16k'),
                                    (f'/reading-builds/{UUID_PATTERN}', ['GET'], ''),
                                    (f'/reading-builds/{UUID_PATTERN}/save', ['POST'], '256'),

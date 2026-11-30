@@ -22,7 +22,10 @@ export function normalizeConfig(kind: GenerationKind, value: GenerationConfig): 
     try { return { language:value.language, request:value.request, theme:value.theme, font:value.font,
       baseDocument:value.baseDocument === null ? null : validateMiniAppDocument(value.baseDocument) }; } catch { throw invalid(); }
   }
-  if (kind === 'study_outline' && 'pointCount' in value && keys('pointCount') && int(value.pointCount, 1, 8)) return { language: value.language, pointCount: value.pointCount };
+  if (kind === 'study_outline' && 'pointCount' in value && int(value.pointCount, 1, 8)) {
+    if (keys('pointCount')) return {language:value.language,pointCount:value.pointCount};
+    if ((keys('pointCount','learningGoal') || keys('pointCount','learningGoal','dailyMinutes') && [15,30,45,60].includes(Number(value.dailyMinutes))) && typeof value.learningGoal==='string' && value.learningGoal.length<=1000 && !/[\u0000\uD800-\uDFFF]/u.test(value.learningGoal)) return {language:value.language,pointCount:value.pointCount,learningGoal:value.learningGoal.trim(),...('dailyMinutes' in value?{dailyMinutes:value.dailyMinutes}: {})};
+  }
   if (kind === 'study_note' && 'sectionCount' in value && keys('sectionCount') && int(value.sectionCount,1,8)) return {language:value.language,sectionCount:value.sectionCount};
   if (kind === 'flashcards' && 'cardCount' in value && keys('cardCount') && int(value.cardCount, 1, 20)) return { language: value.language, cardCount: value.cardCount };
   if (kind === 'quiz' && 'singleChoiceCount' in value && keys('singleChoiceCount', 'trueFalseCount')

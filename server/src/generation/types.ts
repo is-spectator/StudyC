@@ -1,6 +1,6 @@
 export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade' | 'read_article';
 export type Language = 'zh-CN' | 'en';
-export interface OutlineConfig { language: Language; pointCount: number }
+export interface OutlineConfig { language: Language; pointCount: number; learningGoal?: string; dailyMinutes?: number }
 export interface ChatConfig { language: Language; question: string; history: { question: string; answer: string }[] }
 export interface FlashcardConfig { language: Language; cardCount: number }
 export interface QuizConfig { language: Language; singleChoiceCount: number; trueFalseCount: number }
@@ -39,6 +39,7 @@ export interface SourceSnapshot {
   bodySha256: string;
   sourceFileId: string | null;
   pages: { page: number; start: number; end: number }[];
+  coverage?: { originalCharacters: number; usedCharacters: number };
   pageProvenance: 'original_pdf' | 'edited_material' | 'plain_text';
 }
 export interface GenerationSnapshot {

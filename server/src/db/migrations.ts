@@ -5,6 +5,7 @@ import { MINI_APP_TABLES, MINI_APP_SQL, MINI_APP_OWNER_BODY, MINI_APP_IMMUTABLE_
 import { ASSIGNMENT_TABLES, ASSIGNMENT_SQL, ASSIGNMENT_OWNER_BODY, ASSIGNMENT_IMMUTABLE_BODY } from './assignment-schema.js';
 import { MATCH_SESSIONS_TABLES, MATCH_SESSIONS_SQL, MATCH_SESSION_OWNER_BODY, MATCH_SESSION_IMMUTABLE_BODY, MATCH_ACTION_IMMUTABLE_BODY } from './match-sessions-schema.js';
 import { READING_BUILDS_TABLES, READING_BUILDS_SQL, READING_BUILDS_OWNER_BODY, READING_BUILDS_IMMUTABLE_BODY } from './reading-builds-schema.js';
+import {SLIM_PLAN_TABLES,SLIM_PLAN_SQL,SLIM_PLAN_OWNER_BODY,SLIM_PLAN_IMMUTABLE_BODY} from './slim-plan-schema.js';
 import {COPY_TABLES,COPY_SQL} from './copy-schema.js';
 import {TRASH_TABLES,TRASH_SQL} from './trash-schema.js';
 import {FOLDER_TABLES,FOLDERS_SQL} from './folders-schema.js';
@@ -260,6 +261,7 @@ export const LEARNING_MIGRATIONS = [
   { version: 19, name: 'studyc_formal_assignment_submissions', sql: ASSIGNMENT_SQL, tables: ASSIGNMENT_TABLES },
   { version: 20, name: 'studyc_match_sessions_and_action_receipts', sql: MATCH_SESSIONS_SQL, tables: MATCH_SESSIONS_TABLES },
   { version: 21, name: 'studyc_generated_reading_articles', sql: READING_BUILDS_SQL, tables: READING_BUILDS_TABLES },
+  { version: 22, name: 'studyc_slim_learning_plans', sql: SLIM_PLAN_SQL, tables: SLIM_PLAN_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
@@ -311,6 +313,15 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
       functions.push({...fn,body:whitespace(fn.body)});
     }
     return migration.version === 21 ? {tables,functions,generations:await generationShape(q)} : {tables,functions};
+  }
+  if (migration.version === 22) {
+    const functions=[];
+    for(const [name,body] of [['studyc_slim_plan_owner',SLIM_PLAN_OWNER_BODY],['studyc_slim_plan_immutable',SLIM_PLAN_IMMUTABLE_BODY]]){
+      const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`,[name+'()']);
+      if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(body!))throw new Error('StudyC Slim plan function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return {tables,functions};
   }
   if (migration.version !== 4) return { tables };
   const [fn] = await q.query<{ body: string; security_definer: boolean; language: string; result: string }>(`SELECT p.prosrc AS body,

@@ -1,3 +1,4 @@
+import {registerSlimPlanRoutes} from './slim-plans.js';
 import {registerImportRoutes} from './local-import.js';
 import {registerExperienceRoutes} from './experiences.js';
 import {registerMiniAppRoutes} from './mini-apps.js';
@@ -108,6 +109,8 @@ export function createApp(db: Db, options: AppOptions) {
   app.use('/v1/study/*', requireStudySession(options.sessionFetch));
   app.use('/v1/study/*', async (c, next) => {
     const path = c.req.path;
+    const slimCollection=/^\/v1\/study\/sets\/[^/]+\/slim-plans$/.test(path),slimDetail=/^\/v1\/study\/sets\/[^/]+\/slim-plans\/[^/]+$/.test(path),slimSave=/^\/v1\/study\/sets\/[^/]+\/slim-plans\/[^/]+\/save$/.test(path);
+    if(slimCollection&&!['GET','POST'].includes(c.req.method)||slimDetail&&c.req.method!=='GET'||slimSave&&c.req.method!=='POST')return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     if ((path === '/v1/study/review-center' || path === '/v1/study/review-center/decks') && c.req.method !== 'GET') return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     const matchCollection = /^\/v1\/study\/sets\/[^/]+\/games\/[^/]+\/match-sessions$/.test(path);
     const matchRead = /^\/v1\/study\/sets\/[^/]+\/games\/[^/]+\/match-sessions\/[^/]+(?:\/actions\/[^/]+)?$/.test(path);
@@ -188,6 +191,7 @@ export function createApp(db: Db, options: AppOptions) {
     await next();
   });
   registerStudyRoutes(app, db, limits);
+  registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits);
   registerExperienceRoutes(app, db, limits);
   registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerAssignmentSubmissionRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

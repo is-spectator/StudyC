@@ -21,10 +21,11 @@ process.umask(0o077);
 if (process.env.NODE_ENV !== 'development' || process.env.STUDYC_LOCAL_ACCEPTANCE !== '1') throw new Error('Explicit development environment required');
 const args = process.argv.slice(2);
 if (args.length !== 0 && (args.length !== 2 || args[0] !== '--planplan-config' || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
-const localOrigin = 'http://127.0.0.1:5180';
-const allowedHosts = new Set(['127.0.0.1:5180', '127.0.0.1:18790']);
-const profile = process.env.STUDYC_LOCAL_PROFILE ?? 'acceptance';
-if (!['acceptance', 'automated-qa'].includes(profile)) throw new Error('Invalid local profile');
+const slim=process.env.STUDYC_SLIM==='1',cookieName=slim?'studyc-slim-session':'studyc-local-session';
+const localOrigin = slim?'http://127.0.0.1:5190':'http://127.0.0.1:5180';
+const allowedHosts = new Set(slim?['127.0.0.1:5190','127.0.0.1:18791']:['127.0.0.1:5180','127.0.0.1:18790']);
+const profile = process.env.STUDYC_LOCAL_PROFILE ?? (slim?'slim':'acceptance');
+if (!['acceptance', 'automated-qa','slim'].includes(profile)) throw new Error('Invalid local profile');
 const root = resolve(import.meta.dirname, '../../.local', profile);
 await mkdir(root, { recursive: true, mode: 0o700 }); await chmod(root, 0o700);
 const marker = resolve(root, 'local-only.json');
@@ -48,7 +49,7 @@ const seeds = [
   { id: 'c2222222-2222-4222-8222-222222222222', mid: 'd2222222-2222-4222-8222-222222222222', title: '项目安排与反馈', material: '项目管理入门笔记',
     body: '项目是为了交付独特成果而开展的临时活动。范围描述需要交付什么，进度说明工作何时完成，资源表示人员、设备和预算。里程碑是用于检查阶段成果的重要时间点，本身不代表一段持续的工作。依赖关系说明某项工作开始前必须满足什么条件，关键路径上的活动一旦延误，可能推迟整个项目的完成日期。风险是尚未发生但可能影响目标的不确定事件，问题则是已经发生且需要处理的情况。定期回顾既要记录完成的成果，也要记录阻碍和下一步行动。反馈应描述具体行为与影响，并明确可执行的改进建议。' },
 ];
-for (const seed of seeds) {
+for (const seed of (slim ? [{...seeds[0]!,title:"我的第一个学习计划"}] : seeds)) {
   const set = await createStudySet(db, accounts[0]!.id, { clientRequestId: seed.id, title: seed.title });
   await createTextMaterial(db, accounts[0]!.id, set.studySet.id, { clientRequestId: seed.mid, title: seed.material, body: seed.body });
 }
@@ -64,14 +65,14 @@ if (args[1]) {
     provider = createOpenRouterGenerationProvider({ config: generationProviderConfig(values), apiKey: values.OPENROUTER_API_KEY });
   } finally { closeSync(fd); }
 }
-const store = new GenerationStore(db, DEFAULT_GENERATION_POLICY, provider?.config ?? null);
+const store = new GenerationStore(db, DEFAULT_GENERATION_POLICY, provider?.config ?? null,{excerptSources:slim});
 const sessions = new Map<string, { userId: string; csrfToken: string }>();
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', ...headers } });
 const reject = (code: string, status: number, message = '本地验收请求未通过校验。') => json({ error: { code, message } }, status);
 function tokenFrom(request: Request) {
-  const cookies = (request.headers.get('cookie') ?? '').split(';').map(value => value.trim()).filter(value => value.startsWith('studyc-local-session='));
+  const cookies = (request.headers.get('cookie') ?? '').split(';').map(value => value.trim()).filter(value => value.startsWith(cookieName+'='));
   if (cookies.length !== 1) return null;
-  return cookies[0]!.slice('studyc-local-session='.length);
+  return cookies[0]!.slice((cookieName+'=').length);
 }
 const app = createApp(db, {
   releaseId: 'local-acceptance', fileRoot: resolve(root, 'files'), rateLimitSecret: randomBytes(48), generationStore: store,
@@ -82,7 +83,7 @@ const app = createApp(db, {
   },
 });
 await mkdir(resolve(root, 'files'), { recursive: true, mode: 0o700 });
-const server = serve({ hostname: '127.0.0.1', port: 18790, fetch: async request => {
+const server = serve({ hostname: '127.0.0.1', port: slim?18791:18790, fetch: async request => {
   try {
     const url = new URL(request.url);
     if (!allowedHosts.has(request.headers.get('host') ?? url.host)) return reject('origin_forbidden', 403);
@@ -96,14 +97,14 @@ const server = serve({ hostname: '127.0.0.1', port: 18790, fetch: async request 
       if (!account || body.password !== 'local-acceptance') return reject('unauthorized', 401, '请使用本地验收账户入口。');
       const cookie = randomBytes(32).toString('base64url');
       sessions.set(cookie, { userId: account.id, csrfToken: randomBytes(32).toString('base64url') });
-      return json({ userId: account.id }, 200, { 'set-cookie': `studyc-local-session=${cookie}; Path=/; HttpOnly; SameSite=Strict` });
+      return json({ userId: account.id }, 200, { 'set-cookie': `${cookieName}=${cookie}; Path=/; HttpOnly; SameSite=Strict` });
     }
     if (url.pathname === '/v1/auth/web/session' && request.method === 'GET') return session ? json(session) : reject('unauthorized', 401);
     if (url.pathname === '/v1/me' && request.method === 'GET') return session && request.headers.get('X-PlanPlan-Expected-User') === session.userId ? json({ id: session.userId, signInMethod: 'local-acceptance', aiConsent: true, roles: [] }) : reject('unauthorized', 401);
     if (url.pathname === '/v1/logout' && request.method === 'POST') {
       if (!session || request.headers.get('X-PlanPlan-Expected-User') !== session.userId || request.headers.get('X-CSRF-Token') !== session.csrfToken) return reject('csrf_invalid', 403);
       for (const [key, item] of sessions) if (item.userId === session.userId) sessions.delete(key);
-      return json({ ok: true }, 200, { 'set-cookie': 'studyc-local-session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
+      return json({ ok: true }, 200, { 'set-cookie': cookieName+'=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
     }
     if (url.pathname === '/v1/local/status' && request.method === 'GET') return json({ local: true, model: provider?.config.model ?? null, aiEnabled: !!provider });
     if (url.pathname.startsWith('/v1/study/')) {

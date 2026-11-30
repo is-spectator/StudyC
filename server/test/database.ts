@@ -76,6 +76,7 @@ export async function dropAdditionsAfter(db: Db, version: number): Promise<void>
     if (migration.version === 21) await db.exec(`DROP FUNCTION studyc_reading_build_owner(); DROP FUNCTION studyc_reading_build_immutable();
       ALTER TABLE study_generation_jobs DROP CONSTRAINT study_generation_jobs_kind_check;
       ALTER TABLE study_generation_jobs ADD CONSTRAINT study_generation_jobs_kind_check CHECK(kind IN ('study_outline','chat_answer','flashcards','quiz','study_note','mini_app','assignment_grade'));`);
+    if(migration.version===22)await db.exec('DROP FUNCTION studyc_slim_plan_owner(); DROP FUNCTION studyc_slim_plan_immutable();');
     await db.query('DELETE FROM studyc_schema_migrations WHERE version=$1',[migration.version]);
   }
 }
