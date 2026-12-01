@@ -1,0 +1,8 @@
+{
+  "node": "24.22.1",
+  "sdk": "0.8.90",
+  "runtime": "0.34.77",
+  "baseImage": "node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c",
+  "verification": "host Node live SDK/model passed; container isolation pending SL-006",
+  "lockSha256": "ac307d86723dde89cae92ee6bedfe103b10079fd4f11e0144ae1b2e685f9a3f8"
+}
