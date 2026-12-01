@@ -9,6 +9,7 @@ import ToolBoundary from "./trial/ToolBoundary";
 import {parseSlimRoute, isSlimPage} from '../slim/routes';
 import {UploadDialog} from '../slim/Dialogs';
 import SlimPlans from '../slim/SlimPlans';
+import LearningProfileDialog from '../slim/LearningProfileDialog';
 import {
   useCallback,
   useEffect,
@@ -302,6 +303,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   >(null);
   const [notice, setNotice] = useState("");
   const [slimUpload,setSlimUpload]=useState(false);
+  const [learningProfileOpen,setLearningProfileOpen]=useState(false);
   useEffect(() => {
     if (!mobile) return;
     const close = (event: KeyboardEvent) => {
@@ -551,9 +553,10 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           >
             <Trash2 />
           </a> : null}
-          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} />
+          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
         </div>
       </nav>
+      {slim&&learningProfileOpen?<LearningProfileDialog key={auth.user?.id} onClose={()=>setLearningProfileOpen(false)}/>:null}
       {mobile ? (
         <button
           className="cloud-nav-scrim"

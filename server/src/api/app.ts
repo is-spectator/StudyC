@@ -35,6 +35,7 @@ import { registerChatRoutes } from './chat.js';
 import { registerFlashcardRoutes } from './flashcards.js';
 import { registerQuizRoutes } from './quizzes.js';
 import type { GenerationCallLedger } from '../generation/call-ledger.js';
+import { registerLearningProfileRoutes } from './learning-profile.js';
 
 export interface AppOptions {
   releaseId: string;
@@ -204,6 +205,7 @@ export function createApp(db: Db, options: AppOptions) {
     await next();
   });
   registerStudyRoutes(app, db, limits);
+  registerLearningProfileRoutes(app,db,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits);
   registerExperienceRoutes(app, db, limits);
   registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

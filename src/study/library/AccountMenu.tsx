@@ -4,10 +4,12 @@ export default function AccountMenu({
   onNavigate,
   onLogout,
   slim = false,
+  onLearningProfile,
 }: {
   onNavigate: (path: string) => boolean;
   onLogout: () => void;
   slim?: boolean;
+  onLearningProfile?: () => void;
 }) {
   const ref = useRef<HTMLDetailsElement>(null),
     [open, setOpen] = useState(false);
@@ -47,6 +49,7 @@ export default function AccountMenu({
         <span className="cloud-account-dot">C</span>
       </summary>
       <div>
+        {onLearningProfile ? <button onClick={() => { if(ref.current) ref.current.open=false; onLearningProfile(); }}><Settings size={15}/>学习档案</button> : null}
         {!slim ? <><a href="/platform/settings" onClick={link}><Settings size={15}/>设置</a>
         <a href="/platform/local-data" onClick={link}>
           <Archive size={15} />
