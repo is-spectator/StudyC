@@ -1,3 +1,4 @@
+import {requireCurrentMemoryContext} from '../letta/memory-records.js';
 import { createHash } from "node:crypto";
 import type { Db, Transaction } from "../db/db.js";
 import { requireActiveUser } from "../services/identity.js";
@@ -156,6 +157,7 @@ export class GenerationCallLedger {
   }
   private async fence(q: Transaction, claim: ClaimedGeneration) {
     await requireVisibleSet(q, claim.userId, claim.studySetId);
+    await requireCurrentMemoryContext(q,claim.userId,claim.jobId);
     const rows = await q.query(
       `SELECT a.id FROM study_generation_attempts a JOIN study_generation_jobs j ON j.id=a.job_id WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3 AND j.study_set_id=$4 AND a.lease_token=$5 AND a.status='running' AND j.status='running' AND j.current_attempt_id=a.id AND a.lease_expires_at>$6 AND j.provider_config=$7::jsonb`,
       [
@@ -379,6 +381,7 @@ export class GenerationCallLedger {
 export function meterDirectProvider(
   provider: GenerationProvider,
   ledger: GenerationCallLedger,
+  stage?:{stageKey:string;purpose:Purpose},
 ): GenerationProvider {
   return {
     config: provider.config,
@@ -396,11 +399,11 @@ export function meterDirectProvider(
           claim.snapshot,
         ]);
         const reservation = await ledger.reserve(claim, {
-          stageKey: "direct-v1",
-          purpose:
-            claim.snapshot.promptVersion === "study-outline-v1"
+          stageKey: stage?.stageKey??"direct-v1",
+          purpose:stage?.purpose??(
+            ["study-outline-v1","study-plan-profile-v2"].includes(claim.snapshot.promptVersion)
               ? "outline"
-              : "answer",
+              : "answer"),
           requestDigest: createHash("sha256").update(serialized).digest("hex"),
           inputLimit: Buffer.byteLength(serialized) + 16_384,
           outputLimit: claim.providerConfig.maxOutputTokens,

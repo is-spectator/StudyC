@@ -1,3 +1,4 @@
+import type {ChapterPlanSnapshot} from './chapter-snapshot.js';
 import type {RetrievedSource} from './retrieval-snapshot.js';
 import type {PlanPersonalization} from './plan-profile.js';
 export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade' | 'read_article';
@@ -46,9 +47,10 @@ export interface SourceSnapshot {
   pageProvenance: 'original_pdf' | 'edited_material' | 'plain_text';
 }
 export interface GenerationSnapshot {
-  schemaVersion: 1|2;
+  schemaVersion: 1|2|3;
+  chapterPlan?:ChapterPlanSnapshot;
   retrieval?:{strategy:'lexical-cjk-v1';querySha256:string};
-  promptVersion: 'study-outline-v1' | 'study-plan-profile-v2' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1';
+  promptVersion: 'chapter-summary-v1' | 'chapter-plan-v1' | 'study-outline-v1' | 'study-plan-profile-v2' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1';
   sources: SourceSnapshot[];
   config: GenerationInput['config'];
 }

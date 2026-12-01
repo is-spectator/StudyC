@@ -1,3 +1,5 @@
+import {buildChapterSnapshot,chapterCoverage} from './chapter-plans.js';
+import {validChapterSnapshot} from './chapter-snapshot.js';
 import {MaterialRetrievalService} from '../services/material-retrieval.js';
 import {validRetrievedSnapshot,rawRetrievalResult,stableResult} from './retrieval-snapshot.js';
 import {validateGenerationOutput} from './provider.js';
@@ -51,6 +53,7 @@ export interface GenerationJob {
   result: GenerationResult | null; errorCode: string | null; attemptCount: number;
   createdAt: string; updatedAt: string; attempts: GenerationAttempt[];
   execution?:PublicExecution;
+  chapterCoverage?:Awaited<ReturnType<typeof chapterCoverage>>;
 }
 export interface GenerationDailyUsage {
   day: string; requests: number; tokens: number; reservedTokens: number; reportedTokens: number; unknownTokens: number;
@@ -93,11 +96,12 @@ export class GenerationStore {
   private readonly now: () => Date;
   private readonly excerptSources: boolean;
   private readonly retrievalEnabled:boolean;
+  private readonly chapterPlansEnabled:boolean;
   constructor(private readonly db: Db, private readonly policy: GenerationPolicy,
-    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
+    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chapterPlans?:boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
     this.now = options.now ?? (() => new Date());
     this.excerptSources = options.excerptSources === true;
-    this.retrievalEnabled=options.retrieval===true;
+    this.retrievalEnabled=options.retrieval===true;this.chapterPlansEnabled=options.chapterPlans===true;
     if (Object.values(policy).some(value => !Number.isSafeInteger(value) || value < 1) || policy.maxAttempts > 3) throw new Error('Invalid generation policy');
     if (providerConfig) validateProviderConfig(providerConfig);
     if(options.chatProviderConfig)validateProviderConfig(options.chatProviderConfig);
@@ -106,6 +110,8 @@ export class GenerationStore {
     this.providerConfig = providerConfig ? structuredClone(providerConfig) : null;
   }
   usesLettaChat(){return !!this.chatProviderConfig || this.providerConfig?.provider==='bailian' && this.providerConfig.execution==='letta'}
+
+  get chapterPlansAvailable(){return this.chapterPlansEnabled}
 
   private async scope(q: Queryable, user: string, set: string) { await requireVisibleSet(q,user,set); }
 
@@ -118,8 +124,9 @@ export class GenerationStore {
   private async present(q: Queryable, job: JobRow, detail = true): Promise<GenerationJob> {
     const attempts = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE job_id=$1 AND user_id=$2 ORDER BY number', [job.id, job.user_id]);
     const execution=await executionPresentation(q,job,attempts);
+    const coverage=await chapterCoverage(q,job.input_snapshot,job.id,job.current_attempt_id,job.result);
     return { id: job.id, studySetId: job.study_set_id, kind: job.kind, status: job.status,
-      ...(execution?{execution}:{}),
+      ...(execution?{execution}:{}),...(coverage?{chapterCoverage:coverage}:{}),
       config: job.input_snapshot.config, promptVersion: job.input_snapshot.promptVersion, providerConfig: job.provider_config,
       ...(detail ? { inputSnapshot: job.input_snapshot } : {}),
       sources: job.input_snapshot.sources.map(({ body: _body, ...source }) => source), result: job.result, errorCode: job.error_code,
@@ -131,6 +138,7 @@ export class GenerationStore {
   }
 
   private async snapshot(q: Queryable, user: string, set: string, input: GenerationInput): Promise<GenerationSnapshot> {
+    if(this.chapterPlansEnabled&&input.kind==='study_outline'&&'pointCount' in input.config)return buildChapterSnapshot(this.db,q as Transaction,user,set,input.sources,input.config);
     if(this.retrievalEnabled&&input.kind==='chat_answer'&&'question' in input.config){const result=await new MaterialRetrievalService(this.db).snapshot(q as Transaction,user,set,input.sources,input.config.question);return{schemaVersion:2,promptVersion:'chat-answer-v1',config:input.config,...result}}
     const sources: GenerationSnapshot['sources'] = [];
     let bytes = 0;
@@ -431,7 +439,7 @@ export class GenerationStore {
 
   private matchesResult(job: JobRow, result: GenerationResult | null): boolean {
     if (!result || result.schemaVersion !== 1) return false;
-    if(job.input_snapshot.schemaVersion===2){try{if(!validRetrievedSnapshot(job.input_snapshot))return false;return stableResult(validateGenerationOutput(rawRetrievalResult(result),job.input_snapshot))===stableResult(result)}catch{return false}}
+    if([2,3].includes(job.input_snapshot.schemaVersion)){try{if(job.input_snapshot.schemaVersion===3?!validChapterSnapshot(job.input_snapshot):!validRetrievedSnapshot(job.input_snapshot))return false;return stableResult(validateGenerationOutput(rawRetrievalResult(result),job.input_snapshot))===stableResult(result)}catch{return false}}
     const config = job.input_snapshot.config;
     if(job.kind==='read_article'){try{validateReadArticleResult(result,job.input_snapshot);return true;}catch{return false;}}
     if (job.kind === 'assignment_grade') {

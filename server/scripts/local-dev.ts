@@ -67,7 +67,7 @@ if(args[0]==='--letta-config'){
     try{const stat=fstatSync(fd);if(!stat.isFile()||stat.size>16384||(stat.mode&0o077)!==0)throw Error();config=JSON.parse(readFileSync(fd,'utf8'))}finally{closeSync(fd)}
     if(![config.bailianSecretsFile,config.managerKeyFile].every(p=>typeof p==='string'&&p.startsWith('/'))||![config.port,config.inferencePort].every(p=>Number.isInteger(p)&&p>=1024&&p<=65535))throw Error();
   }catch{throw Error('Invalid private local Letta configuration')}
-  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_MEMORY_ENABLED:'true',STUDYC_RETRIEVAL_ENABLED:'true',STUDYC_MEMORY_JOURNAL_DIR:resolve(root,'..','memory-reset-journal'),STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
+  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_MEMORY_ENABLED:'true',STUDYC_RETRIEVAL_ENABLED:'true',STUDYC_CHAPTER_PLANS_ENABLED:'true',STUDYC_MEMORY_JOURNAL_DIR:resolve(root,'..','memory-reset-journal'),STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
   provider=generationProviderFromEnv(runtimeEnv);
 }else if (args[0] === '--bailian-secrets') {
   provider = generationProviderFromEnv({ ...process.env, STUDYC_AI_ENABLED: 'true', STUDYC_AI_PROVIDER: 'bailian', STUDYC_AI_SECRETS_FILE: args[1] });

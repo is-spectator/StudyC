@@ -1,3 +1,4 @@
+import {withChapterPlans} from '../generation/chapter-plans.js';
 import { MemoryController } from "../letta/memory.js";
 import { FileResetJournal } from "../letta/reset-journal.js";
 import type { Db } from "../db/db.js";
@@ -82,9 +83,11 @@ export async function createGenerationRuntime(
     throw Error(
       "Retrieval requires an explicitly configured grounded Bailian adapter",
     );
+  const chapterPlans=enabled(env.STUDYC_CHAPTER_PLANS_ENABLED);
+  if(chapterPlans&&(!primary||primary.config.provider!=='bailian'||!['grounded-passages-v1','grounded-passages-v2'].includes(primary.config.protocolVersion)))throw Error('Chapter plans require explicit grounded Bailian configuration');
   const store = new GenerationStore(db, policy, primary?.config ?? null, {
     excerptSources: options.excerptSources,
-    retrieval,
+    retrieval,chapterPlans,
     ...(manager
       ? {
           chatProviderConfig: lettaProviderConfig(
@@ -93,7 +96,7 @@ export async function createGenerationRuntime(
         }
       : {}),
   });
-  const direct = primary ? meterDirectProvider(primary, ledger) : null;
+  const direct = primary ? withChapterPlans(db,primary,ledger) : null;
   const provider = manager
     ? createGenerationProviderRegistry(direct!, [
         createLettaGenerationProvider({ db, store, manager }),
