@@ -16,6 +16,7 @@ import {
   type GenerationUsage,
 } from "../generation/types.js";
 import { LettaExecutionStore, LettaExecutionError } from "./execution-store.js";
+import { lettaOutputContract } from "./output-contract.js";
 import {
   authorizeLettaExecution,
   LETTA_TOOL_LIMITS,
@@ -261,10 +262,7 @@ export class LettaInferenceGateway {
       raw.messages.length > 150
     )
       throw fail();
-    const grounding = createPassageGrounding(
-      claim.snapshot,
-      generationResultSchema(claim.snapshot),
-    );
+    const grounding = lettaOutputContract(claim);
     const definitions = new LettaToolGateway(
       this.db,
       claim,

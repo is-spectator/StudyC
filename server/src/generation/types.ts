@@ -73,7 +73,7 @@ export interface BailianGenerationProviderConfig extends GenerationProviderSetti
 export interface LettaGenerationProviderConfig extends GenerationProviderSettings {
   schemaVersion: 3;
   execution: 'letta';
-  protocolVersion: 'letta-scoped-passages-v1';
+  protocolVersion: 'letta-scoped-passages-v1' | 'letta-scoped-passages-v2';
   provider: 'bailian';
   baseUrl: string;
   region: 'cn-beijing';

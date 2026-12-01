@@ -60,6 +60,7 @@ export function registerChatRoutes(app: Hono<StudyEnv>, db: Db, store: Generatio
       try {
       let seq = query.after, attemptId = initial.job.attempts.at(-1)?.id, state = '', firstProgress = true;
       const deadline = Date.now() + 65_000;
+      let heartbeatAt=Date.now()+15000;
       while (!stream.aborted && Date.now() < deadline) {
         // Each read rechecks active identity and ownership. Disconnecting this GET
         // never cancels the durable job; only the explicit stop route does so.
@@ -72,12 +73,14 @@ export function registerChatRoutes(app: Hono<StudyEnv>, db: Db, store: Generatio
         if (progress && (firstProgress || progress.seq > seq)) {
           await stream.writeSSE({ event: 'progress', id: `${progress.attemptId}:${progress.seq}`, data: JSON.stringify(progress) }); seq = progress.seq; firstProgress = false;
         }
-        const version = JSON.stringify([current.job.status, current.job.updatedAt, current.job.attempts.map(item => [item.status, item.usage.state])]);
+        const version = JSON.stringify([current.job.status, current.job.updatedAt, current.job.execution, current.job.attempts.map(item => [item.status, item.usage.state])]);
         if (state !== version) { await stream.writeSSE({ event: 'job', data: JSON.stringify({ job: current.job }) }); state = version; }
         if (!['queued', 'running'].includes(current.job.status)
+          && !current.job.execution?.blocksNewWork
           && !current.job.attempts.some(attempt => ['queued', 'running'].includes(attempt.status))) {
           await stream.writeSSE({ event: 'done', data: JSON.stringify({ jobId: current.jobId }) }); return;
         }
+        if(Date.now()>=heartbeatAt){await stream.writeSSE({event:'heartbeat',data:'{}'});heartbeatAt=Date.now()+15000}
         await stream.sleep(250);
       }
       if (!stream.aborted) await stream.writeSSE({ event: 'reconnect', data: '{}' });

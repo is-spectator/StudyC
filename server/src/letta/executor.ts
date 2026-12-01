@@ -24,6 +24,7 @@ import {
 } from "../generation/types.js";
 import {
   LettaMappings,
+  sourceScopeHash,
   type RuntimeMapping,
   type ConversationMapping,
   type SubmissionMapping,
@@ -31,6 +32,7 @@ import {
 import { LettaExecutionStore, LettaExecutionError } from "./execution-store.js";
 import { LettaToolGateway } from "./tools.js";
 import { lettaProviderConfig } from "./config.js";
+import { lettaOutputContract } from "./output-contract.js";
 import type {
   RuntimeConnection,
   RuntimeManagerClient,
@@ -402,12 +404,31 @@ export function createLettaGenerationProvider(
         client = connect(connection);
         const agentId = await agent(client, runtime, controller.signal);
         runtime = await mapping.runtime(claim.userId, runtime.id);
+        const [priorContext] = await db.query<{
+          provider_config: ClaimedGeneration["providerConfig"];
+        }>(
+          `SELECT j.provider_config FROM study_letta_conversations c JOIN study_letta_submissions s ON s.conversation_id=c.id JOIN study_generation_jobs j ON j.id=s.job_id WHERE c.thread_id=$1 AND c.user_id=$2 AND c.epoch=$3 AND c.source_scope_sha256=$4 AND c.active ORDER BY s.created_at DESC LIMIT 1`,
+          [
+            frozen.thread_id,
+            claim.userId,
+            frozen.epoch,
+            sourceScopeHash(claim.snapshot.sources),
+          ],
+        );
         context = await mapping.ensureConversation(
           claim.userId,
           claim.studySetId,
           frozen.thread_id,
           claim.snapshot.sources,
-          { rotate: claim.attemptNumber > 1 },
+          {
+            rotate:
+              claim.attemptNumber > 1 ||
+              (!!priorContext &&
+                !sameProviderConfig(
+                  priorContext.provider_config,
+                  claim.providerConfig,
+                )),
+          },
         );
         const conversationId = await conversation(
           client,
@@ -431,10 +452,7 @@ export function createLettaGenerationProvider(
             () => new Date(),
             true,
           ),
-          grounding = createPassageGrounding(
-            claim.snapshot,
-            generationResultSchema(claim.snapshot),
-          );
+          grounding = lettaOutputContract(claim);
         const sessionOptions: LettaCodeClientSessionOptions = {
           cwd: "/state/workspace",
           allowedTools: tools.definitions().map((d) => d.name),

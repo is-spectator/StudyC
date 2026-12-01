@@ -3,13 +3,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Db, Queryable, Transaction } from '../db/db.js';
 import { requireActiveUser } from '../services/identity.js';
 import { validateProviderConfig } from './provider.js';
+import { executionPresentation,type PublicExecution } from '../letta/presentation.js';
 import { normalizeConfig, PROMPTS } from './kinds.js';
 import { rawFromMiniAppDocument, validateMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
 import { validateAssignmentGradeResult } from './assignment-grade.js';
 import { validateReadArticleResult } from './read-article.js';
 import { GenerationError, MAX_SOURCES, MAX_SOURCE_BYTES, NOT_SENT_USAGE, UNKNOWN_USAGE,
   type ClaimedGeneration, type GenerationInput, type GenerationOutcome, type GenerationPolicy,
-  type GenerationProviderConfig, type GenerationSnapshot, type GenerationStatus, type GenerationUsage, type GenerationKind, type GenerationResult } from './types.js';
+  type GenerationProviderConfig, type GenerationSnapshot, type GenerationStatus, type GenerationUsage, type GenerationKind, type GenerationResult, type LettaGenerationProviderConfig } from './types.js';
 
 const lock = 'studyc:generations';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -45,6 +46,7 @@ export interface GenerationJob {
   inputSnapshot?: GenerationSnapshot; sources: Omit<GenerationSnapshot['sources'][number], 'body'>[];
   result: GenerationResult | null; errorCode: string | null; attemptCount: number;
   createdAt: string; updatedAt: string; attempts: GenerationAttempt[];
+  execution?:PublicExecution;
 }
 export interface GenerationDailyUsage {
   day: string; requests: number; tokens: number; reservedTokens: number; reportedTokens: number; unknownTokens: number;
@@ -83,17 +85,21 @@ function validUsage(usage: GenerationUsage): GenerationUsage {
 }
 
 export class GenerationStore {
+  private readonly chatProviderConfig:LettaGenerationProviderConfig|null;
   private readonly now: () => Date;
   private readonly excerptSources: boolean;
   constructor(private readonly db: Db, private readonly policy: GenerationPolicy,
-    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean } = {}) {
+    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
     this.now = options.now ?? (() => new Date());
     this.excerptSources = options.excerptSources === true;
     if (Object.values(policy).some(value => !Number.isSafeInteger(value) || value < 1) || policy.maxAttempts > 3) throw new Error('Invalid generation policy');
     if (providerConfig) validateProviderConfig(providerConfig);
+    if(options.chatProviderConfig)validateProviderConfig(options.chatProviderConfig);
+    this.chatProviderConfig=options.chatProviderConfig?structuredClone(options.chatProviderConfig):null;
     this.policy = { ...policy };
     this.providerConfig = providerConfig ? structuredClone(providerConfig) : null;
   }
+  usesLettaChat(){return !!this.chatProviderConfig || this.providerConfig?.provider==='bailian' && this.providerConfig.execution==='letta'}
 
   private async scope(q: Queryable, user: string, set: string) { await requireVisibleSet(q,user,set); }
 
@@ -105,7 +111,9 @@ export class GenerationStore {
 
   private async present(q: Queryable, job: JobRow, detail = true): Promise<GenerationJob> {
     const attempts = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE job_id=$1 AND user_id=$2 ORDER BY number', [job.id, job.user_id]);
+    const execution=await executionPresentation(q,job,attempts);
     return { id: job.id, studySetId: job.study_set_id, kind: job.kind, status: job.status,
+      ...(execution?{execution}:{}),
       config: job.input_snapshot.config, promptVersion: job.input_snapshot.promptVersion, providerConfig: job.provider_config,
       ...(detail ? { inputSnapshot: job.input_snapshot } : {}),
       sources: job.input_snapshot.sources.map(({ body: _body, ...source }) => source), result: job.result, errorCode: job.error_code,
@@ -201,7 +209,8 @@ export class GenerationStore {
       if (existing.request_digest !== payloadHash) throw new GenerationError('idempotency_conflict', '同一次生成请求的配置已变化，请重新发起。');
       return { job: await this.present(q, existing), replayed: true };
     }
-    if (!this.providerConfig) throw unavailable();
+    const providerConfig=input.kind==='chat_answer'&&this.chatProviderConfig?this.chatProviderConfig:this.providerConfig;
+    if (!providerConfig) throw unavailable();
     if ((await q.query('SELECT id FROM study_generation_attempts WHERE user_id=$1 AND client_request_id=$2', [user, input.clientRequestId])).length) {
       throw new GenerationError('idempotency_conflict', '该请求标识已用于其他生成操作。');
     }
@@ -209,7 +218,7 @@ export class GenerationStore {
     const [job] = await q.query<JobRow>(`INSERT INTO study_generation_jobs
       (user_id,study_set_id,kind,client_request_id,request_digest,input_snapshot,provider_config,status,created_at,updated_at)
       VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,'queued',$8,$8) RETURNING *`,
-    [user, set, input.kind, input.clientRequestId, payloadHash, JSON.stringify(snapshot), JSON.stringify(this.providerConfig), now.toISOString()]);
+    [user, set, input.kind, input.clientRequestId, payloadHash, JSON.stringify(snapshot), JSON.stringify(providerConfig), now.toISOString()]);
     await this.newAttempt(q, job!, input.clientRequestId, 'create', 1, now);
     return { job: await this.present(q, await this.row(q, user, set, job!.id)), replayed: false };
   }
@@ -360,7 +369,7 @@ export class GenerationStore {
   async recoverExpired(): Promise<number> { return this.db.tx(q => this.expire(q, this.now()), lock); }
 
   async claim(): Promise<ClaimedGeneration | null> {
-    if (!this.providerConfig) return null;
+    if (!this.providerConfig&&!this.chatProviderConfig) return null;
     return this.db.tx(async q => {
       const now = this.now();
       await this.expire(q, now);

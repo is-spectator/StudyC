@@ -38,7 +38,7 @@ export function validateProviderConfig(config: GenerationProviderConfig): void {
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0) return;
   if (config.provider === 'bailian' && config.execution === 'letta'
     && exactKeys(config,[...common,'schemaVersion','execution','protocolVersion','region','enableThinking','sdkVersion','appVersion','maxModelCalls','maxToolCalls','modelTimeoutMs','toolTimeoutMs','cancelTimeoutMs'])
-    && config.schemaVersion === 3 && config.protocolVersion === 'letta-scoped-passages-v1'
+    && config.schemaVersion === 3 && ['letta-scoped-passages-v1','letta-scoped-passages-v2'].includes(config.protocolVersion)
     && config.region === 'cn-beijing' && config.enableThinking === false && isBailianBaseUrl(config.baseUrl)
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0 && config.outputMode === 'strict'
     && config.sdkVersion === '0.8.90' && config.appVersion === '0.34.77' && config.maxModelCalls === 6

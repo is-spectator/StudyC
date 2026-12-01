@@ -5,15 +5,15 @@ import { openDb } from './db/db.js';
 import { checkMigrations, migrate } from './db/migrations.js';
 import { runtimeConfig } from './runtime/config.js';
 import { FILE_ORPHAN_GRACE_MS, reconcileStoredFiles, resolveFileRoot } from './services/study-files.js';
-import { GenerationStore } from './generation/store.js';
 import { startGenerationWorker } from './generation/worker.js';
 import { generationProviderFromEnv } from './runtime/generation-config.js';
 import { generationPolicyFromEnv } from './runtime/generation-policy.js';
-import { GenerationCallLedger, callBudgetFromEnv, meterDirectProvider } from './generation/call-ledger.js';
+import { GenerationCallLedger, callBudgetFromEnv } from './generation/call-ledger.js';
+import { createGenerationRuntime,startConfiguredLettaGateway } from './runtime/generation-runtime.js';
 
 async function main() {
   const command = process.argv[2] ?? 'serve';
-  if (!['serve', 'check', 'migrate', 'backfill-mistakes'].includes(command) || process.argv.length > 3) throw new Error('Invalid command');
+  if (!['serve', 'serve-inference', 'check', 'migrate', 'backfill-mistakes'].includes(command) || process.argv.length > 3) throw new Error('Invalid command');
   const config = runtimeConfig();
   // Migrations need database-owner access, not access to the model credential.
   const configuredProvider = ['migrate','backfill-mistakes'].includes(command) ? null : generationProviderFromEnv();
@@ -25,14 +25,23 @@ async function main() {
     if (command === 'migrate') await migrate(db);
     await checkMigrations(db);
     const callLedger = new GenerationCallLedger(db, callBudgetFromEnv());
-    const provider = configuredProvider ? meterDirectProvider(configuredProvider, callLedger) : null;
+    if(command==='serve-inference'){
+      const gateway=await startConfiguredLettaGateway(db,callLedger);let closing=false;
+      for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,()=>{if(closing)return;closing=true;const timeout=setTimeout(()=>process.exit(1),10000).unref();void gateway.close().then(()=>db.close()).then(()=>{clearTimeout(timeout);process.exit(0)}).catch(()=>process.exit(1))});
+      console.log(JSON.stringify({event:'inference_gateway_started',service:'studyc'}));return;
+    }
     if (command === 'backfill-mistakes') { const result = await backfillMistakes(db); console.log(JSON.stringify({event:'mistakes_backfilled',...result})); }
+    if(['migrate','backfill-mistakes'].includes(command)){
+      await db.close();console.log(JSON.stringify({ok:true,command,service:'studyc',release:config.releaseId}));return;
+    }
+    const generation=await createGenerationRuntime(db,configuredProvider,generationPolicy,callLedger,process.env,{excerptSources:process.env.STUDYC_SLIM==='1',startGateway:command==='serve'}),provider=generation.provider;
     if (command !== 'serve') {
+      await generation.close();
       await db.close();
       console.log(JSON.stringify({ ok: true, command, service: 'studyc', release: config.releaseId }));
       return;
     }
-    const generationStore = new GenerationStore(db, generationPolicy, provider?.config ?? null,{excerptSources:process.env.STUDYC_SLIM==='1'});
+    const generationStore = generation.store;
     const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore, callLedger });
     let sweeping: Promise<void> | undefined;
     const sweep = () => {
@@ -57,7 +66,8 @@ async function main() {
       clearInterval(sweepTimer);
       const timeout = setTimeout(() => process.exit(1), 25000).unref();
       const httpClosed = new Promise<void>(resolve => server.close(() => resolve()));
-      void Promise.all([httpClosed, worker?.stop(), sweeping]).then(() => db.close()).then(() => {
+      const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return generation.close()});
+      void Promise.all([httpClosed, stopped, sweeping]).then(() => db.close()).then(() => {
         clearTimeout(timeout); process.exit(0);
       }).catch(() => {
         console.error(JSON.stringify({ event: 'shutdown_failed', service: 'studyc' }));
