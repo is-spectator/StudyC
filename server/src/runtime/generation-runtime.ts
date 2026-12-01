@@ -70,14 +70,39 @@ export async function createGenerationRuntime(
     throw Error("Letta requires an explicitly configured Bailian adapter");
   if (embedded && !manager)
     throw Error("Embedded Letta gateway requires Letta enabled");
+  const retrieval = enabled(env.STUDYC_RETRIEVAL_ENABLED);
+  if (
+    retrieval &&
+    (!primary ||
+      primary.config.provider !== "bailian" ||
+      !["grounded-passages-v1", "grounded-passages-v2"].includes(
+        primary.config.protocolVersion,
+      ))
+  )
+    throw Error(
+      "Retrieval requires an explicitly configured grounded Bailian adapter",
+    );
   const store = new GenerationStore(db, policy, primary?.config ?? null, {
     excerptSources: options.excerptSources,
-    ...(manager ? { chatProviderConfig: lettaProviderConfig() } : {}),
+    retrieval,
+    ...(manager
+      ? {
+          chatProviderConfig: lettaProviderConfig(
+            retrieval ? "letta-retrieval-v3" : "letta-scoped-passages-v2",
+          ),
+        }
+      : {}),
   });
   const direct = primary ? meterDirectProvider(primary, ledger) : null;
   const provider = manager
     ? createGenerationProviderRegistry(direct!, [
         createLettaGenerationProvider({ db, store, manager }),
+        createLettaGenerationProvider({
+          db,
+          store,
+          manager,
+          config: lettaProviderConfig("letta-retrieval-v3"),
+        }),
         createLettaGenerationProvider({
           db,
           store,

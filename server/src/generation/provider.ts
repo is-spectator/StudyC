@@ -1,3 +1,4 @@
+import {validRetrievedSnapshot,snapshotCitation} from './retrieval-snapshot.js';
 import {planProfileInstructions,planProfileData} from './plan-profile.js';
 import { createHash } from 'node:crypto';
 import { miniAppInstructions, miniAppSchema, rawFromMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
@@ -39,7 +40,7 @@ export function validateProviderConfig(config: GenerationProviderConfig): void {
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0) return;
   if (config.provider === 'bailian' && config.execution === 'letta'
     && exactKeys(config,[...common,'schemaVersion','execution','protocolVersion','region','enableThinking','sdkVersion','appVersion','maxModelCalls','maxToolCalls','modelTimeoutMs','toolTimeoutMs','cancelTimeoutMs'])
-    && config.schemaVersion === 3 && ['letta-scoped-passages-v1','letta-scoped-passages-v2'].includes(config.protocolVersion)
+    && config.schemaVersion === 3 && ['letta-scoped-passages-v1','letta-scoped-passages-v2','letta-retrieval-v3'].includes(config.protocolVersion)
     && config.region === 'cn-beijing' && config.enableThinking === false && isBailianBaseUrl(config.baseUrl)
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0 && config.outputMode === 'strict'
     && config.sdkVersion === '0.8.90' && config.appVersion === '0.34.77' && config.maxModelCalls === 6
@@ -59,11 +60,12 @@ export function sameProviderConfig(left: GenerationProviderConfig, right: Genera
     && (left.provider !== 'bailian' || right.provider === 'bailian' && left.execution === right.execution && left.protocolVersion === right.protocolVersion);
 }
 function validSnapshot(snapshot: GenerationSnapshot): boolean {
-  if (!record(snapshot) || snapshot.schemaVersion !== 1 || !snapshotKind(snapshot)
+  if (!record(snapshot) || ![1,2].includes(snapshot.schemaVersion) || !snapshotKind(snapshot)
     || !record(snapshot.config) || !['zh-CN', 'en'].includes(snapshot.config.language)
     || !Array.isArray(snapshot.sources)
     || snapshot.sources.length < 1 || snapshot.sources.length > MAX_SOURCES) return false;
   try { normalizeConfig(snapshotKind(snapshot)!, snapshot.config); } catch { return false; }
+  if(snapshot.schemaVersion===2?!validRetrievedSnapshot(snapshot):!!snapshot.retrieval||snapshot.sources.some(s=>!!s.retrieval))return false;
   if('pointCount' in snapshot.config&&((snapshot.promptVersion==='study-plan-profile-v2')!==!!snapshot.config.personalization))return false;
   const ids = new Set<string>(); let bytes = 0;
   for (const source of snapshot.sources) {
@@ -77,7 +79,7 @@ function validSnapshot(snapshot: GenerationSnapshot): boolean {
     let lastEnd = 0; let lastPage = 0;
     for (const page of source.pages) {
       if (!record(page) || !integer(page.page, 1, 100000) || page.page <= lastPage
-        || !integer(page.start, lastEnd, source.body.length) || !integer(page.end, page.start, source.body.length)) return false;
+        || !integer(page.start, lastEnd, source.retrieval?.originalCharacters??source.body.length) || !integer(page.end, page.start, source.retrieval?.originalCharacters??source.body.length)) return false;
       lastEnd = page.end; lastPage = page.page;
     }
   }
@@ -157,11 +159,8 @@ export function validateGenerationOutput(content: string, snapshot: GenerationSn
         || !text(citation.quote, 1200) || Array.from(citation.quote.replace(/\s/gu, '')).length < MIN_QUOTE_CHARACTERS) throw new SafeFailure('invalid_citation');
       const source = snapshot.sources.find(item => item.sourceId === citation.sourceId);
       if (!source) throw new SafeFailure('invalid_citation');
-      const start = source.body.indexOf(citation.quote), end = start + citation.quote.length;
-      if (start < 0 || source.body.indexOf(citation.quote, start + 1) !== -1 || seen.has(`${source.sourceId}:${start}:${end}`)) throw new SafeFailure('invalid_citation');
-      seen.add(`${source.sourceId}:${start}:${end}`);
-      const page = source.pages.find(item => item.start <= start && item.end >= end)?.page ?? null;
-      citations.push({ sourceId: source.sourceId, materialId: source.materialId, version: source.version, quote: citation.quote, start, end, page });
+      let checked;try{checked=snapshotCitation(source,citation.quote)}catch{throw new SafeFailure('invalid_citation')}
+      if(seen.has(`${source.sourceId}:${checked.start}:${checked.end}`))throw new SafeFailure('invalid_citation');seen.add(`${source.sourceId}:${checked.start}:${checked.end}`);citations.push(checked);
     }
     points.push({ text: point.text, citations });
   }

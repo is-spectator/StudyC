@@ -12,7 +12,9 @@ export function lettaOutputContract(
   const v2 =
     claim.providerConfig.provider === "bailian" &&
     claim.providerConfig.execution === "letta" &&
-    claim.providerConfig.protocolVersion === "letta-scoped-passages-v2" &&
+    ["letta-scoped-passages-v2", "letta-retrieval-v3"].includes(
+      claim.providerConfig.protocolVersion,
+    ) &&
     claim.snapshot.promptVersion === "chat-answer-v1";
   const schema = structuredClone(
     generationResultSchema(claim.snapshot),

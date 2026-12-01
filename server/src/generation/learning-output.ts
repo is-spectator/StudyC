@@ -1,3 +1,4 @@
+import {snapshotCitation} from './retrieval-snapshot.js';
 import type { GenerationCitation, GenerationResult, GenerationSnapshot } from './types.js';
 import { snapshotKind } from './kinds.js';
 const record = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -10,10 +11,7 @@ export function validatedCitations(value: unknown, snapshot: GenerationSnapshot,
       || Array.from(citation.quote.replace(/\s/gu, '')).length < 12) throw new Error('invalid_output');
     const source = snapshot.sources.find(item => item.sourceId === citation.sourceId);
     if (!source) throw new Error('invalid_output');
-    const start = source.body.indexOf(citation.quote), end = start + citation.quote.length;
-    if (start < 0 || source.body.indexOf(citation.quote, start + 1) >= 0) throw new Error('invalid_output');
-    return { sourceId: source.sourceId, materialId: source.materialId, version: source.version, quote: citation.quote,
-      start, end, page: source.pages.find(page => page.start <= start && page.end >= end)?.page ?? null };
+    return snapshotCitation(source,citation.quote);
   });
 }
 export function validateLearningOutput(content: string, snapshot: GenerationSnapshot): GenerationResult {

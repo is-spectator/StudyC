@@ -1,3 +1,4 @@
+import {validateRetrievedSource} from './retrieval-snapshot.js';
 import type { GenerationSnapshot } from './types.js';
 
 type Passage = { evidenceId: string; sourceId: string; quote: string };
@@ -12,6 +13,10 @@ export function createPassageGrounding(snapshot: GenerationSnapshot, schema: unk
   const passages: Passage[] = [];
   const sources = snapshot.sources.map(source => {
     const items: { evidenceId: string; text: string }[] = [], seen = new Set<string>();
+    if(source.retrieval){
+      for(const segment of validateRetrievedSource(source).segments){const quote=source.body.slice(segment.contextStart,segment.contextEnd);const evidenceId=`${source.sourceId}-p${items.length+1}`;items.push({evidenceId,text:quote});passages.push({evidenceId,sourceId:source.sourceId,quote})}
+      return {sourceId:source.sourceId,title:source.title,passages:items};
+    }
     for (let start = 0; start < source.body.length;) {
       let end = boundary(source.body, Math.min(source.body.length, start + 600));
       if (source.body.length - end < 24) end = source.body.length;

@@ -1,3 +1,4 @@
+import {validRetrievedSnapshot} from '../generation/retrieval-snapshot.js';
 import {
   LettaAgentClient,
   type LettaCodeSession,
@@ -314,6 +315,8 @@ export function createLettaGenerationProvider(
         return terminal("failed", "config_changed", NOT_SENT_USAGE);
       if (claim.snapshot.promptVersion !== "chat-answer-v1")
         return terminal("failed", "letta_kind_not_enabled", NOT_SENT_USAGE);
+      if((config.protocolVersion==='letta-retrieval-v3')!==(claim.snapshot.schemaVersion===2))return terminal('failed','invalid_snapshot',NOT_SENT_USAGE);
+      try{if(claim.snapshot.schemaVersion===2){if(!validRetrievedSnapshot(claim.snapshot))return terminal('failed','invalid_snapshot',NOT_SENT_USAGE);if(!lettaOutputContract(claim).hasEvidence)return terminal('failed','insufficient_evidence',NOT_SENT_USAGE)}else if(claim.snapshot.retrieval||claim.snapshot.sources.some(s=>s.retrieval))return terminal('failed','invalid_snapshot',NOT_SENT_USAGE)}catch{return terminal('failed','invalid_snapshot',NOT_SENT_USAGE)}
       if (signal.aborted)
         return terminal("cancelled", "cancelled", NOT_SENT_USAGE);
       const prior = (
