@@ -10,8 +10,8 @@
 | SL-003 | 已提交，待合并 | [#23](https://github.com/is-spectator/StudyC/pull/23)，真实20/20，14,281Token；配置/适配器76项通过 | 后续整体验收重复检查 |
 | SL-004 | 已提交，待合并 | [#24](https://github.com/is-spectator/StudyC/pull/24)，档案PG7、PGlite27（含账本HTTP）、桌面/390px/冲突/双账号通过 | 由010/011接入确认记忆与计划 |
 | SL-005 | 已提交，待合并 | [#26](https://github.com/is-spectator/StudyC/pull/26)，v25映射/冻结档案/外发意图/事件去重/候选/outbox；PGlite与PG45项回归，最终映射9项两引擎通过；v25全后端707项通过 | 由008接入执行 |
-| SL-006 | 已实现验证，待提交 | 独立Linux数据卷、无能力非root、防火墙、HMAC管理、真实百炼JSON/引用与双用户隔离、5次独立冷启动、OOM/磁盘/停止验证通过 | PR提交 |
-| SL-007 | 待实施 | — | 冻结资料与档案工具授权 |
+| SL-006 | 已提交，待合并 | [#27](https://github.com/is-spectator/StudyC/pull/27)，独立Linux数据卷、无能力非root、防火墙、HMAC管理、真实百炼JSON/引用与双用户隔离、5次独立冷启动、OOM/磁盘/停止验证通过 | 由008接入逐轮gateway |
+| SL-007 | 已实现验证，待提交 | 只读冻结passages/档案工具；逐次身份/范围/租约/epoch校验，重复与累计限额；PGlite和PG各26项通过 | PR提交 |
 | SL-008 | 待实施 | — | 多轮账本、租约、外发核对、取消恢复 |
 | SL-009 | 待实施 | — | 原聊天/SSE接入与资料范围切换 |
 | SL-010 | 待实施 | — | 成功提交后候选与确认同步、清空代次隔离 |
