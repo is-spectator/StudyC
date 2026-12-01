@@ -6,6 +6,7 @@ import { ASSIGNMENT_TABLES, ASSIGNMENT_SQL, ASSIGNMENT_OWNER_BODY, ASSIGNMENT_IM
 import { MATCH_SESSIONS_TABLES, MATCH_SESSIONS_SQL, MATCH_SESSION_OWNER_BODY, MATCH_SESSION_IMMUTABLE_BODY, MATCH_ACTION_IMMUTABLE_BODY } from './match-sessions-schema.js';
 import { READING_BUILDS_TABLES, READING_BUILDS_SQL, READING_BUILDS_OWNER_BODY, READING_BUILDS_IMMUTABLE_BODY } from './reading-builds-schema.js';
 import {SLIM_PLAN_TABLES,SLIM_PLAN_SQL,SLIM_PLAN_OWNER_BODY,SLIM_PLAN_IMMUTABLE_BODY} from './slim-plan-schema.js';
+import { AI_CALL_TABLES, AI_CALL_SQL, AI_CALL_GUARD } from './ai-call-schema.js';
 import {COPY_TABLES,COPY_SQL} from './copy-schema.js';
 import {TRASH_TABLES,TRASH_SQL} from './trash-schema.js';
 import {FOLDER_TABLES,FOLDERS_SQL} from './folders-schema.js';
@@ -262,11 +263,17 @@ export const LEARNING_MIGRATIONS = [
   { version: 20, name: 'studyc_match_sessions_and_action_receipts', sql: MATCH_SESSIONS_SQL, tables: MATCH_SESSIONS_TABLES },
   { version: 21, name: 'studyc_generated_reading_articles', sql: READING_BUILDS_SQL, tables: READING_BUILDS_TABLES },
   { version: 22, name: 'studyc_slim_learning_plans', sql: SLIM_PLAN_SQL, tables: SLIM_PLAN_TABLES },
+  { version: 23, name: 'studyc_ai_call_ledger', sql: AI_CALL_SQL, tables: AI_CALL_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables) tables[table] = await tableShape(q, table);
+  if (migration.version === 23) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_ai_call_guard()')`);
+    if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(AI_CALL_GUARD)) throw new Error('StudyC AI call function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
   if (migration.version === 16) {
     const functions = [];
     for (const [name, body] of [['studyc_capture_material_version', MATERIAL_VERSION_CAPTURE_BODY], ['studyc_material_version_immutable', MATERIAL_VERSION_IMMUTABLE_BODY]]) {

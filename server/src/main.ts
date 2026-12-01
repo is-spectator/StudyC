@@ -9,13 +9,14 @@ import { GenerationStore } from './generation/store.js';
 import { startGenerationWorker } from './generation/worker.js';
 import { generationProviderFromEnv } from './runtime/generation-config.js';
 import { generationPolicyFromEnv } from './runtime/generation-policy.js';
+import { GenerationCallLedger, callBudgetFromEnv, meterDirectProvider } from './generation/call-ledger.js';
 
 async function main() {
   const command = process.argv[2] ?? 'serve';
   if (!['serve', 'check', 'migrate', 'backfill-mistakes'].includes(command) || process.argv.length > 3) throw new Error('Invalid command');
   const config = runtimeConfig();
   // Migrations need database-owner access, not access to the model credential.
-  const provider = ['migrate','backfill-mistakes'].includes(command) ? null : generationProviderFromEnv();
+  const configuredProvider = ['migrate','backfill-mistakes'].includes(command) ? null : generationProviderFromEnv();
   const generationPolicy = generationPolicyFromEnv();
   const fileRoot = resolveFileRoot(process.env.STUDYC_FILE_ROOT ?? '');
   const db = await openDb(config.databaseUrl, { ssl: config.ssl, migrations: 'none',
@@ -23,6 +24,8 @@ async function main() {
   try {
     if (command === 'migrate') await migrate(db);
     await checkMigrations(db);
+    const callLedger = new GenerationCallLedger(db, callBudgetFromEnv());
+    const provider = configuredProvider ? meterDirectProvider(configuredProvider, callLedger) : null;
     if (command === 'backfill-mistakes') { const result = await backfillMistakes(db); console.log(JSON.stringify({event:'mistakes_backfilled',...result})); }
     if (command !== 'serve') {
       await db.close();
@@ -30,7 +33,7 @@ async function main() {
       return;
     }
     const generationStore = new GenerationStore(db, generationPolicy, provider?.config ?? null,{excerptSources:process.env.STUDYC_SLIM==='1'});
-    const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore });
+    const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore, callLedger });
     let sweeping: Promise<void> | undefined;
     const sweep = () => {
       if (sweeping) return;
