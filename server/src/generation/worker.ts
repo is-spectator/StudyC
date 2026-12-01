@@ -51,7 +51,7 @@ export function startGenerationWorker(store: GenerationWorkerStore, provider: Ge
     const aborted = new Promise<GenerationOutcome>(resolve => { releaseAbort = resolve; });
     controller.signal.addEventListener('abort', () => {
       // Give a cooperative provider time to return any usage already received.
-      graceTimer = setTimeout(() => releaseAbort(abortedOutcome()), abortGraceMs);
+      graceTimer = setTimeout(() => releaseAbort(abortedOutcome()), claim.providerConfig.provider==='bailian' && claim.providerConfig.execution==='letta' ? 11000 : abortGraceMs);
     }, { once: true });
     const done = (async () => {
       let outcome: GenerationOutcome;
@@ -104,6 +104,7 @@ export function startGenerationWorker(store: GenerationWorkerStore, provider: Ge
     if (stopped) return Promise.resolve();
     pendingTick = Promise.resolve().then(async () => {
       try {
+        await provider.reconcile?.();
         await store.recoverExpired();
         while (!stopped && active.size < 2) {
           const claim = await store.claim();

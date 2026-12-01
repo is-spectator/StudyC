@@ -70,7 +70,23 @@ export interface BailianGenerationProviderConfig extends GenerationProviderSetti
   region: 'cn-beijing';
   enableThinking: false;
 }
-export type GenerationProviderConfig = OpenRouterGenerationProviderConfig | BailianGenerationProviderConfig;
+export interface LettaGenerationProviderConfig extends GenerationProviderSettings {
+  schemaVersion: 3;
+  execution: 'letta';
+  protocolVersion: 'letta-scoped-passages-v1';
+  provider: 'bailian';
+  baseUrl: string;
+  region: 'cn-beijing';
+  enableThinking: false;
+  sdkVersion: '0.8.90';
+  appVersion: '0.34.77';
+  maxModelCalls: 6;
+  maxToolCalls: 4;
+  modelTimeoutMs: 45000;
+  toolTimeoutMs: 5000;
+  cancelTimeoutMs: 10000;
+}
+export type GenerationProviderConfig = OpenRouterGenerationProviderConfig | BailianGenerationProviderConfig | LettaGenerationProviderConfig;
 export interface GenerationPolicy {
   userDailyRequests: number;
   globalDailyRequests: number;
@@ -128,6 +144,8 @@ export interface ClaimedGeneration {
 }
 export interface GenerationProvider {
   readonly config: GenerationProviderConfig;
+  /** Reconcile unresolved external runs before the queue releases new work. */
+  reconcile?():Promise<number>;
   /** Explicitly configured historical adapters; never an automatic model fallback. */
   supports?(config: GenerationProviderConfig): boolean;
   generate(claim: ClaimedGeneration, signal: AbortSignal, onProgress?: (text: string) => Promise<void>): Promise<GenerationOutcome>;

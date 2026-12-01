@@ -49,7 +49,7 @@ export class RuntimeManagerClient {
     this.#transport = transport;
   }
   async #request(
-    action: "ensure" | "stop",
+    action: "prepare" | "ensure" | "stop",
     runtime: RuntimeDescriptor,
   ): Promise<unknown> {
     if (
@@ -167,6 +167,22 @@ export class RuntimeManagerClient {
       url.password ||
       url.search ||
       url.hash
+    )
+      throw new RuntimeManagerError("manager_response_invalid");
+    return value;
+  }
+  async prepare(runtime: RuntimeDescriptor) {
+    const value = (await this.#request("prepare", runtime)) as {
+      runtimeId: string;
+      epoch: number;
+      status: "prepared";
+      inferenceToken: string;
+    };
+    if (
+      value?.runtimeId !== runtime.id ||
+      value.epoch !== runtime.epoch ||
+      value.status !== "prepared" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(value.inferenceToken)
     )
       throw new RuntimeManagerError("manager_response_invalid");
     return value;

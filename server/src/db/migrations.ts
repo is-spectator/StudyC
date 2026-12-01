@@ -9,6 +9,7 @@ import {SLIM_PLAN_TABLES,SLIM_PLAN_SQL,SLIM_PLAN_OWNER_BODY,SLIM_PLAN_IMMUTABLE_
 import { AI_CALL_TABLES, AI_CALL_SQL, AI_CALL_GUARD } from './ai-call-schema.js';
 import { PROFILE_TABLES, PROFILE_SQL, PROFILE_IMMUTABLE } from './learning-profile-schema.js';
 import { LETTA_TABLES, LETTA_SQL, LETTA_GUARD } from './letta-schema.js';
+import { LETTA_GATEWAY_TABLES, LETTA_GATEWAY_SQL, LETTA_GATEWAY_GUARD } from './letta-gateway-schema.js';
 import {COPY_TABLES,COPY_SQL} from './copy-schema.js';
 import {TRASH_TABLES,TRASH_SQL} from './trash-schema.js';
 import {FOLDER_TABLES,FOLDERS_SQL} from './folders-schema.js';
@@ -268,11 +269,17 @@ export const LEARNING_MIGRATIONS = [
   { version: 23, name: 'studyc_ai_call_ledger', sql: AI_CALL_SQL, tables: AI_CALL_TABLES },
   { version: 24, name: 'studyc_learning_profiles', sql: PROFILE_SQL, tables: PROFILE_TABLES },
   { version: 25, name: 'studyc_letta_execution_mappings', sql: LETTA_SQL, tables: LETTA_TABLES },
+  { version: 26, name: 'studyc_letta_gateway_grants', sql: LETTA_GATEWAY_SQL, tables: LETTA_GATEWAY_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables) tables[table] = await tableShape(q, table);
+  if (migration.version === 26) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_letta_gateway_guard()')`);
+    if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(LETTA_GATEWAY_GUARD)) throw new Error('StudyC Letta gateway function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
   if (migration.version === 25) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_letta_guard()')`);
     if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(LETTA_GUARD)) throw new Error('StudyC Letta function drift');

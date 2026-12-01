@@ -375,6 +375,11 @@ export class GenerationStore {
           ORDER BY a.created_at,a.id LIMIT 1`, [this.policy.userConcurrency]);
         if (!candidate) return null;
         const [job] = await q.query<JobRow>('SELECT * FROM study_generation_jobs WHERE id=$1', [candidate.job_id]);
+        if (job!.provider_config.provider === 'bailian' && job!.provider_config.execution === 'letta') {
+          // A lease expiring does not prove that its external runtime stopped.
+          // Unresolved external work retains the single rollout execution slot.
+          if (number(running?.count)>0 || (await q.query("SELECT id FROM study_letta_submissions WHERE status IN ('intent','accepted','running','unknown','cancel_requested','quarantined') LIMIT 1")).length) return null;
+        }
         await requireActiveUser(q, job!.user_id);
         const day = now.toISOString().slice(0, 10);
         if (candidate.budget_day !== day) {
@@ -388,7 +393,7 @@ export class GenerationStore {
           await this.addDailyReservation(q, candidate.reserved_tokens, day);
           await q.query('UPDATE study_generation_attempts SET budget_day=$2 WHERE id=$1', [candidate.id, day]);
         }
-        const leaseToken = randomUUID(), expires = new Date(now.getTime() + job!.provider_config.timeoutMs + 30000).toISOString();
+        const leaseToken = randomUUID(), expires = new Date(now.getTime() + (job!.provider_config.provider === 'bailian' && job!.provider_config.execution === 'letta' ? 15000 : job!.provider_config.timeoutMs + 30000)).toISOString();
         const [attempt] = await q.query<AttemptRow>(`UPDATE study_generation_attempts SET status='running',usage_state='unknown',
           lease_token=$2,lease_expires_at=$3,started_at=$4 WHERE id=$1 RETURNING *`, [candidate.id, leaseToken, expires, now.toISOString()]);
         await q.query("UPDATE study_generation_jobs SET status='running',updated_at=$2 WHERE id=$1", [job!.id, now.toISOString()]);
@@ -454,6 +459,23 @@ export class GenerationStore {
       || row.lease_token !== claim.leaseToken || !row.lease_expires_at || row.lease_expires_at.getTime() <= this.now().getTime() || row.deleted_at !== null;
   }
 
+  /** Letta heartbeats never extend the original total-turn deadline. */
+  async renewLettaLease(claim:ClaimedGeneration):Promise<boolean> {
+    if(claim.providerConfig.provider!=='bailian' || claim.providerConfig.execution!=='letta')return false;
+    return this.db.tx(async q=>{
+      const now=this.now();
+      const rows=await q.query(`UPDATE study_generation_attempts a SET lease_expires_at=least($6::timestamptz,a.started_at+interval '90 seconds')
+        FROM study_generation_jobs j,users u WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3 AND a.lease_token=$4
+        AND a.status='running' AND a.lease_expires_at>$5 AND a.lease_expires_at>clock_timestamp() AND a.started_at+interval '90 seconds'>$5 AND a.started_at+interval '90 seconds'>clock_timestamp()
+        AND j.id=a.job_id AND j.current_attempt_id=a.id AND j.status='running' AND j.provider_config=$7::jsonb AND j.input_snapshot=$8::jsonb
+        AND u.id=a.user_id AND u.deleted_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.user_id=a.user_id AND l.study_set_id=j.study_set_id AND l.deleted_at IS NOT NULL)
+        AND EXISTS(SELECT 1 FROM study_letta_job_contexts c JOIN study_memory_epochs e ON e.user_id=c.user_id AND e.epoch=c.epoch WHERE c.job_id=j.id AND e.state='active') RETURNING a.id`,
+        [claim.attemptId,claim.jobId,claim.userId,claim.leaseToken,now.toISOString(),new Date(now.getTime()+15000).toISOString(),JSON.stringify(claim.providerConfig),JSON.stringify(claim.snapshot)]);
+      return rows.length===1;
+    },lock);
+  }
+
   async settle(claim: ClaimedGeneration, outcome: GenerationOutcome): Promise<void> {
     await this.db.tx(async q => {
       const [attempt] = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE id=$1 AND job_id=$2 AND user_id=$3', [claim.attemptId, claim.jobId, claim.userId]);
@@ -472,6 +494,14 @@ export class GenerationStore {
       let status: GenerationStatus = job.status === 'cancelled' || !user || user.deleted_at ? 'cancelled' : expired ? 'interrupted' : outcome.status;
       let errorCode = status === 'cancelled' ? 'cancelled' : expired ? 'lease_expired' : outcome.errorCode;
       if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(status)) { status = 'failed'; errorCode = 'invalid_outcome'; }
+      if(status==='succeeded' && job.provider_config.provider==='bailian' && job.provider_config.execution==='letta') {
+        const allowed=await q.query(`SELECT s.id FROM study_letta_submissions s JOIN study_generation_attempts a ON a.id=s.attempt_id JOIN study_generation_jobs j ON j.id=s.job_id JOIN study_memory_epochs e ON e.user_id=s.user_id AND e.epoch=s.epoch
+          JOIN study_letta_runtimes r ON r.id=s.runtime_id WHERE s.attempt_id=$1 AND s.job_id=$2 AND s.user_id=$3 AND s.status='succeeded'
+          AND e.state='active' AND r.status='ready' AND a.lease_expires_at>clock_timestamp() AND s.checkpoint->'outcome'->'result'=$4::jsonb
+          AND s.checkpoint->>'leaseTokenSha256'=$5 AND j.input_snapshot=$6::jsonb AND j.provider_config=$7::jsonb`,
+          [claim.attemptId,claim.jobId,claim.userId,JSON.stringify(outcome.result),digest(claim.leaseToken),JSON.stringify(claim.snapshot),JSON.stringify(claim.providerConfig)]);
+        if(!allowed.length){status='interrupted';errorCode='letta_context_revoked'}
+      }
       if (status === 'succeeded' && !this.matchesResult(job, outcome.result)) { status = 'failed'; errorCode = 'invalid_output'; }
       const safeCode = typeof errorCode === 'string' && /^[a-z][a-z0-9_]{0,79}$/.test(errorCode) ? errorCode : null;
       await this.applyUsage(q, attempt, usage);

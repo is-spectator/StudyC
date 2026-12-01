@@ -77,7 +77,7 @@ export async function authorizeLettaExecution(
   const [job] = await q.query<{ input_snapshot: GenerationSnapshot }>(
     `SELECT j.input_snapshot FROM study_generation_attempts a JOIN study_generation_jobs j ON j.id=a.job_id
       WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3 AND j.user_id=$3 AND j.study_set_id=$4
-      AND a.lease_token=$5 AND a.status='running' AND a.lease_expires_at>$6
+      AND a.lease_token=$5 AND a.status='running' AND a.lease_expires_at>$6 AND a.lease_expires_at>clock_timestamp()
       AND j.status='running' AND j.current_attempt_id=a.id AND j.input_snapshot=$7::jsonb AND j.provider_config=$8::jsonb`,
     [
       claim.attemptId,
@@ -127,6 +127,21 @@ export async function authorizeLettaExecution(
 export type LettaToolReply =
   | { ok: true; data: unknown }
   | { ok: false; error: { code: ToolCode } };
+export function parseLettaToolArguments(name: string, args: unknown) {
+  if (name === "study_material")
+    return z
+      .object({
+        sourceIds: z
+          .array(z.string().min(1).max(64))
+          .min(1)
+          .max(MAX_SOURCES)
+          .refine((v) => new Set(v).size === v.length),
+      })
+      .strict()
+      .parse(args);
+  if (name === "study_profile") return z.object({}).strict().parse(args);
+  throw new LettaToolError("tool_not_allowed");
+}
 /** Only read operations. Plan completion, profile edits and MemFS writes are not tools. */
 export class LettaToolGateway {
   #claim: ClaimedGeneration;
@@ -135,6 +150,7 @@ export class LettaToolGateway {
     claim: ClaimedGeneration,
     private submissionId: string,
     private now = () => new Date(),
+    private requireTicket = false,
   ) {
     this.#claim = structuredClone(claim);
     z.uuid().parse(submissionId);
@@ -190,19 +206,7 @@ export class LettaToolGateway {
       return { ok: false, error: { code: "tool_not_allowed" } };
     let parsed: { sourceIds: string[] } | Record<string, never>;
     try {
-      parsed =
-        name === "study_material"
-          ? z
-              .object({
-                sourceIds: z
-                  .array(z.string().min(1).max(64))
-                  .min(1)
-                  .max(MAX_SOURCES)
-                  .refine((v) => new Set(v).size === v.length),
-              })
-              .strict()
-              .parse(args)
-          : z.object({}).strict().parse(args);
+      parsed = parseLettaToolArguments(name, args);
     } catch {
       return { ok: false, error: { code: "tool_arguments_invalid" } };
     }
@@ -223,22 +227,47 @@ export class LettaToolGateway {
           this.now(),
         );
         stopCheck();
+        const [ticket] = await q.query<{
+          checkpoint: {
+            state?: string;
+            name?: string;
+            argumentsSha256?: string;
+          };
+        }>(
+          "SELECT checkpoint FROM study_letta_events WHERE submission_id=$1 AND event_key=$2",
+          [this.submissionId, "tool:" + eventId],
+        );
         if (
+          ticket &&
+          (ticket.checkpoint.state !== "authorized" ||
+            ticket.checkpoint.name !== name ||
+            ticket.checkpoint.argumentsSha256 !== hash(JSON.stringify(parsed)))
+        )
+          throw new LettaToolError("tool_duplicate");
+        if (this.requireTicket && !ticket)
+          throw new LettaToolError("tool_not_allowed");
+        if (
+          ticket &&
           (
             await q.query(
               "SELECT id FROM study_letta_events WHERE submission_id=$1 AND event_key=$2",
-              [this.submissionId, "tool:" + eventId],
+              [this.submissionId, "tool-result:" + eventId],
             )
           ).length
         )
           throw new LettaToolError("tool_duplicate");
         const events = await q.query<{
+          kind: string;
           checkpoint: { responseBytes?: number };
         }>(
-          "SELECT checkpoint FROM study_letta_events WHERE submission_id=$1 AND kind='tool'",
+          "SELECT kind,checkpoint FROM study_letta_events WHERE submission_id=$1 AND kind IN ('tool','progress')",
           [this.submissionId],
         );
-        if (events.length >= LETTA_TOOL_LIMITS.calls)
+        if (
+          !ticket &&
+          events.filter((e) => e.kind === "tool").length >=
+            LETTA_TOOL_LIMITS.calls
+        )
           throw new LettaToolError("tool_limit");
         let data: unknown;
         if (name === "study_material") {
@@ -285,17 +314,18 @@ export class LettaToolGateway {
           throw new LettaToolError("tool_response_limit");
         stopCheck();
         await q.query(
-          "INSERT INTO study_letta_events(submission_id,user_id,event_key,kind,checkpoint) VALUES($1,$2,$3,'tool',$4)",
+          "INSERT INTO study_letta_events(submission_id,user_id,event_key,kind,checkpoint) VALUES($1,$2,$3,$5,$4)",
           [
             this.submissionId,
             this.#claim.userId,
-            "tool:" + eventId,
+            (ticket ? "tool-result:" : "tool:") + eventId,
             JSON.stringify({
               name,
               argumentsSha256: hash(JSON.stringify(parsed)),
               responseSha256: hash(json),
               responseBytes: bytes,
             }),
+            ticket ? "progress" : "tool",
           ],
         );
         stopCheck();

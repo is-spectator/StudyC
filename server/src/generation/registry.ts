@@ -9,6 +9,7 @@ export function createGenerationProviderRegistry(primary: GenerationProvider, hi
   const resolve = (config: GenerationProviderConfig) => providers.find(provider => sameProviderConfig(provider.config, config));
   return Object.freeze({
     config: primary.config,
+    async reconcile(){let count=0;for(const provider of providers)count+=await provider.reconcile?.()??0;return count},
     supports(config: GenerationProviderConfig) { return !!resolve(config); },
     async generate(claim, signal, progress) {
       const provider = resolve(claim.providerConfig);

@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "image": "sha256:6306578485d7e0a9ab21f15e813d14f403ec2baaff86c8a4bc4cc434cc2e4db4",
+  "passed": true,
+  "tests": [
+    "actual_sdk_gateway_queue_business_commit_original_citations",
+    "stopped_runtime_restart_reuses_canonical_agent_and_conversation",
+    "idempotent_chat_request_no_additional_model_call",
+    "every_model_step_has_reported_ledger_usage"
+  ],
+  "stages": [
+    "runtime_ready",
+    "intent_persisted",
+    "before_send",
+    "after_send",
+    "terminal_persisted",
+    "runtime_ready",
+    "intent_persisted",
+    "before_send",
+    "after_send",
+    "terminal_persisted"
+  ],
+  "lastOutcome": {
+    "status": "succeeded",
+    "errorCode": null,
+    "usage": {
+      "state": "reported",
+      "inputTokens": 7163,
+      "outputTokens": 143,
+      "totalTokens": 7306,
+      "providerRequestId": null,
+      "costCredits": null
+    }
+  },
+  "first": {
+    "jobId": "dd2361eb-40d6-4a60-ac17-d276d4dad4eb",
+    "calls": 3,
+    "usage": {
+      "state": "reported",
+      "inputTokens": 4430,
+      "outputTokens": 170,
+      "totalTokens": 4600,
+      "providerRequestId": null,
+      "costCredits": null
+    },
+    "citations": [
+      {
+        "sourceId": "s1",
+        "materialId": "81d07cc5-bb50-4f3c-92cc-30daa2b3675a",
+        "version": 1,
+        "quote": "城市中的不透水路面会减少雨水下渗，并使暴雨期间的地表径流增加。",
+        "start": 0,
+        "end": 31,
+        "page": null
+      }
+    ]
+  },
+  "second": {
+    "jobId": "a47afc1a-28e1-4a4e-bbee-02f12700f3a5",
+    "calls": 3,
+    "usage": {
+      "state": "reported",
+      "inputTokens": 7163,
+      "outputTokens": 143,
+      "totalTokens": 7306,
+      "providerRequestId": null,
+      "costCredits": null
+    },
+    "citations": [
+      {
+        "sourceId": "s1",
+        "materialId": "81d07cc5-bb50-4f3c-92cc-30daa2b3675a",
+        "version": 1,
+        "quote": "城市中的不透水路面会减少雨水下渗，并使暴雨期间的地表径流增加。",
+        "start": 0,
+        "end": 31,
+        "page": null
+      }
+    ]
+  },
+  "calls": [
+    {
+      "status": "reported",
+      "purpose": "answer",
+      "input_tokens": 1303,
+      "output_tokens": 30,
+      "total_tokens": 1333,
+      "estimated_cny_micros": 2846
+    },
+    {
+      "status": "reported",
+      "purpose": "answer",
+      "input_tokens": 1525,
+      "output_tokens": 14,
+      "total_tokens": 1539,
+      "estimated_cny_micros": 3162
+    },
+    {
+      "status": "reported",
+      "purpose": "answer",
+      "input_tokens": 1602,
+      "output_tokens": 126,
+      "total_tokens": 1728,
+      "estimated_cny_micros": 4212
+    },
+    {
+      "status": "reported",
+      "purpose": "answer",
+      "input_tokens": 2214,
+      "output_tokens": 30,
+      "total_tokens": 2244,
+      "estimated_cny_micros": 4668
+    },
+    {
+      "status": "reported",
+      "purpose": "answer",
+      "input_tokens": 2436,
+      "output_tokens": 14,
+      "total_tokens": 2450,
+      "estimated_cny_micros": 4984
+    },
+    {
+      "status": "reported",
+      "purpose": "answer",
+      "input_tokens": 2513,
+      "output_tokens": 99,
+      "total_tokens": 2612,
+      "estimated_cny_micros": 5818
+    }
+  ],
+  "toolEvents": [
+    {
+      "kind": "tool",
+      "checkpoint": {
+        "name": "study_material",
+        "state": "authorized",
+        "responseBytes": 0,
+        "argumentsSha256": "714fd3e4d8484694934179732a9ae7fbf25591325d273256fe2d3044fce5667b"
+      }
+    },
+    {
+      "kind": "progress",
+      "checkpoint": {
+        "name": "study_material",
+        "responseBytes": 385,
+        "responseSha256": "38649e2e8d1055b90a8a7a4c291d9a938710dfaf6e42e96559f6480bbd6a0d00",
+        "argumentsSha256": "714fd3e4d8484694934179732a9ae7fbf25591325d273256fe2d3044fce5667b"
+      }
+    },
+    {
+      "kind": "tool",
+      "checkpoint": {
+        "name": "study_profile",
+        "state": "authorized",
+        "responseBytes": 0,
+        "argumentsSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "kind": "progress",
+      "checkpoint": {
+        "name": "study_profile",
+        "responseBytes": 164,
+        "responseSha256": "c4b9fb8cdde2fb94b0ec95beb342fcc7d8ee2e88735070f3ff1fb3f564c9633a",
+        "argumentsSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "kind": "tool",
+      "checkpoint": {
+        "name": "StructuredOutput",
+        "state": "authorized",
+        "responseBytes": 0,
+        "argumentsSha256": "039d23fb7063521fd0edee8daae79ee37a35c631cbc0ffe6c20fcfe4712e3614"
+      }
+    },
+    {
+      "kind": "tool",
+      "checkpoint": {
+        "name": "study_material",
+        "state": "authorized",
+        "responseBytes": 0,
+        "argumentsSha256": "714fd3e4d8484694934179732a9ae7fbf25591325d273256fe2d3044fce5667b"
+      }
+    },
+    {
+      "kind": "progress",
+      "checkpoint": {
+        "name": "study_material",
+        "responseBytes": 385,
+        "responseSha256": "38649e2e8d1055b90a8a7a4c291d9a938710dfaf6e42e96559f6480bbd6a0d00",
+        "argumentsSha256": "714fd3e4d8484694934179732a9ae7fbf25591325d273256fe2d3044fce5667b"
+      }
+    },
+    {
+      "kind": "tool",
+      "checkpoint": {
+        "name": "study_profile",
+        "state": "authorized",
+        "responseBytes": 0,
+        "argumentsSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "kind": "progress",
+      "checkpoint": {
+        "name": "study_profile",
+        "responseBytes": 164,
+        "responseSha256": "c4b9fb8cdde2fb94b0ec95beb342fcc7d8ee2e88735070f3ff1fb3f564c9633a",
+        "argumentsSha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    },
+    {
+      "kind": "tool",
+      "checkpoint": {
+        "name": "StructuredOutput",
+        "state": "authorized",
+        "responseBytes": 0,
+        "argumentsSha256": "bf59dc15a3c1f18e719f42c1165d86c442f327272c59da7fce46bff4192dfab8"
+      }
+    }
+  ],
+  "scope": "Synthetic local SDK/Docker/Bailian execution; production and product Letta remain disabled"
+}

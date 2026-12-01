@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "scenarios": [
+    {
+      "fault": "before_send",
+      "passed": true,
+      "jobStatus": "interrupted",
+      "submissionStatus": "stopped",
+      "checkpoint": "stopped",
+      "reconciliation": "not_found_not_proof_of_absence",
+      "otidFound": false,
+      "terminalCandidateRetained": false,
+      "modelCallsBefore": 0,
+      "modelCallsAfter": 0,
+      "usageStates": []
+    },
+    {
+      "fault": "after_send",
+      "passed": true,
+      "jobStatus": "interrupted",
+      "submissionStatus": "stopped",
+      "checkpoint": "stopped",
+      "reconciliation": "otid_found",
+      "otidFound": true,
+      "terminalCandidateRetained": false,
+      "modelCallsBefore": 0,
+      "modelCallsAfter": 0,
+      "usageStates": []
+    },
+    {
+      "fault": "after_accept",
+      "passed": true,
+      "jobStatus": "interrupted",
+      "submissionStatus": "stopped",
+      "checkpoint": "stopped",
+      "reconciliation": "otid_found",
+      "otidFound": true,
+      "terminalCandidateRetained": false,
+      "modelCallsBefore": 1,
+      "modelCallsAfter": 1,
+      "usageStates": [
+        "unknown"
+      ]
+    },
+    {
+      "fault": "terminal_persisted",
+      "passed": true,
+      "jobStatus": "interrupted",
+      "submissionStatus": "succeeded",
+      "checkpoint": "terminal",
+      "reconciliation": null,
+      "otidFound": null,
+      "terminalCandidateRetained": true,
+      "modelCallsBefore": 3,
+      "modelCallsAfter": 3,
+      "usageStates": [
+        "reported",
+        "reported",
+        "reported"
+      ]
+    },
+    {
+      "fault": "business_committed",
+      "passed": true,
+      "jobStatus": "succeeded",
+      "submissionStatus": "succeeded",
+      "checkpoint": "terminal",
+      "reconciliation": null,
+      "otidFound": null,
+      "terminalCandidateRetained": true,
+      "modelCallsBefore": 2,
+      "modelCallsAfter": 2,
+      "usageStates": [
+        "reported",
+        "reported"
+      ]
+    }
+  ]
+}
