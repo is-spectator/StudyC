@@ -152,7 +152,7 @@ class ReleaseChecks(unittest.TestCase):
                     self.assertEqual(len(review['studyApiRoutes']), 97)
                     self.assertEqual(text.count('client_max_body_size 2m;'), 3)
                     self.assertEqual(text.count('client_max_body_size 8256k;'), 2)
-                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 132)
+                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 133)
                     self.assertEqual(review['studyApiBodyLimits']['flashcardLocationBytes'], 32 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['experienceLocationBytes'], 512 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['planUnitLocationBytes'], 32 * 1024)
@@ -268,6 +268,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(locations.count('if ($request_method !~ ^(PUT|DELETE)$) { return 405; }'), 1)
         self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 97)
         self.assertIn('location = /v1/study/generation-usage {', locations)
+        self.assertIn('location = /v1/study/model-call-usage {', locations)
         self.assertIn('location = /v1/study/search {', locations)
         self.assertIn('location = /v1/study/folders {', locations)
         for path in ['settings', 'events', 'time-options', 'task-event', 'conflicts']:
@@ -284,7 +285,7 @@ class ReleaseChecks(unittest.TestCase):
                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
                           'proxy_cache off;', 'proxy_no_cache 1;', 'proxy_next_upstream off;',
                           'proxy_hide_header Cache-Control;']:
-            self.assertEqual(locations.count(directive), 96)
+            self.assertEqual(locations.count(directive), 97)
 
     def test_new_page_api_allowlist_matches_only_the_reviewed_methods_and_body_limits(self):
         uuid = '3f623e5a-1111-4111-8111-111111111111'
