@@ -14,7 +14,9 @@ export function generationProviderConfig(env: NodeJS.ProcessEnv = process.env): 
     if (outputMode !== 'compact' && outputMode !== 'strict') throw new Error('Invalid generation output mode');
     const rawTimeout = env.BAILIAN_TIMEOUT_MS ?? '60000';
     if (!/^\d+$/.test(rawTimeout) || Number(rawTimeout) < 20000 || Number(rawTimeout) > 60000) throw new Error('Invalid generation timeout');
-    const config: GenerationProviderConfig = { schemaVersion: 2, execution: 'direct', protocolVersion: 'grounded-passages-v1',
+    const protocolVersion = env.BAILIAN_PROTOCOL ?? 'grounded-passages-v2';
+    if (protocolVersion !== 'chat-completions-v1' && protocolVersion !== 'grounded-passages-v1' && protocolVersion !== 'grounded-passages-v2') throw new Error('Unsupported generation protocol');
+    const config: GenerationProviderConfig = { schemaVersion: 2, execution: 'direct', protocolVersion,
       provider: 'bailian', baseUrl, region: 'cn-beijing', enableThinking: false,
       model: env.BAILIAN_MODEL ?? DEFAULT_BAILIAN_MODEL, outputMode,
       maxOutputTokens: 4096, timeoutMs: Number(rawTimeout), providerOnly: [] };

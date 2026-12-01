@@ -64,7 +64,7 @@ export interface OpenRouterGenerationProviderConfig extends GenerationProviderSe
 export interface BailianGenerationProviderConfig extends GenerationProviderSettings {
   schemaVersion: 2;
   execution: 'direct';
-  protocolVersion: 'chat-completions-v1' | 'grounded-passages-v1';
+  protocolVersion: 'chat-completions-v1' | 'grounded-passages-v1' | 'grounded-passages-v2';
   provider: 'bailian';
   baseUrl: string;
   region: 'cn-beijing';
