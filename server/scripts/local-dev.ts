@@ -1,3 +1,4 @@
+import {startMaterialIndexer,materialIndexEnabled} from '../src/services/material-index.js';
 /** Explicit local acceptance harness. This file is excluded from the production build. */
 import { serve } from '@hono/node-server';
 import { randomBytes } from 'node:crypto';
@@ -36,6 +37,7 @@ catch (error) {
   if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   await writeFile(marker, JSON.stringify({ kind: 'studyc-local-acceptance-v1' }), { flag: 'wx', mode: 0o600 });
 }
+const indexingEnabled=materialIndexEnabled();
 const db = await openDb(`pglite://${resolve(root, 'database')}`, { migrations: 'none' });
 const identity = await db.query<{ present: boolean }>("SELECT to_regclass('users') IS NOT NULL AS present");
 if (!identity[0]?.present) await sharedIdentity(db);
@@ -83,6 +85,7 @@ const callLedger = new GenerationCallLedger(db, callBudgetFromEnv());
 const generation=await createGenerationRuntime(db,provider,DEFAULT_GENERATION_POLICY,callLedger,runtimeEnv,{excerptSources:slim});
 provider=generation.provider;
 const store=generation.store;
+const materialIndexer=startMaterialIndexer(db,{enabled:indexingEnabled});
 const sessions = new Map<string, { userId: string; csrfToken: string }>();
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', ...headers } });
 const reject = (code: string, status: number, message = '本地验收请求未通过校验。') => json({ error: { code, message } }, status);
@@ -141,6 +144,6 @@ for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal, () => {
   if (closing) return; closing = true;
   const timer = setTimeout(() => process.exit(1), 11_000).unref();
   const closed=new Promise<void>(done=>server.close(()=>done()));
-  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return generation.close()});
+  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop()])});
   void Promise.all([closed, stopped]).then(() => db.close()).then(() => { clearTimeout(timer); process.exit(0); });
 });

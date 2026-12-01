@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "postgresqlCli": true,
+  "first": {
+    "event": "material_indexes_built",
+    "indexed": 1,
+    "failed": 0,
+    "pending": 0
+  },
+  "second": {
+    "event": "material_indexes_built",
+    "indexed": 0,
+    "failed": 0,
+    "pending": 0
+  },
+  "modelCalls": 0,
+  "missingModelAndManagerSecretsNotRead": true
+}

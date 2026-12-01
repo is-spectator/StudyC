@@ -1,0 +1,14 @@
+{
+  "databaseVersion": 29,
+  "backendFullPassed": 789,
+  "defaultOptInSkipped": 1,
+  "pgliteIndexAndMigrationsPassed": 38,
+  "postgresqlIndexMigrationsAndPdfPassed": 43,
+  "serverTypecheckAndBuild": true,
+  "liveAndCliEvidence": [
+    "sl-012-live.json",
+    "sl-012-cli.json"
+  ],
+  "modelCallsFromIndexing": 0,
+  "productionDeployed": false
+}

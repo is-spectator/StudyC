@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "localDatabaseVersion": 29,
+  "liveApiMaterialVersions": [
+    1,
+    2
+  ],
+  "bothBuiltByBackgroundWorker": true,
+  "utf16Length": 36045,
+  "chunksPerVersion": [
+    42,
+    42
+  ],
+  "exactSlicesVerified": true,
+  "modelCallDelta": 0
+}
