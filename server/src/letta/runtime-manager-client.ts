@@ -49,8 +49,9 @@ export class RuntimeManagerClient {
     this.#transport = transport;
   }
   async #request(
-    action: "prepare" | "ensure" | "stop",
+    action: "prepare" | "ensure" | "stop" | "retire" | "project",
     runtime: RuntimeDescriptor,
+    projection?: unknown,
   ): Promise<unknown> {
     if (
       ![runtime.id, runtime.user_id, runtime.runtime_key].every((x) =>
@@ -61,12 +62,15 @@ export class RuntimeManagerClient {
     )
       throw new RuntimeManagerError("invalid_descriptor");
     const path = "/internal/runtimes/" + action,
-      body = JSON.stringify({
+      descriptor = {
         id: runtime.id,
         user_id: runtime.user_id,
         epoch: runtime.epoch,
         runtime_key: runtime.runtime_key,
-      }),
+      },
+      body = JSON.stringify(
+        action === "project" ? { runtime: descriptor, projection } : descriptor,
+      ),
       timestamp = String(Date.now()),
       nonce = randomUUID();
     const mac = createHmac("sha256", this.#key)
@@ -185,6 +189,41 @@ export class RuntimeManagerClient {
       !/^[A-Za-z0-9_-]{43}$/.test(value.inferenceToken)
     )
       throw new RuntimeManagerError("manager_response_invalid");
+    return value;
+  }
+  async project(
+    runtime: RuntimeDescriptor,
+    projection: {
+      schemaVersion: number;
+      epoch: number;
+      profileVersion: number;
+      fields: unknown;
+    },
+  ) {
+    const value = (await this.#request("project", runtime, projection)) as {
+      runtimeId: string;
+      epoch: number;
+      status: string;
+      profileVersion: number;
+      sha256: string;
+    };
+    if (
+      value?.runtimeId !== runtime.id ||
+      value.epoch !== runtime.epoch ||
+      value.status !== "projected" ||
+      value.profileVersion !== projection.profileVersion ||
+      !/^[a-f0-9]{64}$/.test(value.sha256)
+    )
+      throw new RuntimeManagerError("manager_response_invalid");
+    return value;
+  }
+  async retire(runtime: RuntimeDescriptor) {
+    const value = (await this.#request("retire", runtime)) as {
+      runtimeId: string;
+      status: string;
+    };
+    if (value?.runtimeId !== runtime.id || value.status !== "stopped")
+      throw new RuntimeManagerError("runtime_stop_unconfirmed");
     return value;
   }
   async stop(runtime: RuntimeDescriptor) {

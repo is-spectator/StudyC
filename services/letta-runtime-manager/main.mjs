@@ -46,6 +46,8 @@ export async function createManagerServer(manager, key, { port = 18982 } = {}) {
               "/internal/runtimes/prepare",
               "/internal/runtimes/ensure",
               "/internal/runtimes/stop",
+              "/internal/runtimes/retire",
+              "/internal/runtimes/project",
             ].includes(req.url)
           ) {
             reply(403, { error: { code: "internal_only" } });
@@ -55,7 +57,7 @@ export async function createManagerServer(manager, key, { port = 18982 } = {}) {
           let length = 0;
           for await (const chunk of req) {
             length += chunk.length;
-            if (length > 4096) {
+            if (length > 8192) {
               reply(413, { error: { code: "payload_too_large" } });
               return;
             }
@@ -67,12 +69,23 @@ export async function createManagerServer(manager, key, { port = 18982 } = {}) {
             return;
           }
           verified = true;
-          const descriptor = JSON.parse(raw),
-            result = req.url.endsWith("/prepare")
-              ? await manager.prepare(descriptor)
-              : req.url.endsWith("/ensure")
-                ? await manager.ensure(descriptor)
-                : await manager.stop(descriptor, "requested");
+          const descriptor = JSON.parse(raw);
+          if (
+            req.url.endsWith("/project") &&
+            Object.keys(descriptor ?? {})
+              .sort()
+              .join(",") !== "projection,runtime"
+          )
+            throw new RuntimeError("invalid_descriptor");
+          const result = req.url.endsWith("/project")
+            ? await manager.project(descriptor.runtime, descriptor.projection)
+            : req.url.endsWith("/retire")
+              ? await manager.retire(descriptor)
+              : req.url.endsWith("/prepare")
+                ? await manager.prepare(descriptor)
+                : req.url.endsWith("/ensure")
+                  ? await manager.ensure(descriptor)
+                  : await manager.stop(descriptor, "requested");
           reply(200, result);
         } catch (error) {
           reply(

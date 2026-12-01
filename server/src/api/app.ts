@@ -1,3 +1,5 @@
+import type {MemoryController} from '../letta/memory.js';
+import {registerMemoryRoutes} from './memory.js';
 import {registerSlimPlanRoutes} from './slim-plans.js';
 import { registerImageTextRoutes } from './image-text.js';
 import { recognizeImage, ImageRecognitionError, type ImageRecognizer } from '../services/image-text.js';
@@ -38,6 +40,7 @@ import type { GenerationCallLedger } from '../generation/call-ledger.js';
 import { registerLearningProfileRoutes } from './learning-profile.js';
 
 export interface AppOptions {
+  memoryController?:MemoryController;
   releaseId: string;
   rateLimitSecret: Uint8Array;
   /** Absolute private directory for original PDFs. File routes stay unmounted without it. */
@@ -206,6 +209,7 @@ export function createApp(db: Db, options: AppOptions) {
   });
   registerStudyRoutes(app, db, limits);
   registerLearningProfileRoutes(app,db,limits);
+  registerMemoryRoutes(app,options.memoryController,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits);
   registerExperienceRoutes(app, db, limits);
   registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

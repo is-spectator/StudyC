@@ -1,3 +1,5 @@
+import { constants } from "node:fs";
+import { validateProjection, projectionWriter } from "./projection.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
@@ -203,6 +205,8 @@ export class RuntimeManager {
       (stat.mode & 0o077) !== 0
     )
       throw new RuntimeError("private_state_required");
+    if ((await readdir(dir)).includes("retired.json"))
+      throw new RuntimeError("runtime_retired");
     const marker = join(dir, "runtime.json");
     let old;
     try {
@@ -435,6 +439,103 @@ export class RuntimeManager {
         ).trim(),
       };
     });
+  }
+  async project(raw, projection) {
+    const d = descriptor(raw),
+      x = validateProjection(projection, d.epoch);
+    return this.serial(d, async () => {
+      await this.verifyState(d);
+      try {
+        const result = JSON.parse(
+          await this.docker(
+            [
+              "run",
+              "--rm",
+              "--network",
+              "none",
+              "--read-only",
+              "--security-opt",
+              "no-new-privileges",
+              "--cap-drop",
+              "ALL",
+              "--memory",
+              "64m",
+              "--pids-limit",
+              "32",
+              "--user",
+              this.config.uid + ":" + this.config.gid,
+              "--mount",
+              `type=volume,src=${this.volumeName(d)},dst=/state`,
+              "--entrypoint",
+              "node",
+              this.config.image,
+              "--input-type=module",
+              "-e",
+              projectionWriter,
+              Buffer.from(JSON.stringify(x)).toString("base64url"),
+            ],
+            10000,
+          ),
+        );
+        if (
+          result.sha256 !== x.sha256 ||
+          result.profileVersion !== x.payload.profileVersion
+        )
+          throw Error();
+        return {
+          runtimeId: d.id,
+          epoch: d.epoch,
+          status: "projected",
+          profileVersion: result.profileVersion,
+          sha256: result.sha256,
+        };
+      } catch {
+        throw new RuntimeError("profile_projection_failed");
+      }
+    });
+  }
+  async retire(raw) {
+    const d = descriptor(raw);
+    await this.serial(d, async () => {
+      const dir = this.directory(d);
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      const stat = await lstat(dir);
+      if (!stat.isDirectory() || stat.isSymbolicLink() || stat.mode & 0o077)
+        throw new RuntimeError("private_state_required");
+      const marker = await readFile(join(dir, "runtime.json"), "utf8").catch(
+        (e) => {
+          if (e.code === "ENOENT") return null;
+          throw e;
+        },
+      );
+      if (
+        marker &&
+        JSON.stringify(descriptor(JSON.parse(marker))) !== JSON.stringify(d)
+      )
+        throw new RuntimeError("runtime_owner_mismatch");
+      const f = await open(
+        join(dir, "retired.json"),
+        constants.O_WRONLY |
+          constants.O_CREAT |
+          constants.O_TRUNC |
+          constants.O_NOFOLLOW |
+          constants.O_NONBLOCK,
+        0o600,
+      );
+      try {
+        await f.writeFile(JSON.stringify(d));
+        await f.sync();
+      } finally {
+        await f.close();
+      }
+      const parent = await open(dir, constants.O_RDONLY);
+      try {
+        await parent.sync();
+      } finally {
+        await parent.close();
+      }
+    });
+    return this.stop(d, "retired");
   }
   async ensure(raw) {
     const d = descriptor(raw);

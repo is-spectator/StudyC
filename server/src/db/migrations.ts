@@ -1,3 +1,4 @@
+import { MEMORY_CONTROL_SQL,MEMORY_CONTROL_TABLES,MEMORY_CONTROL_GUARD } from './memory-control-schema.js';
 import {IMPORT_TABLES,IMPORT_SQL} from './import-schema.js';
 import { EXPERIENCE_TABLES, EXPERIENCE_SQL, MATERIAL_VERSION_CAPTURE_BODY, MATERIAL_VERSION_IMMUTABLE_BODY, MATERIAL_VERSION_TRIGGER } from './experience-schema.js';
 import { PAGE_LEARNING_TABLES, PAGE_LEARNING_SQL } from './page-learning-schema.js';
@@ -272,11 +273,17 @@ export const LEARNING_MIGRATIONS = [
   { version: 25, name: 'studyc_letta_execution_mappings', sql: LETTA_SQL, tables: LETTA_TABLES },
   { version: 26, name: 'studyc_letta_gateway_grants', sql: LETTA_GATEWAY_SQL, tables: LETTA_GATEWAY_TABLES },
   { version: 27, name: 'studyc_letta_chat_adoption', sql: LETTA_CHAT_SQL, tables: LETTA_CHAT_TABLES },
+  { version: 28, name: 'studyc_memory_control', sql: MEMORY_CONTROL_SQL, tables: MEMORY_CONTROL_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables) tables[table] = await tableShape(q, table);
+  if(migration.version===28){
+    const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_memory_reset_guard()')`);
+    if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(MEMORY_CONTROL_GUARD))throw Error('StudyC memory reset guard drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
   if (migration.version === 27) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_letta_chat_guard()')`);
     if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(LETTA_CHAT_GUARD)) throw new Error('StudyC Letta chat function drift');
