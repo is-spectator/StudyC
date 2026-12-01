@@ -1,6 +1,7 @@
+import type {PlanPersonalization} from './plan-profile.js';
 export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade' | 'read_article';
 export type Language = 'zh-CN' | 'en';
-export interface OutlineConfig { language: Language; pointCount: number; learningGoal?: string; dailyMinutes?: number }
+export interface OutlineConfig { language: Language; pointCount: number; learningGoal?: string; dailyMinutes?: number;personalization?:PlanPersonalization }
 export interface ChatConfig { language: Language; question: string; history: { question: string; answer: string }[] }
 export interface FlashcardConfig { language: Language; cardCount: number }
 export interface QuizConfig { language: Language; singleChoiceCount: number; trueFalseCount: number }
@@ -44,7 +45,7 @@ export interface SourceSnapshot {
 }
 export interface GenerationSnapshot {
   schemaVersion: 1;
-  promptVersion: 'study-outline-v1' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1';
+  promptVersion: 'study-outline-v1' | 'study-plan-profile-v2' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1';
   sources: SourceSnapshot[];
   config: GenerationInput['config'];
 }

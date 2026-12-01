@@ -12,8 +12,9 @@ export function registerSlimPlanRoutes(
   db: Db,
   store: GenerationStore | undefined,
   limits: SharedRateLimiter,
+  options: { personalization?: boolean } = {},
 ) {
-  const service = store ? new SlimPlanService(db, store) : null,
+  const service = store ? new SlimPlanService(db, store, options) : null,
     root = "/v1/study/sets/:setId/slim-plans",
     uuid = z.uuid();
   const api = () => {
@@ -29,6 +30,9 @@ export function registerSlimPlanRoutes(
       throw new GenerationError("invalid_input", "这个请求不接受查询参数。");
     return [c.get("userId"), uuid.parse(c.req.param("setId"))] as const;
   };
+  app.get(root + "/defaults", async (c) =>
+    c.json(await api().defaults(...ids(c))),
+  );
   app.get(root, async (c) => c.json(await api().list(...ids(c))));
   app.post(root, async (c) => {
     await limits.consume("write", c.get("userId"), 120);

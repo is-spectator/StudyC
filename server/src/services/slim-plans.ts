@@ -1,3 +1,11 @@
+import {
+  LearningProfileService,
+  EMPTY_PROFILE,
+  profileDisplay,
+} from "./learning-profile.js";
+import { LettaMappings } from "../letta/mappings.js";
+import { requireCurrentMemoryContext } from "../letta/memory-records.js";
+import type { PlanPersonalization } from "../generation/plan-profile.js";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Db, Transaction } from "../db/db.js";
@@ -9,14 +17,13 @@ const plain = z.string().refine((s) => !/[\u0000\uD800-\uDFFF]/u.test(s));
 export const slimPlanInput = z
   .object({
     clientRequestId: uuid,
-    goal: plain.trim().max(1000),
-    days: z.number().int().min(1).max(7),
-    dailyMinutes: z.union([
-      z.literal(15),
-      z.literal(30),
-      z.literal(45),
-      z.literal(60),
-    ]),
+    goal: plain.trim().max(1000).optional(),
+    days: z.number().int().min(1).max(7).optional(),
+    dailyMinutes: z
+      .union([z.literal(15), z.literal(30), z.literal(45), z.literal(60)])
+      .optional(),
+    personalize: z.boolean().optional(),
+    defaultsVersion: z.number().int().min(0).max(2147483646).optional(),
     startDate: z.iso.date(),
     sources: z
       .array(
@@ -51,6 +58,7 @@ export class SlimPlanService {
   constructor(
     private db: Db,
     private store: GenerationStore,
+    private options: { personalization?: boolean } = {},
   ) {}
   private async row(q: Transaction, user: string, set: string, id: string) {
     await requireVisibleSet(q, user, set);
@@ -79,6 +87,10 @@ export class SlimPlanService {
       taskIds: r.task_ids ?? [],
       createdAt: r.created_at.toISOString(),
       job,
+      personalization:
+        "personalization" in job.config
+          ? (job.config.personalization ?? null)
+          : null,
     };
   }
   async list(user: string, set: string) {
@@ -88,7 +100,9 @@ export class SlimPlanService {
         "SELECT *,to_char(start_date,$$YYYY-MM-DD$$) AS start_date FROM study_slim_plans WHERE user_id=$1 AND study_set_id=$2 ORDER BY created_at DESC,job_id DESC LIMIT 20",
         [user, set],
       );
-      return { items: await Promise.all(rows.map((r) => this.view(q, r))) };
+      const items = [];
+      for (const row of rows) items.push(await this.view(q, row));
+      return { items };
     }, "studyc:generations");
   }
   async get(user: string, set: string, id: string) {
@@ -98,46 +112,126 @@ export class SlimPlanService {
       "studyc:generations",
     );
   }
+  async defaults(user: string, set: string) {
+    return this.db.tx(async (q) => {
+      await requireVisibleSet(q, user, set);
+      const p = await new LearningProfileService(this.db).readInTransaction(
+          q,
+          user,
+        ),
+        enabled = this.options.personalization === true;
+      return {
+        enabled,
+        profileVersion: enabled ? p.version : 0,
+        dailyMinutes: enabled ? (p.fields.dailyMinutes ?? 30) : 30,
+        goal: enabled ? p.fields.goal : "",
+        language: enabled ? (p.fields.language ?? "zh-CN") : "zh-CN",
+        explanation: enabled
+          ? profileDisplay(p.fields, "zh-CN").explanationStyle
+          : null,
+      };
+    }, "studyc:generations");
+  }
   async create(user: string, set: string, raw: unknown) {
     const input = slimPlanInput.parse(raw),
       hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     return this.db.tx(async (q) => {
       await requireVisibleSet(q, user, set);
+      // Replays are checked before reading today's defaults. An intervening
+      // edit cannot change an already frozen intent or create another charge.
+      const [old] = await q.query<Row>(
+        `SELECT s.*,to_char(s.start_date,$$YYYY-MM-DD$$) AS start_date FROM study_slim_plans s JOIN study_generation_jobs j ON j.id=s.job_id WHERE j.user_id=$1 AND j.study_set_id=$2 AND j.client_request_id=$3`,
+        [user, set, input.clientRequestId],
+      );
+      if (old) {
+        if (old.request_digest !== hash)
+          throw new GenerationError(
+            "idempotency_conflict",
+            "这次生成的设置已变化，请先核对原请求。",
+          );
+        await requireCurrentMemoryContext(q, user, old.job_id);
+        return { build: await this.view(q, old), replayed: true };
+      }
+      const profiles = new LearningProfileService(this.db),
+        p = await profiles.readInTransaction(q, user),
+        enabled =
+          this.options.personalization === true && input.personalize !== false;
+      if (
+        enabled &&
+        input.defaultsVersion !== undefined &&
+        input.defaultsVersion !== p.version
+      )
+        throw new GenerationError(
+          "version_conflict",
+          "学习档案已更新，请重新读取计划默认值后生成。",
+        );
+      const fields = enabled && p.confirmed ? p.fields : { ...EMPTY_PROFILE },
+        version = enabled && p.confirmed ? p.version : null;
+      const goal = input.goal ?? fields.goal,
+        days = input.days ?? 3,
+        minutes = input.dailyMinutes ?? fields.dailyMinutes ?? 30,
+        language = fields.language ?? "zh-CN";
+      let personalization: PlanPersonalization | undefined;
+      if (this.options.personalization) {
+        const epoch = await new LettaMappings(this.db).epochInTransaction(
+          q,
+          user,
+        );
+        personalization = {
+          schemaVersion: 1,
+          enabled,
+          memoryEpoch: epoch,
+          profileVersion: version,
+          fields,
+          origins: {
+            goal:
+              input.goal !== undefined
+                ? "request"
+                : fields.goal
+                  ? "profile"
+                  : "product",
+            dailyMinutes:
+              input.dailyMinutes !== undefined
+                ? "request"
+                : fields.dailyMinutes !== null
+                  ? "profile"
+                  : "product",
+            days: input.days !== undefined ? "request" : "product",
+            language: fields.language ? "profile" : "product",
+          },
+        };
+      }
       const result = await this.store.createInTransaction(q, user, set, {
         clientRequestId: input.clientRequestId,
         kind: "study_outline",
         sources: input.sources,
         config: {
-          language: "zh-CN",
-          pointCount: input.days,
-          learningGoal: input.goal,
-          dailyMinutes: input.dailyMinutes,
+          language,
+          pointCount: days,
+          learningGoal: goal,
+          dailyMinutes: minutes,
+          ...(personalization ? { personalization } : {}),
         },
       });
-      let [r] = await q.query<Row>(
-        "SELECT *,to_char(start_date,$$YYYY-MM-DD$$) AS start_date FROM study_slim_plans WHERE job_id=$1",
-        [result.job.id],
-      );
-      if (r && r.request_digest !== hash)
+      if (result.replayed)
         throw new GenerationError(
           "idempotency_conflict",
-          "这次生成的设置已变化，请先核对原请求。",
+          "这个请求标识已用于其他生成，请核对原请求。",
         );
-      if (!r)
-        [r] = await q.query<Row>(
-          "INSERT INTO study_slim_plans(job_id,user_id,study_set_id,days,daily_minutes,start_date,goal,request_digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *,to_char(start_date,$$YYYY-MM-DD$$) AS start_date",
-          [
-            result.job.id,
-            user,
-            set,
-            input.days,
-            input.dailyMinutes,
-            input.startDate,
-            input.goal,
-            hash,
-          ],
+      const [row] = await q.query<Row>(
+        "INSERT INTO study_slim_plans(job_id,user_id,study_set_id,days,daily_minutes,start_date,goal,request_digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *,to_char(start_date,$$YYYY-MM-DD$$) AS start_date",
+        [result.job.id, user, set, days, minutes, input.startDate, goal, hash],
+      );
+      if (personalization)
+        await new LettaMappings(this.db).freezeJobInTransaction(
+          q,
+          user,
+          set,
+          result.job.id,
+          null,
+          { version, fields },
         );
-      return { build: await this.view(q, r!), replayed: result.replayed };
+      return { build: await this.view(q, row!), replayed: false };
     }, "studyc:generations");
   }
   async save(user: string, set: string, id: string) {

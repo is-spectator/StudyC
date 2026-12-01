@@ -86,7 +86,10 @@ export async function createGenerationRuntime(
         }),
       ])
     : direct;
+  enabled(env.STUDYC_PLAN_PERSONALIZATION);
   const memoryEnabled = enabled(env.STUDYC_MEMORY_ENABLED);
+  if (env.STUDYC_PLAN_PERSONALIZATION === "true" && !memoryEnabled)
+    throw Error("Personalized plans require controlled memory");
   if (memoryEnabled && !manager)
     throw Error("Controlled memory requires Letta enabled");
   const memory = memoryEnabled
@@ -119,6 +122,8 @@ export async function createGenerationRuntime(
   return {
     store,
     memory,
+    planPersonalizationEnabled:
+      memoryEnabled && env.STUDYC_PLAN_PERSONALIZATION !== "false",
     provider,
     async close() {
       clearInterval(memoryTimer);

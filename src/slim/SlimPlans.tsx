@@ -100,6 +100,8 @@ export default function SlimPlans({
       clearTimeout(timer);
     };
   }, [auth.request, root, job, revision, onNavigate, base]);
+  const selectedPlan = new URLSearchParams(path.split("?")[1]).get("planId"),
+    selectedBuild = savedBuilds.find((b) => b.planId === selectedPlan);
   async function action(kind: "retry" | "cancel") {
     if (!build || busy) return;
     setBusy(true);
@@ -207,22 +209,48 @@ export default function SlimPlans({
           )}
         </div>
       ) : (
-        <PlansPanel
-          studySetId={studySetId}
-          onNavigate={onNavigate}
-          slim
-          taskOrder={
-            savedBuilds.find(
-              (b) =>
-                b.planId ===
-                new URLSearchParams(path.split("?")[1]).get("planId"),
-            )?.taskIds
-          }
-          onGenerate={() => setGenerate(true)}
-        />
+        <>
+          {selectedBuild?.personalization ? (
+            <details className="cloud-archive-note">
+              <summary>生成依据</summary>
+              <p>
+                {selectedBuild.personalization.enabled &&
+                selectedBuild.personalization.profileVersion
+                  ? `使用已确认学习档案 v${selectedBuild.personalization.profileVersion}`
+                  : "未使用学习档案"}{" "}
+                · 每天 {selectedBuild.dailyMinutes} 分钟（
+                {
+                  {
+                    request: "本次设置",
+                    profile: "学习档案",
+                    product: "默认设置",
+                  }[selectedBuild.personalization.origins.dailyMinutes]
+                }
+                ） · {selectedBuild.days} 天
+              </p>
+              <p>
+                生成时的档案与资料版本已固定，后续修改不会改写这份计划或完成记录。
+              </p>
+            </details>
+          ) : null}
+          <PlansPanel
+            studySetId={studySetId}
+            onNavigate={onNavigate}
+            slim
+            taskOrder={
+              savedBuilds.find(
+                (b) =>
+                  b.planId ===
+                  new URLSearchParams(path.split("?")[1]).get("planId"),
+              )?.taskIds
+            }
+            onGenerate={() => setGenerate(true)}
+          />
+        </>
       )}
       {generate ? (
         <GenerateDialog
+          key={root}
           materials={materials}
           root={root}
           onClose={() => setGenerate(false)}

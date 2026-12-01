@@ -1,0 +1,56 @@
+{
+  "localOnly": true,
+  "databaseVersion": 28,
+  "promptVersion": "study-plan-profile-v2",
+  "execution": "bailian-direct",
+  "realBrowser": {
+    "passed": true,
+    "checks": [
+      "profile30_default_prefill_request15_override_real_plan_citations_and_persisted_progress",
+      "omitted_settings_use_frozen_profile30_and_three_product_default_days"
+    ],
+    "errors": [],
+    "budgets": [
+      {
+        "minutes": 15,
+        "profileVersion": 6,
+        "minutesFieldPresent": true,
+        "origin": "request",
+        "groundedPoints": [
+          "阅读观测站记录，识别蓝鹭-7429实验中的核心过程：太阳辐射导致蒸发，水蒸气冷却凝结成云，最终形成降水回到地面。",
+          "分析降水落地后的去向差异：部分雨水下渗补充地下水，另一部分则形成地表径流，理解水分在地表的分配机制。",
+          "对比不同路面材料的影响：不透水路面会减少下渗并增加暴雨径流，而透水铺装则能促进下渗，应用于实际场景分析。"
+        ]
+      },
+      {
+        "minutes": 30,
+        "profileVersion": 6,
+        "minutesFieldPresent": false,
+        "origin": "profile",
+        "groundedPoints": [
+          "阅读观测站记录，识别蓝鹭-7429站点。理解太阳辐射驱动蒸发、水蒸气冷却凝结成云的基础物理过程，建立水循环初始概念。",
+          "分析降水落地后的去向：部分下渗补充地下水，部分形成地表径流。通过对比两种路径，理解水资源在地表的分配机制。",
+          "应用知识解释路面类型影响：不透水路面减少下渗并增加暴雨径流，而透水铺装能促进下渗。结合实例说明人类设施对水循环的干预。"
+        ]
+      }
+    ],
+    "firstPlanAttempts": 3,
+    "firstPlanRetainedUnknownFailures": 2,
+    "secondPlanAttempts": 1
+  },
+  "regression": {
+    "backendFullPassed": 779,
+    "defaultOptInSkipped": 1,
+    "postgresqlPlansProviderMappingsPassed": 45,
+    "postgresqlFinalPlansRuntimePassed": 39,
+    "frontendPassed": 178,
+    "frontendAndBackendBuild": true
+  },
+  "localNetwork": {
+    "systemDnsChanged": false,
+    "privateProcessScopedResolver": true,
+    "tlsVerificationPreserved": true,
+    "modelOrProviderFallback": false
+  },
+  "productionDeployed": false
+}
