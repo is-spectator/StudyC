@@ -62,4 +62,41 @@ describe('isolated generation configuration', () => {
     writeFileSync(database, JSON.stringify({ DATABASE_URL: 'postgresql://fixture:password@db.example.test/studyc', RATE_LIMIT_SECRET: 'synthetic-rate-limit-secret-32bytes', OPENROUTER_API_KEY: key }));
     expect(() => runtimeConfig(combined)).toThrow('Invalid secret keys');
   });
+  it('explicitly selects a versioned Beijing Bailian config without inheriting OpenRouter routing', () => {
+    write({ DASHSCOPE_API_KEY: key });
+    const options = { ...env, STUDYC_AI_PROVIDER: 'bailian', OPENROUTER_MODEL: 'baidu/old-model', OPENROUTER_BASE_URL: 'https://invalid.test' };
+    const result = generationProviderFromEnv(options);
+    expect(result?.config).toMatchObject({ schemaVersion: 2, execution: 'direct', protocolVersion: 'grounded-passages-v1',
+      provider: 'bailian', region: 'cn-beijing', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen3.7-plus-2026-05-26', outputMode: 'strict', enableThinking: false, providerOnly: [] });
+    expect(JSON.stringify(result)).not.toContain(key);
+  });
+  it('allows an explicitly selected Beijing workspace endpoint', () => {
+    expect(generationProviderConfig({ STUDYC_AI_PROVIDER: 'bailian', BAILIAN_BASE_URL: 'https://llm-example.cn-beijing.maas.aliyuncs.com/compatible-mode/v1' }).baseUrl)
+      .toBe('https://llm-example.cn-beijing.maas.aliyuncs.com/compatible-mode/v1');
+  });
+  it.each([
+    'http://dashscope.aliyuncs.com/compatible-mode/v1', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    'https://dashscope.aliyuncs.com.evil.test/compatible-mode/v1', 'https://dashscope.aliyuncs.com@evil.test/compatible-mode/v1',
+    'https://llm-example.cn-beijing.maas.aliyuncs.com/compatible-mode/v1?key=secret',
+    'https://llm-example.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/', 'https://127.0.0.1/compatible-mode/v1',
+  ])('rejects unapproved Bailian endpoints without sending a credential (%s)', baseUrl => {
+    expect(() => generationProviderConfig({ STUDYC_AI_PROVIDER: 'bailian', BAILIAN_BASE_URL: baseUrl })).toThrow('Unsupported generation endpoint');
+  });
+  it('never reads the wrong provider key, combined secrets, or an ambient Bailian key', () => {
+    const options = { ...env, STUDYC_AI_PROVIDER: 'bailian', DASHSCOPE_API_KEY: key };
+    expect(() => generationProviderFromEnv(options)).toThrow('Invalid private generation secret file');
+    write({ DASHSCOPE_API_KEY: key, OPENROUTER_API_KEY: key });
+    expect(() => generationProviderFromEnv(options)).toThrow('Invalid private generation secret file');
+    write({ DASHSCOPE_API_KEY: key });
+    expect(() => generationProviderFromEnv(env)).toThrow('Invalid private generation secret file');
+    expect(generationProviderFromEnv({ STUDYC_AI_PROVIDER: 'bailian', DASHSCOPE_API_KEY: key })).toBeNull();
+  });
+  it.each([
+    { STUDYC_AI_PROVIDER: 'unknown' }, { STUDYC_AI_PROVIDER: 'bailian', BAILIAN_MODEL: 'qwen3.7-plus' },
+    { STUDYC_AI_PROVIDER: 'bailian', BAILIAN_TIMEOUT_MS: '120000' },
+    { STUDYC_AI_PROVIDER: 'bailian', BAILIAN_OUTPUT: 'unknown' },
+  ])('rejects unsupported model/provider profiles (%#)', options => {
+    expect(() => generationProviderConfig(options)).toThrow();
+  });
 });
