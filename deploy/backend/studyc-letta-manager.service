@@ -1,0 +1,27 @@
+[Unit]
+Description=StudyC isolated Letta runtime manager
+Requires=docker.service
+After=docker.service network.target
+
+[Service]
+Type=simple
+User=studyc-letta-manager
+Group=studyc-letta-manager
+SupplementaryGroups=docker
+WorkingDirectory=/opt/studyc/current
+ExecStart=/opt/node24/bin/node services/letta-runtime-manager/main.mjs --config /etc/studyc-letta/manager.json
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/studyc-letta
+StateDirectory=studyc-letta
+StateDirectoryMode=0700
+Restart=no
+TimeoutStopSec=20
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
