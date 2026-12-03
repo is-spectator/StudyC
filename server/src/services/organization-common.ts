@@ -32,7 +32,7 @@ export const digest = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
 export const iso = (v: Date | string | null) =>
   v === null ? null : typeof v === "string" ? v : new Date(v).toISOString();
-export async function ownedSet(q: Queryable, user: string, set: string) { return requireVisibleSet(q,user,set); }
+export async function ownedSet(q: Queryable, user: string, set: string) { const visible=await requireVisibleSet(q,user,set);if((await q.query('SELECT session_id FROM study_classroom_ai_sets WHERE user_id=$1 AND study_set_id=$2',[user,set])).length)throw missing();return visible; }
 export function featureEnabled(name: string) {
   if (process.env[name] === "false")
     throw new GenerationError(

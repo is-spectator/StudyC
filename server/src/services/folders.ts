@@ -280,7 +280,7 @@ export class FolderService {
         folder === "unfiled" ? "a.folder_id IS NULL" : "a.folder_id=$2::uuid";
       const parameters = [user, ...(folder === "unfiled" ? [] : [folder])],
         cursorIndex = parameters.length + 1;
-      const base = `FROM study_sets s LEFT JOIN study_folder_assignments a ON a.study_set_id=s.id AND a.user_id=s.user_id WHERE s.user_id=$1 AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.user_id=s.user_id AND l.study_set_id=s.id AND l.deleted_at IS NOT NULL) AND ${filter}`;
+      const base = `FROM study_sets s LEFT JOIN study_folder_assignments a ON a.study_set_id=s.id AND a.user_id=s.user_id WHERE s.user_id=$1 AND NOT EXISTS(SELECT 1 FROM study_classroom_ai_sets p WHERE p.user_id=s.user_id AND p.study_set_id=s.id) AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.user_id=s.user_id AND l.study_set_id=s.id AND l.deleted_at IS NOT NULL) AND ${filter}`;
       if (cursor) {
         const exists = await q.query(
           `SELECT s.id ${base} AND s.id=$${cursorIndex}`,

@@ -82,6 +82,8 @@ import "./trial/five-pages.css";
 const LearnerCardDialog = lazy(() => import('../slim/LearnerCardDialog'));
 const CourseMarket = lazy(() => import('../slim/CourseMarket'));
 const CourseClassroom = lazy(() => import('../slim/CourseClassroom'));
+const CourseAiChat = lazy(() => import('../slim/CourseAiChat'));
+const CourseEntry = lazy(() => import('../slim/CourseEntry'));
 const LearningProfileDialog = lazy(() => import('../slim/LearningProfileDialog'));
 const ImportPanel = lazy(() => import('./import/ImportPanel'));
 const CopyPanel = lazy(() => import('./copy/CopyPanel'));
@@ -384,7 +386,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   useEffect(() => { setAssistantDraft(null); }, [auth.user?.id]);
   useEffect(() => {
     const title =
-      route.kind === 'experience' ? route.title : route.kind === 'review-center' ? '复习中心' : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
+      route.kind === 'market' ? '课程市场' : route.kind === 'classrooms' ? '我的课程' : route.kind === 'classroom' ? '课堂' : route.kind === 'experience' ? route.title : route.kind === 'review-center' ? '复习中心' : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
         ? "导入旧文本资料"
         : route.kind === "copy"
           ? "复制学习内容"
@@ -788,11 +790,13 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           {route.kind === 'redirect' ? <Loading text="正在打开页面…"/> : null}
           {route.kind === 'market' ? <CourseMarket key={`${auth.user?.id}:market:${route.courseId ?? ''}`} courseId={route.courseId} onNavigate={go}/> : null}
           {route.kind === 'classrooms' ? <CourseMarket key={`${auth.user?.id}:courses`} view="mine" onNavigate={go}/> : null}
-          {route.kind === 'classroom' ? <CourseClassroom key={`${auth.user?.id}:${route.sessionId}`} sessionId={route.sessionId} onNavigate={go}/> : null}
+          {route.kind === 'classroom' ? <CourseClassroom key={`${auth.user?.id}:${route.sessionId}`} sessionId={route.sessionId} onNavigate={go} renderAiChat={props => <Suspense fallback={<Loading text="正在打开课程 AI…"/>}><CourseAiChat {...props}/></Suspense>}/> : null}
           {route.kind === 'experience' && (!setId || currentSet.data) ? <ExperienceWorkspace key={`${auth.user?.id}:${setId}:${route.tool}`} tool={route.tool} studySetId={setId} materials={materials.items} path={path} onNavigate={go}/> : null}
           {route.kind === 'home' ? <HomePage onNavigate={go} onCreate={() => setDialog({mode:'create'})} revision={libraryRevision}/> : null}
           {route.kind === 'review-center' ? <ReviewCenter key={auth.user?.id} onNavigate={go}/> : null}
           {route.kind === "sets" ? (
+            <>
+            {slim ? <CourseEntry onNavigate={go}/> : null}
             <LibraryPage
               slim={slim}
               path={path}
@@ -801,6 +805,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
               onCreate={() => setDialog({ mode: "create" })}
               onRename={(studySet) => setDialog({ mode: "rename", studySet })}
             />
+            </>
           ) : null}
           {setId && currentSet.loading ? (
             <Loading text="正在打开学习集…" />

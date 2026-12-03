@@ -18,7 +18,7 @@ export interface ChatTurn { id: string; threadId: string; sequence: number; ques
 export interface ChatMessageInput { clientRequestId: string; question: string; sources: GenerationInput['sources']; language: Language }
 const threadView = (row: ThreadRow): ChatThread => ({ id: row.id, studySetId: row.study_set_id, title: row.title, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at) });
 export class ChatService {
-  constructor(private readonly db: Db, private readonly store: GenerationStore) {}
+  constructor(private readonly db: Db, private readonly store: GenerationStore,private readonly hooks:{beforeSend?:(q:Transaction)=>Promise<void>;afterSend?:(q:Transaction,jobId:string)=>Promise<void>}={}) {}
   private async scope(q: Transaction, user: string, set: string) { return requireVisibleSet(q,user,set); }
   private async thread(q: Transaction, user: string, set: string, id: string): Promise<ThreadRow> {
     await this.scope(q, user, set);
@@ -67,9 +67,11 @@ export class ChatService {
     const digest = createHash('sha256').update(JSON.stringify({ threadId, question: input.question, language: input.language, sources: input.sources })).digest('hex');
     return this.db.tx(async q => {
       await this.thread(q, user, set, threadId);
+      await this.hooks.beforeSend?.(q);
       const [existing] = await q.query<TurnRow>('SELECT * FROM study_chat_turns WHERE user_id=$1 AND client_request_id=$2', [user, input.clientRequestId]);
       if (existing) { if (existing.thread_id !== threadId || existing.request_digest !== digest) throw repeated();
         await requireCurrentMemoryContext(q,user,existing.job_id);
+        await this.hooks.afterSend?.(q,existing.job_id);
         const turn = await this.present(q, user, set, existing); return { turn, job: turn.job, replayed: true }; }
       await this.idle(q, user, threadId);
       const [count] = await q.query<{ total: string }>('SELECT count(*) AS total FROM study_chat_turns WHERE thread_id=$1', [threadId]);
@@ -96,6 +98,7 @@ export class ChatService {
         const context=await new LettaMappings(this.db).freezeJobInTransaction(q,user,set,generation.job.id,threadId);
         await q.query("INSERT INTO study_letta_chat_adoptions(thread_id,user_id,study_set_id,epoch,migration_version,mode) VALUES($1,$2,$3,$4,1,'clean_start') ON CONFLICT(thread_id,epoch) DO NOTHING",[threadId,user,set,context.epoch]);
       }
+      await this.hooks.afterSend?.(q,generation.job.id);
       await q.query('UPDATE study_chat_threads SET updated_at=clock_timestamp() WHERE id=$1', [threadId]);
       return { turn: await this.present(q, user, set, row!), job: generation.job, replayed: false };
     }, lock);
@@ -114,6 +117,7 @@ export class ChatService {
   async retry(user: string, set: string, threadId: string, turnId: string, input: { clientRequestId: string }) {
     return this.db.tx(async q => {
       await this.thread(q, user, set, threadId);
+      await this.hooks.beforeSend?.(q);
       const [row] = await q.query<TurnRow>('SELECT * FROM study_chat_turns WHERE id=$1 AND thread_id=$2 AND user_id=$3', [turnId, threadId, user]);
       if (!row) throw absent();
       const replay = await q.query('SELECT id FROM study_generation_attempts WHERE job_id=$1 AND user_id=$2 AND client_request_id=$3 AND request_kind=\'retry\'', [row.job_id, user, input.clientRequestId]);

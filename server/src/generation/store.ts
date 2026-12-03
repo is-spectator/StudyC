@@ -121,6 +121,7 @@ export class GenerationStore {
     this.policy = { ...policy };
     this.providerConfig = providerConfig ? structuredClone(providerConfig) : null;
   }
+  get chatAvailable(){return this.gates.acceptNew&&!this.gates.chatDisabled&&!this.gates.claimPaused&&!!(this.chatProviderConfig||this.providerConfig)}
   usesLettaChat(){return !!this.chatProviderConfig || this.providerConfig?.provider==='bailian' && this.providerConfig.execution==='letta'}
   usesLettaTeaching(){return !!this.lessonProviderConfig}
 
@@ -342,7 +343,7 @@ export class GenerationStore {
   }
 
   async cancelMemoryInTransaction(q:Transaction,user:string,toEpoch:number){
-    const jobs=await q.query<JobRow>(`SELECT j.* FROM study_generation_jobs j LEFT JOIN study_letta_job_contexts c ON c.job_id=j.id LEFT JOIN study_lesson_agent_turns t ON t.job_id=j.id WHERE j.user_id=$1 AND (c.epoch<$2 OR t.epoch<$2) AND j.status IN ('queued','running')`,[user,toEpoch]);
+    const jobs=await q.query<JobRow>(`SELECT j.* FROM study_generation_jobs j LEFT JOIN study_letta_job_contexts c ON c.job_id=j.id LEFT JOIN study_lesson_agent_turns t ON t.job_id=j.id LEFT JOIN study_classroom_ai_turns classroom ON classroom.job_id=j.id WHERE j.user_id=$1 AND (c.epoch<$2 OR t.epoch<$2 OR classroom.epoch<$2) AND j.status IN ('queued','running')`,[user,toEpoch]);
     for(const job of jobs){
       const [a]=await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE id=$1',[job.current_attempt_id]);
       if(a?.status==='queued'){await this.applyUsage(q,a,{...NOT_SENT_USAGE});await q.query("UPDATE study_generation_attempts SET status='cancelled',error_code='memory_reset',finished_at=now() WHERE id=$1",[a.id])}
@@ -487,6 +488,8 @@ export class GenerationStore {
           ORDER BY a.created_at,a.id LIMIT 1`, [this.policy.userConcurrency]);
         if (!candidate) return null;
         const [job] = await q.query<JobRow>('SELECT * FROM study_generation_jobs WHERE id=$1', [candidate.job_id]);
+        const [classroom]=await q.query<{id:string}>('SELECT id FROM study_classroom_ai_turns WHERE job_id=$1',[job!.id]);
+        if(classroom){const [current]=await q.query(`SELECT t.id FROM study_classroom_ai_turns t JOIN study_classroom_sessions s ON s.id=t.session_id AND s.user_id=t.user_id JOIN study_memory_epochs e ON e.user_id=t.user_id AND e.epoch=t.epoch WHERE t.id=$1 AND t.disposition='active' AND s.status='active' AND s.version=t.session_version AND s.step_ids->>s.step_index=t.step_id AND e.state='active' AND NOT EXISTS(SELECT 1 FROM study_classroom_deliveries d WHERE d.session_id=s.id AND d.step_index=s.step_index AND d.status='issued') FOR SHARE OF s,e`,[classroom.id]);if(!current){await this.finishQueued(q,candidate,'failed','classroom_context_stale',now);await q.query("UPDATE study_classroom_ai_turns SET disposition='discarded',error_code='classroom_context_stale',updated_at=now() WHERE id=$1 AND disposition='active'",[classroom.id]);continue}}
         if(job!.kind==='lesson_turn'){
           try{await this.assertLessonRetry(q,job!.user_id,job!.study_set_id,job!)}catch{
             await this.finishQueued(q,candidate,'failed','lesson_context_stale',now);

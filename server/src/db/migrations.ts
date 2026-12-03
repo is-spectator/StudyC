@@ -1,3 +1,4 @@
+import {CLASSROOM_AI_TABLES,CLASSROOM_AI_SQL,CLASSROOM_AI_GUARD} from './classroom-ai-schema.js';
 import {CLASSROOM_TABLES,CLASSROOM_SQL,CLASSROOM_GUARD} from './course-classrooms-schema.js';
 import {METRICS_SQL,METRICS_TABLES,METRICS_GUARD} from './slim-metrics-schema.js';
 import {CHAPTER_SQL,CHAPTER_TABLES,CHAPTER_GUARD} from './chapter-plan-schema.js';
@@ -296,6 +297,7 @@ export const LEARNING_MIGRATIONS = [
   {version:35,name:'studyc_scoped_teaching_agent_turns',sql:TEACHING_SQL,tables:TEACHING_TABLES},
   {version:36,name:'studyc_adaptive_lesson_preparations',sql:PREPARATION_SQL,tables:PREPARATION_TABLES},
   {version:37,name:'studyc_builtin_course_classrooms',sql:CLASSROOM_SQL,tables:CLASSROOM_TABLES},
+  {version:38,name:'studyc_classroom_ai_queue_links',sql:CLASSROOM_AI_SQL,tables:CLASSROOM_AI_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
@@ -334,6 +336,11 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
       if(migration.version===35&&table==='study_lesson_agent_turns')for(const c of shape.constraints)if(c.contype==='c'&&c.definition==='CHECK (step_index >= 0 AND step_index <= 15)')c.definition='CHECK (step_index >= 0 AND step_index <= 6)';
     }
     tables[table]=shape;
+  }
+  if(migration.version===38){
+    const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_classroom_ai_guard()')`);
+    if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(CLASSROOM_AI_GUARD))throw Error('StudyC classroom AI function drift');
+    return{tables,guard:{...fn,body:whitespace(fn.body)}};
   }
   if(migration.version===37){
     const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_classroom_guard()')`);

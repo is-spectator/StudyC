@@ -1,6 +1,6 @@
 import {requireVisibleSet} from './set-visibility.js';
 import { createHash } from 'node:crypto';
-import type { Db, Queryable } from '../db/db.js';
+import type { Db, Queryable, Transaction } from '../db/db.js';
 import { requireActiveUser } from './identity.js';
 import { DomainError } from './errors.js';
 
@@ -104,11 +104,8 @@ function pageOptions(options: StudyPageOptions, userId: string, scope: string) {
 
 async function requireStudySet(q: Queryable, userId: string, setId: string): Promise<void> { await requireVisibleSet(q,userId,setId); }
 
-export async function createStudySet(db: Db, userId: string, input: CreateStudySetInput): Promise<{ studySet: StudySet; replayed: boolean }> {
-  const title = input.title.trim();
-  const requestId = input.clientRequestId.toLowerCase();
-  const hash = digest([title]);
-  return db.tx(async q => {
+export async function createStudySetInTransaction(q: Transaction,userId:string,input:CreateStudySetInput):Promise<{studySet:StudySet;replayed:boolean}>{
+ const title=input.title.trim(),requestId=input.clientRequestId.toLowerCase(),hash=digest([title]);
     await requireActiveUser(q, userId);
     const [created] = await q.query<SetRow>(`INSERT INTO study_sets (user_id, title, client_request_id, creation_digest)
       VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, client_request_id) DO NOTHING RETURNING ${setColumns}`,
@@ -119,12 +116,13 @@ export async function createStudySet(db: Db, userId: string, input: CreateStudyS
     if (!existing || existing.creation_digest !== hash) throw new StudyError('idempotency_conflict', '同一次创建请求的内容已变化，请重新发起创建。');
     await requireStudySet(q,userId,existing.id);
     return { studySet: studySet(existing), replayed: true };
-  }, userId);
+
 }
+export async function createStudySet(db:Db,userId:string,input:CreateStudySetInput):Promise<{studySet:StudySet;replayed:boolean}>{return db.tx(q=>createStudySetInTransaction(q,userId,input),userId)}
 
 export async function listStudySets(db: Db, userId: string, options: StudyPageOptions): Promise<StudyPage<StudySet>> {
   const cursor = pageOptions(options, userId, 'sets');
-  const rows = await db.query<SetRow>(`SELECT ${setColumns} FROM study_sets WHERE user_id = $1 AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.study_set_id=study_sets.id AND l.user_id=$1 AND l.deleted_at IS NOT NULL)
+  const rows = await db.query<SetRow>(`SELECT ${setColumns} FROM study_sets WHERE user_id = $1 AND NOT EXISTS(SELECT 1 FROM study_classroom_ai_sets p WHERE p.user_id=$1 AND p.study_set_id=study_sets.id) AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.study_set_id=study_sets.id AND l.user_id=$1 AND l.deleted_at IS NOT NULL)
     ${cursor ? 'AND (created_at, id) < ($3::timestamptz, $4::uuid)' : ''}
     ORDER BY created_at DESC, id DESC LIMIT $2`, [userId, options.limit + 1, ...(cursor ? [cursor.createdAt, cursor.id] : [])]);
   return page(rows, options.limit, userId, 'sets', studySet);

@@ -170,7 +170,7 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
 
   return <section className="reviewed-courses reviewed-course-library" aria-label="线段计数样板课">
     <header className="reviewed-course-heading"><div><span className="reviewed-course-source">标准审核样板</span><h2><BookOpen size={22} />线段计数样板课</h2></div></header>
-    <p>从审核线段样板开始，沿用孩子情况，可先试两道小图，再预览今天这一小课。</p><p className="cloud-field-hint">当前使用审核样板，尚未读取上传资料。数学起点来自实际记录，家长描述不会直接当成学情。</p><div className="preparation-entry"><button className="btn btn-black" onClick={() => onNavigate(preparationPath(studySetId, "new"))}>为孩子备课</button><p className="cloud-field-hint">沿用学习卡 → 可选起点小题 → 预览确认 → 交给孩子</p></div><h3>标准固定主线</h3>
+    <p>这是此前的线段计数拓展课流程，保留原有课堂和安排。</p><p className="cloud-field-hint">当前使用审核样板，尚未读取上传资料。数学起点来自实际记录，家长描述不会直接当成学情。</p><div className="preparation-entry"><button className="btn btn-black" onClick={() => onNavigate(preparationPath(studySetId, "new"))}>安排线段拓展课</button><p className="cloud-field-hint">新的直接开课体验可从市场进入。</p></div><h3>标准固定主线</h3>
     {learnerLoading ? <p role="status">正在核对孩子学习卡…</p> : null}
     {learnerError ? <div className="cloud-error" role="alert"><p>{learnerError}</p><button className="btn" onClick={() => setRevision((value) => value + 1)}>重新读取学习卡</button></div> : null}
     {!learnerLoading && !learnerError && !learner?.id ? <div className="reviewed-course-note"><p>先保存一张孩子学习卡，未知信息可以留空。不会预置模拟学情。</p><button className="btn btn-black" onClick={onOpenLearnerCard}>打开孩子学习卡</button></div> : null}
