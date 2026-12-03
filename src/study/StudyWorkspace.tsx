@@ -514,7 +514,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
     setLibraryRevision((v) => v + 1);
   };
   const classroomRoute = slim && route.kind === 'plans' ? lessonSelection(path, setId) : null;
-  const isLessonFocus = classroomRoute?.kind === 'session' && classroomRoute.view === 'classroom';
+  const isLessonFocus = classroomRoute?.kind === 'setup' || (classroomRoute?.kind === 'session' && classroomRoute.view === 'classroom');
   const canShowAssistant = !isLessonFocus && !!setId && ['set','materials','material','flashcards','quizzes','mistakes','notes','plans','experience'].includes(route.kind) && !(route.kind==='experience'&&(route.tool==='tutor'||route.tool==='app'&&['build','app'].includes(new URLSearchParams(path.split('?')[1]).get('view')??''))) && !!currentSet.data;
   const closeAssistant = useCallback(() => {
     if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(false);

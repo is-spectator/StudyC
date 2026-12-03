@@ -9,7 +9,7 @@ export function reviewedCourseSelection(path: string, expectedStudySetId?: strin
   if (parts.length !== 5 || parts[1] !== "platform" || parts[2] !== "studyset" || !isCourseId(parts[3]) || parts[4] !== "study-plan" ||
       (expectedStudySetId !== undefined && parts[3].toLowerCase() !== expectedStudySetId.toLowerCase())) return { kind: "invalid" };
   const values = query.getAll("reviewedCourse");
-  if (values.length !== 1 || !isCourseId(values[0]) || query.has("slimJob") || query.has("planId")) return { kind: "invalid" };
+  if (values.length !== 1 || !isCourseId(values[0]) || ["slimJob", "planId", "preparation", "lessonSession", "lessonSetup", "lessonView"].some((key) => query.has(key))) return { kind: "invalid" };
   return { kind: "course", courseId: values[0].toLowerCase() };
 }
 export function reviewedCoursePath(studySetId: string, courseId: string): string {

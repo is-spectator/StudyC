@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Db, Queryable } from "../db/db.js";
+import type { Db, Queryable,Transaction } from "../db/db.js";
 import { GenerationError } from "../generation/types.js";
 import { requireVisibleSet } from "./set-visibility.js";
 import { courseContentHash, studentStep, validateReviewedCourse, type ReviewedCourseTemplate } from "../teaching/segment-course-template.js";
@@ -9,18 +9,23 @@ import { assessLessonAnswer, lessonDraftSchema } from "../teaching/lesson-assess
 import type { LessonAction, LessonAttempt, LessonChecks, LessonDelivery, LessonDraft, LessonHelpSnapshot, LessonReceipt, LessonRecord, LessonSessionSummary, LessonSessionView } from "../teaching/lesson-session-contracts.js";
 import { TeachingMappings } from "../letta/teaching-mappings.js";
 import { TEACHING_PROTOCOL_VERSION, validateTeachingOutput, validateTeachingSnapshot } from "../teaching/agent-contracts.js";
+import { CONCEPT_CLARIFICATION_PROMPT,needsConceptClarification,type AdaptivePlan,type AdaptiveChildChoice } from '../teaching/adaptive-segment-course.js';
 
 const uuid = z.uuid().transform((v) => v.toLowerCase());
 const version = z.number().int().positive().max(2147483646);
 const base = z.object({ clientRequestId: uuid, expectedVersion: version, stepId: z.string().regex(/^(?:D0[1-4]|G0[1-6]|I0[1-4]|R0[12])$/) });
+const availability=z.enum(['present','start_only','none']);
+const childChoiceSchema=z.object({presentationPreference:z.enum(['try_first','show_first']).optional(),expressionPreference:z.enum(['point','written']).optional()}).strict().refine(v=>Object.keys(v).length>0);
 const actionSchema = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("submit"), answer: lessonDraftSchema }).strict(),
   base.extend({ action: z.literal("pause"), draft: lessonDraftSchema.nullable() }).strict(),
   base.extend({ action: z.literal("skip"), draft: lessonDraftSchema.nullable() }).strict(),
-  ...["next", "resume", "request_help"].map((action) => base.extend({ action: z.literal(action) }).strict()),
+  ...["next", "request_help"].map((action) => base.extend({ action: z.literal(action) }).strict()),
+  base.extend({action:z.literal('resume'),adultAvailability:availability.optional()}).strict(),
+  base.extend({action:z.literal('clarify_concept'),answer:z.enum(['yes','no','unsure']),adultHelp:z.enum(['none','access_only','math_hint','answer','unknown'])}).strict(),
   base.extend({ action: z.literal("ack_help"), deliveryId: uuid }).strict(),
 ]);
-const startSchema = z.object({ clientRequestId: uuid, expectedCourseVersion: version }).strict();
+const startSchema = z.object({ clientRequestId: uuid, expectedCourseVersion: version,adultAvailability:availability.optional(),childChoice:childChoiceSchema.optional() }).strict();
 const mainline: QID[] = ["D01", "D02", "G02", "G03", "G04", "I01", "I03"];
 type SessionRow = {
   id: string; user_id: string; study_set_id: string; course_id: string; course_version: number;
@@ -29,6 +34,7 @@ type SessionRow = {
   content_snapshot: ReviewedCourseTemplate; content_sha256: string;
   pack_snapshot: ReturnType<typeof createSegmentLessonPack>; pack_sha256: string; draft: LessonDraft | null;
   created_at: Date | string; updated_at: Date | string; completed_at: Date | string | null;
+  purpose:'formal'|'diagnostic';preparation_id:string|null;path_version:1|2;adaptation_snapshot:AdaptivePlan|null;adaptation_sha256:string|null;child_choice:AdaptiveChildChoice|null;adult_availability:'present'|'start_only'|'none'|null;
 };
 type DeliveryRow = { id: string; help_id: string; kind: "instruction" | "hint"; level: "P" | "E"; text: string; status: "issued" | "acknowledged" };
 type AttemptRow = { id: string; question_id: string; number: number; response: LessonDraft; help_snapshot: LessonHelpSnapshot; checks: LessonChecks; submitted_at: Date | string };
@@ -58,7 +64,7 @@ const conflict = () => new GenerationError("version_conflict", "课堂已在另�
 const blocked = (message: string) => new GenerationError("job_conflict", message);
 const iso = (date: Date | string) => new Date(date).toISOString();
 const receipt = (r: CommandRow): LessonReceipt => ({ clientRequestId: r.client_request_id, action: r.action, sessionVersion: r.session_version, appliedAt: iso(r.created_at) });
-const summary = (r: SessionRow): LessonSessionSummary => ({ id: r.id, courseId: r.course_id, courseVersion: r.course_version, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version, version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.mainline.length, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null });
+const summary = (r: SessionRow): LessonSessionSummary => ({ ...(r.preparation_id?{purpose:r.purpose,preparationId:r.preparation_id}:{}),id: r.id, courseId: r.course_id, courseVersion: r.course_version, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version, version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.mainline.length, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null });
 const attemptView = (a: AttemptRow): LessonAttempt => ({ id: a.id, questionId: a.question_id, number: a.number, first: a.number === 1, response: a.response, helpSnapshot: a.help_snapshot, checks: a.checks, submittedAt: iso(a.submitted_at) });
 
 export class LessonSessionService {
@@ -66,9 +72,10 @@ export class LessonSessionService {
   private lock(user: string) { return `studyc:lessons:${user}`; }
   private async row(q: Queryable, user: string, set: string, id: string): Promise<SessionRow> {
     const [r] = await q.query<SessionRow>(`SELECT s.* FROM study_lesson_sessions s JOIN study_courses c ON c.id=s.course_id AND c.user_id=s.user_id AND c.study_set_id=s.study_set_id
-      JOIN study_learners l ON l.id=s.learner_id AND l.user_id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND c.status='confirmed'`, [id, user, set]);
+      JOIN study_learners l ON l.id=s.learner_id AND l.user_id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND ((s.purpose='formal' AND c.purpose='formal' AND c.status='confirmed') OR (s.purpose='diagnostic' AND c.purpose='diagnostic' AND c.status='draft' AND s.preparation_id=c.preparation_id))`, [id, user, set]);
     if (!r) throw missing();
     if (courseContentHash(r.content_snapshot) !== r.content_sha256 || courseContentHash(r.pack_snapshot) !== r.pack_sha256) throw blocked("课堂内容需要核对，请保留记录后重试。");
+    if(r.adaptation_snapshot&&courseContentHash(r.adaptation_snapshot)!==r.adaptation_sha256)throw blocked('课堂适配快照需要核对。');
     return r;
   }
   private current(r: SessionRow) {
@@ -103,6 +110,11 @@ export class LessonSessionService {
   private async enter(q: Queryable, r: SessionRow) {
     const current = this.current(r);
     if (!current) { await this.event(q, r, "completed", { message: "本次记录已保存。" }); return; }
+    if(r.adaptation_snapshot&&['I01','I02'].includes(current.id)){
+      const fp=this.fingerprints(r);
+      const [used]=await q.query('SELECT id FROM study_lesson_events WHERE user_id=$1 AND learner_id=$2 AND graph_fingerprint=$3 LIMIT 1',[r.user_id,r.learner_id,fp.graph]);
+      if(used)await this.event(q,r,'assessment_reclassified',{questionId:current.id,reason:'这张图已在此前显示，本次仅作练习，不作独立验收。',status:'no_fresh_question'});
+    }
     await this.event(q, r, "step_presented", { questionId: current.id }, "seen");
     if (current.teaching.instruction) await this.issue(q, r, current.teaching.instruction, "instruction");
   }
@@ -128,10 +140,17 @@ export class LessonSessionService {
     const pending = deliveries.some((d) => d.status === "issued");
     const instructionReady = !current?.teaching.instruction || deliveries.some((d) => d.kind === "instruction" && d.status === "acknowledged");
     const active = r.status === "active";
+    const [reclassified]=r.adaptation_snapshot?await q.query<{question_id:string}>('SELECT question_id FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND kind=\'assessment_reclassified\' ORDER BY sequence LIMIT 1',[r.id,r.user_id]):[];
+    if(current&&reclassified?.question_id===current.id){current.step.kind='practice';current.step.title='用见过的图再练一次';if(current.step.presentation)current.step.presentation.notice='这张图已经显示过，本次是练习，不作为独立验收。';}
+    if(context&&reclassified?.question_id===context.questionId){context.step.kind='practice';context.step.title='用见过的图再练一次';if(context.step.presentation)context.step.presentation.notice='这张图已经显示过，本次是练习，不作为独立验收。';}
+    const [clarification]=r.purpose==='diagnostic'&&current?.id==='D01'?await q.query<{data:{answer:'yes'|'no'|'unsure'}}>('SELECT data FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND kind=\'concept_clarification\' ORDER BY sequence LIMIT 1',[r.id,r.user_id]):[];
+    const canClarify=r.purpose==='diagnostic'&&current?.id==='D01'&&!!attempts[0]&&needsConceptClarification(attemptView(attempts[0]))&&!clarification;
     return { ...summary(r), currentStep: current ? { ...current.step, responseKind: current.teaching.responseKind, context } : null,
+      ...(r.adaptation_snapshot?{adaptation:{ruleVersion:r.adaptation_snapshot.ruleVersion,route:r.adaptation_snapshot.route,presentation:r.adaptation_snapshot.presentation,assessmentStatus:reclassified?'no_fresh_question' as const:r.adaptation_snapshot.assessment.status==='unavailable'?'no_fresh_question' as const:r.adaptation_snapshot.assessment.status==='deferred'?'deferred' as const:'not_yet_assessed' as const}}:{}),
+      ...(r.purpose==='diagnostic'&&current?.id==='D01'&&(canClarify||clarification)?{conceptClarification:{prompt:CONCEPT_CLARIFICATION_PROMPT,answer:clarification?.data.answer??null}}:{}),
       draft: r.draft, attempts: attempts.map(attemptView), feedback: attempts.length ? this.feedback(attempts.at(-1)!.checks) : null,
       delivery: delivery ? { deliveryId: delivery.id, helpId: delivery.help_id, kind: delivery.kind, level: delivery.level, text: delivery.text, status: delivery.status } : null,
-      capabilities: { canSubmit: active && instructionReady, canNext: active && !pending && (attempts.length > 0 || !!current?.teaching.instruction && instructionReady), canSkip: active, canPause: active, canResume: r.status === "paused", canRequestHelp: active && !pending && !!current?.teaching.hints.some((h) => !deliveries.some((d) => d.help_id === h.id)) },
+      capabilities: { canSubmit: active && instructionReady, canNext: active && !pending && (attempts.length > 0 || !!current?.teaching.instruction && instructionReady), canSkip: active, canPause: active, canResume: r.status === "paused", canRequestHelp: active && !pending && !!current?.teaching.hints.some((h) => !deliveries.some((d) => d.help_id === h.id)),...(r.purpose==='diagnostic'?{canClarifyConcept:active&&canClarify}:{}) },
       lastOperation: last ? receipt(last) : null,
     };
   }
@@ -175,47 +194,69 @@ export class LessonSessionService {
     return { adultHelp: answer.adultHelp, acknowledgedLevel, pendingDelivery: pending.length > 0, priorQuestionSeen: prior.some((e) => e.question_fingerprint === fp.question), priorGraphSeen: fp.graph !== null && prior.some((e) => e.graph_fingerprint === fp.graph), priorExposureLevel: priorLevel, independence };
   }
   async start(user: string, set: string, courseId: string, raw: unknown) {
+    return this.db.tx(q=>this.startInTransaction(q,user,set,courseId,raw),this.lock(user));
+  }
+  private async requireReader(q:Queryable,user:string,learnerId:string,adult:'present'|'start_only'|'none'|null|undefined,strictUnknown:boolean){
+    const [learner]=await q.query<{fields:{readingSupport:string|null}}>('SELECT fields FROM study_learners WHERE id=$1 AND user_id=$2 FOR SHARE',[learnerId,user]);
+    if(!learner)throw missing();
+    if((strictUnknown?learner.fields.readingSupport!=='self_read':learner.fields.readingSupport==='adult_read')&&adult!=='present')throw blocked('本课需要成人全程逐字读题；当前没有语音读题。请等能陪本节的成人在场后开课或恢复，备课和记录仍然保留。');
+  }
+  /** Internal preparation entry; browser callers never control diagnostic purpose. */
+  async startInTransaction(q:Transaction,user:string,set:string,courseId:string,raw:unknown,options:{diagnosticPreparationId?:string}={}) {
     const input = startSchema.parse(raw); set = uuid.parse(set); courseId = uuid.parse(courseId);
-    const hash = courseContentHash({ action: "start", set, courseId, expectedCourseVersion: input.expectedCourseVersion });
-    return this.db.tx(async (q) => {
+    const hash = courseContentHash({ action: "start", set, courseId, expectedCourseVersion: input.expectedCourseVersion,...(input.childChoice?{childChoice:input.childChoice}:{}),...(input.adultAvailability?{adultAvailability:input.adultAvailability}:{}) });
       await requireVisibleSet(q, user, set);
+      const [course] = await q.query<{ learner_id: string; learner_card_version: number; version: number; status: string;purpose:'formal'|'diagnostic';preparation_id:string|null; content_snapshot: ReviewedCourseTemplate; content_sha256: string }>("SELECT c.*,v.content_snapshot,v.content_sha256 FROM study_courses c JOIN study_course_versions v ON v.course_id=c.id AND v.version=c.version AND v.user_id=c.user_id AND v.study_set_id=c.study_set_id WHERE c.id=$1 AND c.user_id=$2 AND c.study_set_id=$3", [courseId, user, set]);
+      if (!course) throw missing();
+      const diagnostic=course.purpose==='diagnostic';
+      if(diagnostic&&options.diagnosticPreparationId!==course.preparation_id||!diagnostic&&options.diagnosticPreparationId)throw missing();
       const old = await this.command(q, user, input.clientRequestId, hash);
       if (old) return { session: await this.view(q, await this.row(q, user, set, old.session_id)), receipt: receipt(old), replayed: true };
-      const [course] = await q.query<{ learner_id: string; learner_card_version: number; version: number; status: string; content_snapshot: ReviewedCourseTemplate; content_sha256: string }>("SELECT c.*,v.content_snapshot,v.content_sha256 FROM study_courses c JOIN study_course_versions v ON v.course_id=c.id AND v.version=c.version AND v.user_id=c.user_id AND v.study_set_id=c.study_set_id WHERE c.id=$1 AND c.user_id=$2 AND c.study_set_id=$3", [courseId, user, set]);
-      if (!course) throw missing();
       if (course.version !== input.expectedCourseVersion) throw conflict();
-      if (course.status !== "confirmed") throw blocked("请先由家长确认课程，再开始课堂。");
+      if (!diagnostic&&course.status !== "confirmed") throw blocked("请先由家长确认课程，再开始课堂。");
+      if(input.childChoice&&(!course.preparation_id||diagnostic))throw new GenerationError('invalid_input','只有正式适配课程可在首次开课前选择学习方式。');
       const [open] = await q.query<{ id: string }>("SELECT id FROM study_lesson_sessions WHERE user_id=$1 AND course_id=$2 AND status IN('active','paused')", [user, courseId]);
       if (open) {
         const r = await this.row(q, user, set, open.id);
+        if(input.childChoice&&courseContentHash(input.childChoice)!==courseContentHash(r.child_choice))throw blocked('这次课堂已经开始，原题和记录已保留；不能改变已显示内容的学习方式。');
+        await this.requireReader(q,user,r.learner_id,input.adultAvailability??r.adult_availability,!!r.preparation_id);
         const saved = await this.saveCommand(q, r, input.clientRequestId, "start", hash);
         return { session: await this.view(q, r), receipt: saved, replayed: true };
       }
       if (courseContentHash(course.content_snapshot) !== course.content_sha256) throw blocked("课程内容需要核对。");
       validateReviewedCourse(course.content_snapshot);
-      const pack = createSegmentLessonPack("I01"), id = randomUUID();
-      await q.query(`INSERT INTO study_lesson_sessions(id,user_id,study_set_id,course_id,course_version,learner_id,learner_card_version,version,status,step_index,mainline,context_question_id,content_snapshot,content_sha256,pack_snapshot,pack_sha256)
-        VALUES($1,$2,$3,$4,$5,$6,$7,1,'active',0,$8,'I01',$9,$10,$11,$12)`, [id, user, set, courseId, course.version, course.learner_id, course.learner_card_version, JSON.stringify(mainline), JSON.stringify(course.content_snapshot), course.content_sha256, JSON.stringify(pack), courseContentHash(pack)]);
+      let pack=createSegmentLessonPack('I01'),content=course.content_snapshot,sequence:QID[]=diagnostic?['D01','D03']:[...mainline],contextId:'I01'|'I02'='I01',adaptation:AdaptivePlan|null=null,adult=input.adultAvailability??null;
+      if(course.preparation_id&&!diagnostic){
+        const {derivePreparationInTransaction}=await import('./lesson-preparations.js');
+        const derived=await derivePreparationInTransaction(q,user,set,course.preparation_id,input.childChoice,input.adultAvailability);
+        if(derived.row.formal_course_id!==courseId||derived.row.status!=='built')throw missing();
+        ({pack,template:content,mainline:sequence,plan:adaptation}=derived.build);contextId=adaptation.contextQuestionId;adult=derived.input.settings.adultAvailability;
+      }
+      await this.requireReader(q,user,course.learner_id,adult,!!course.preparation_id);
+      const id=randomUUID();
+      await q.query(`INSERT INTO study_lesson_sessions(id,user_id,study_set_id,course_id,course_version,learner_id,learner_card_version,version,status,step_index,mainline,context_question_id,content_snapshot,content_sha256,pack_snapshot,pack_sha256,purpose,preparation_id,path_version,adaptation_snapshot,adaptation_sha256,child_choice,adult_availability)
+        VALUES($1,$2,$3,$4,$5,$6,$7,1,'active',0,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`, [id, user, set, courseId, course.version, course.learner_id, course.learner_card_version, JSON.stringify(sequence),contextId,JSON.stringify(content),courseContentHash(content),JSON.stringify(pack),courseContentHash(pack),course.purpose,course.preparation_id,course.preparation_id?2:1,adaptation?JSON.stringify(adaptation):null,adaptation?courseContentHash(adaptation):null,input.childChoice?JSON.stringify(input.childChoice):null,adult]);
       const r = await this.row(q, user, set, id);
-      await this.event(q, r, "started", { courseVersion: r.course_version, learnerCardVersion: r.learner_card_version });
+      await this.event(q, r, "started", { courseVersion: r.course_version, learnerCardVersion: r.learner_card_version,...(r.preparation_id?{purpose:r.purpose,preparationId:r.preparation_id,childChoice:r.child_choice,adultAvailability:adult}:{}) });
       await this.enter(q, r);
       const saved = await this.saveCommand(q, r, input.clientRequestId, "start", hash);
       await this.outbox(q, r);
       return { session: await this.view(q, r), receipt: saved, replayed: false };
-    }, this.lock(user));
   }
   async get(user: string, set: string, id: string) {
     uuid.parse(set); uuid.parse(id);
-    return this.db.tx(async (q) => { await requireVisibleSet(q, user, set); return this.view(q, await this.row(q, user, set, id)); });
+    return this.db.tx(q=>this.getInTransaction(q,user,set,id));
   }
+  async getInTransaction(q:Queryable,user:string,set:string,id:string){await requireVisibleSet(q,user,set);return this.view(q,await this.row(q,user,set,id));}
   async operation(user: string, set: string, id: string, key: string) {
     uuid.parse(set); uuid.parse(id); key = uuid.parse(key);
-    return this.db.tx(async (q) => {
+    return this.db.tx(q=>this.operationInTransaction(q,user,set,id,key));
+  }
+  async operationInTransaction(q:Queryable,user:string,set:string,id:string,key:string){
       await requireVisibleSet(q, user, set); const r = await this.row(q, user, set, id);
       const [op] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE user_id=$1 AND session_id=$2 AND client_request_id=$3", [user, id, key]);
       if (!op) throw missing();
       return { session: await this.view(q, r), receipt: receipt(op) };
-    });
   }
   async record(user: string, set: string, id: string): Promise<LessonRecord> {
     uuid.parse(set); uuid.parse(id);
@@ -292,7 +333,7 @@ export class LessonSessionService {
       if (r.status === "completed" || input.action === "resume" && r.status !== "paused" || input.action !== "resume" && r.status !== "active") throw blocked("课堂状态已变化，请先恢复或核对记录。");
       const current = this.current(r)!, before = r.version;
       let status: SessionRow["status"] = r.status;
-      let index = r.step_index, draft = r.draft;
+      let index = r.step_index, draft = r.draft,adultAvailability=r.adult_availability;
       if (input.action === "submit") {
         const view = await this.view(q, r);
         if (!view.capabilities.canSubmit) throw blocked("请先查看并确认当前教学讲解，再提交。");
@@ -319,12 +360,23 @@ export class LessonSessionService {
         if (!d || d.status !== "issued") throw blocked("这条讲解不属于当前待确认内容，请重新读取课堂。");
         await q.query("UPDATE study_lesson_deliveries SET status='acknowledged',acknowledged_at=clock_timestamp() WHERE id=$1 AND user_id=$2 AND status='issued'", [d.id, user]);
         await this.event(q, r, "help_acknowledged", { deliveryId: d.id, helpId: d.help_id, kind: d.kind, level: d.level, delivery: "acknowledged" }, d.level, d.id);
+      } else if(input.action==='clarify_concept'){
+        const first=(await this.attempts(q,r))[0];
+        if(r.purpose!=='diagnostic'||current.id!=='D01'||!first||!needsConceptClarification(attemptView(first)))throw blocked('先保留这道诊断的首次找法，再按需要做中性核查。');
+        if((await q.query("SELECT id FROM study_lesson_events WHERE session_id=$1 AND kind='concept_clarification' LIMIT 1",[r.id])).length)throw blocked('这次中性核查已经保存，原回答不会被覆盖。');
+        const [reportedMathHelp]=await q.query("SELECT id FROM study_lesson_events WHERE session_id=$1 AND step_index=$2 AND kind='adult_help_reported' AND exposure_level IN('P','E','unknown') LIMIT 1",[r.id,r.step_index]);
+        const eligibleIndependent=['none','access_only'].includes(input.adultHelp)&&!reportedMathHelp&&(await this.deliveries(q,r)).length===0;
+        const helpLevel=adultHelpLevel(input.adultHelp);
+        if(helpLevel)await this.event(q,r,'adult_help_reported',{adultHelp:input.adultHelp,source:'parent_report',action:'clarify_concept'},helpLevel);
+        await this.event(q,r,'concept_clarification',{attemptId:first.id,answer:input.answer,adultHelp:input.adultHelp,eligibleIndependent,promptVersion:'segment-concept-check-v1',prompt:CONCEPT_CLARIFICATION_PROMPT});
       } else if (input.action === "pause") {
         status = "paused"; draft = input.draft;
         await this.reportAdultHelp(q, r, input.draft, "pause");
         await this.event(q, r, "paused", { draft: input.draft });
       } else if (input.action === "resume") {
-        status = "active"; await this.event(q, r, "resumed", {});
+        await this.requireReader(q,user,r.learner_id,input.adultAvailability,!!r.preparation_id);
+        adultAvailability=input.adultAvailability??r.adult_availability;
+        status = "active"; await this.event(q, r, "resumed", {...(input.adultAvailability?{adultAvailability:input.adultAvailability}:{})});
       } else {
         if (input.action === "next" && !(await this.view(q, r)).capabilities.canNext) throw blocked("请先提交作答、确认教学，或明确跳过当前任务。");
         if (input.action === "skip") await this.reportAdultHelp(q, r, input.draft, "skip");
@@ -332,7 +384,7 @@ export class LessonSessionService {
         index += 1; draft = null;
         if (index === r.mainline.length) status = "completed";
       }
-      const changed = await q.query("UPDATE study_lesson_sessions SET version=version+1,status=$4,step_index=$5,draft=$6,updated_at=clock_timestamp(),completed_at=CASE WHEN $4='completed' THEN clock_timestamp() ELSE NULL END WHERE id=$1 AND user_id=$2 AND version=$3 RETURNING id", [id, user, before, status, index, draft === null ? null : JSON.stringify(draft)]);
+      const changed = await q.query("UPDATE study_lesson_sessions SET version=version+1,status=$4,step_index=$5,draft=$6,adult_availability=$7,updated_at=clock_timestamp(),completed_at=CASE WHEN $4='completed' THEN clock_timestamp() ELSE NULL END WHERE id=$1 AND user_id=$2 AND version=$3 RETURNING id", [id, user, before, status, index, draft === null ? null : JSON.stringify(draft),adultAvailability]);
       if (!changed.length) throw conflict();
       r = await this.row(q, user, set, id);
       if (index !== r.mainline.indexOf(current.id)) await this.enter(q, r);

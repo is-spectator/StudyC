@@ -1,4 +1,5 @@
 import type { SegmentGraph } from "./segment-counting.js";
+import type { AdaptivePlan } from "./adaptive-segment-course.js";
 
 export type CourseStepKind = "diagnostic" | "teaching" | "practice" | "assessment" | "reflection" | "review";
 export type CourseStepUsage = "core" | "support" | "alternative" | "followup";
@@ -11,6 +12,13 @@ export interface StudentStepView {
   prompt: string;
   scaffold: { type: "group_table"; startLabels: string[] } | null;
   usesPreviousGraph: boolean;
+  presentation?: {
+    instructionChunks: string[];
+    expressionPreference: "point" | "written";
+    readingSupport: "self_read" | "adult_read" | "unknown";
+    density: "one_action" | "compact";
+    notice: string;
+  };
 }
 export interface ParentCourseStep {
   id: string;
@@ -27,6 +35,7 @@ export interface ParentCourseStep {
   reason: string;
 }
 export interface CoursePreview {
+  adaptivePlan?: AdaptivePlan;
   goal: string;
   prerequisites: string[];
   estimatedMinutes: number;
@@ -36,6 +45,7 @@ export interface CoursePreview {
   steps: ParentCourseStep[];
 }
 export interface CourseSummary {
+  preparationId?:string;
   id: string;
   version: number;
   learnerId: string;

@@ -88,6 +88,15 @@ export function readUnsubmittedLessonDrafts(sessionId: string, currentStepId: st
   return drafts.sort((left, right) => left.stepId.localeCompare(right.stepId));
 }
 export function clearLocalLessonDraft(sessionId: string, stepId: string) { try { appStorage.removeItem(draftKey(sessionId, stepId)); } catch { /* Keep recoverable data when storage is unavailable. */ } }
+const readingKey = (sessionId: string, stepId: string, contentId: string) => `sf-k12:lesson-reading:${sessionId}:${stepId}:${contentId}`;
+export function readLessonReadingPosition(sessionId: string, stepId: string, contentId: string, partCount: number): number {
+  if (!isCourseId(sessionId) || !/^(?:D0[1-4]|G0[1-6]|I0[1-4]|R0[12])$/.test(stepId) || !(contentId === "prompt" || isCourseId(contentId))) return 0;
+  try { const v = JSON.parse(appStorage.getItem(readingKey(sessionId, stepId, contentId)) ?? "null"); return v?.schema === 1 && v.partCount === partCount && Number.isSafeInteger(v.index) && v.index >= 0 && v.index < partCount ? v.index : 0; } catch { return 0; }
+}
+export function saveLessonReadingPosition(sessionId: string, stepId: string, contentId: string, index: number, partCount: number): boolean {
+  if (!isCourseId(sessionId) || !/^(?:D0[1-4]|G0[1-6]|I0[1-4]|R0[12])$/.test(stepId) || !(contentId === "prompt" || isCourseId(contentId)) || !Number.isSafeInteger(index) || index < 0 || !Number.isSafeInteger(partCount) || index >= partCount) return false;
+  try { const raw = JSON.stringify({ schema: 1, partCount, index }), key = readingKey(sessionId, stepId, contentId); appStorage.setItem(key, raw); return appStorage.getItem(key) === raw; } catch { return false; }
+}
 export function readPendingLessonAction(sessionId: string): LessonAction | null {
   try {
     const value = JSON.parse(appStorage.getItem(pendingKey(sessionId)) ?? "null");
@@ -97,18 +106,25 @@ export function readPendingLessonAction(sessionId: string): LessonAction | null 
     if (action.action === "submit") parseLessonDraft(action.answer);
     else if (action.action === "pause" || action.action === "skip") { if (action.draft !== null) parseLessonDraft(action.draft); }
     else if (action.action === "ack_help") { if (!isCourseId(action.deliveryId)) return null; }
+    else if (action.action === "clarify_concept") { if (!["yes", "no", "unsure"].includes(action.answer) || !["none", "access_only", "math_hint", "answer", "unknown"].includes(action.adultHelp)) return null; }
     else if (!["next", "resume", "request_help"].includes(action.action)) return null;
+    if (action.action === "resume" && action.adultAvailability !== undefined && !["present", "start_only", "none"].includes(action.adultAvailability)) return null;
     return structuredClone(action) as LessonAction;
   } catch { return null; }
 }
 export function savePendingLessonAction(sessionId: string, action: LessonAction) { try { appStorage.setItem(pendingKey(sessionId), JSON.stringify({ schema: 1, action })); } catch { /* The mounted classroom retains the immutable intent. */ } }
 export function clearPendingLessonAction(sessionId: string) { try { appStorage.removeItem(pendingKey(sessionId)); } catch { /* Server receipt remains authoritative. */ } }
-export function startLessonIntent(courseId: string): { clientRequestId: string; expectedCourseVersion: 1 } {
+export function readStartLessonIntent(courseId: string): { clientRequestId: string; expectedCourseVersion: 1 } | null {
   const key = `sf-k12:lesson-start:${courseId}`;
   try {
     const value = JSON.parse(appStorage.getItem(key) ?? "null");
     if (value?.schema === 1 && isCourseId(value.clientRequestId) && value.expectedCourseVersion === 1) return { clientRequestId: value.clientRequestId, expectedCourseVersion: 1 };
-  } catch { /* Use a new intent only when none could be recovered. */ }
+  } catch { /* Keep compatibility with the two-field historical request. */ }
+  return null;
+}
+export function startLessonIntent(courseId: string): { clientRequestId: string; expectedCourseVersion: 1 } {
+  const key = `sf-k12:lesson-start:${courseId}`;
+  const existing = readStartLessonIntent(courseId); if (existing) return existing;
   const input = { clientRequestId: crypto.randomUUID(), expectedCourseVersion: 1 as const };
   try { appStorage.setItem(key, JSON.stringify({ schema: 1, ...input })); } catch { /* Caller also retains this object for retries. */ }
   return input;

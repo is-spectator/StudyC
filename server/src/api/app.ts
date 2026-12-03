@@ -43,6 +43,7 @@ import { registerLearnerRoutes } from './learner.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerLessonSessionRoutes } from './lesson-sessions.js';
 import { registerLessonTeachingRoutes } from './lesson-teaching.js';
+import { registerLessonPreparationRoutes } from './lesson-preparations.js';
 
 export interface AppOptions {
   memoryController?:MemoryController;
@@ -220,6 +221,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerCourseRoutes(app,db,limits);
   registerLessonSessionRoutes(app,db,limits);
   registerLessonTeachingRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
+  registerLessonPreparationRoutes(app,db,limits);
   registerMemoryRoutes(app,options.memoryController,limits);
   registerSlimMetricRoutes(app,db,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits,{personalization:options.planPersonalizationEnabled});

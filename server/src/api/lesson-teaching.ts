@@ -24,8 +24,8 @@ export function registerLessonTeachingRoutes(app: Hono<StudyEnv>, db: Db,
   app.use(root, guard); app.use(root + "/*", guard);
   const scope = (c: Parameters<MiddlewareHandler<StudyEnv>>[0]) => [c.get("userId"), uuid.parse(c.req.param("setId")), uuid.parse(c.req.param("sessionId"))] as const;
   app.get(root, async (c) => {
-    const ids = scope(c); await lessons.get(...ids);
-    return c.json({ enabled: store.usesLettaTeaching(), ...await store.listLessonTurns(...ids) });
+    const ids = scope(c), session = await lessons.get(...ids);
+    return c.json({ enabled: store.usesLettaTeaching() && session.purpose !== "diagnostic", ...await store.listLessonTurns(...ids) });
   });
   app.post(root, async (c) => {
     await limits.consume("write", c.get("userId"), 120);

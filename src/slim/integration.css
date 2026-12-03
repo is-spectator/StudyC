@@ -685,6 +685,17 @@
 .lesson-teaching-panel p { line-height: 1.7; }
 .lesson-teaching-panel .btn { margin: 4px 8px 4px 0; }
 .lesson-teaching-recovery { padding-top: 8px; border-top: 1px solid var(--line); }
+.preparation-entry { margin: 22px 0; }
+.preparation-progress { display: flex; flex-wrap: wrap; gap: 12px 28px; padding: 18px 18px 18px 36px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); font-size: 13px; }
+.preparation-settings { border: 0; padding: 0; min-width: 0; }
+.preparation-settings legend { font-weight: 600; margin-bottom: 14px; }
+.preparation-settings label, .lesson-setup label, .lesson-paused label { display: block; margin: 16px 0; }
+.preparation-settings input, .preparation-settings select, .lesson-setup select, .lesson-paused select, .lesson-start select { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); font: inherit; min-width: 0; }
+.lesson-setup .lesson-task { min-width: 0; }
+.lesson-setup-options { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 26px; }
+.lesson-setup-options .btn[aria-pressed="true"], .lesson-answer .btn[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
+.lesson-prompt-one_action p { margin: 14px 0; }
+.lesson-reading-navigation { padding: 10px 0; }
 .lesson-delivery h3,
 .lesson-own-answer h3 {
   font-size: 17px;

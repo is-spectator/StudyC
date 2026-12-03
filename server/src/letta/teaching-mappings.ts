@@ -8,7 +8,7 @@ import { courseContentHash, studentStep, type ReviewedCourseTemplate } from '../
 import { createTeachingSnapshot, validateTeachingSnapshot, type TeachingResult, type TeachingSnapshot } from '../teaching/agent-contracts.js';
 import type { createSegmentLessonPack, QID } from '../teaching/segment-lesson-pack.js';
 import type { LearnerFields } from '../services/learner.js';
-import type { LessonAttempt, LessonDelivery, LessonDraft, LessonSessionView } from '../teaching/lesson-session-contracts.js';
+import type { LessonAttempt, LessonDelivery, LessonDraft } from '../teaching/lesson-session-contracts.js';
 
 const lock='studyc:generations', uuid=z.uuid();
 const canonical=z.string().min(1).max(256).regex(/^[A-Za-z0-9._:-]+$/);
@@ -56,6 +56,7 @@ export class TeachingMappings {
     if(!activeEpoch)throw conflict();
     const [s]=await q.query<Session>('SELECT * FROM study_lesson_sessions WHERE id=$1 AND user_id=$2 AND study_set_id=$3 FOR UPDATE',[sessionId,user,set]);
     if(!s)throw missing();
+    if((s as Session & {purpose?:string}).purpose==='diagnostic')throw new GenerationError('job_conflict','短诊断先保留自己的想法；需要时可使用标记在案的标准提示，教学 Agent 在正式课中开放。');
     if(s.version!==expectedVersion)throw new GenerationError('version_conflict','课堂已变化，请重新读取后请求教学帮助。');
     if(s.status!=='active')throw conflict();
     if(courseContentHash(s.content_snapshot)!==s.content_sha256||courseContentHash(s.pack_snapshot)!==s.pack_sha256)throw conflict();
@@ -70,17 +71,19 @@ export class TeachingMappings {
     const next=pack.hints.find(h=>!deliveries.some(d=>d.help_id===h.id));
     const [seq]=await q.query<{n:number}>('SELECT coalesce(max(sequence),0)::integer AS n FROM study_lesson_events WHERE session_id=$1',[sessionId]);
     const events=await q.query<{id:string;sequence:number;question_id:string;kind:'help_issued'|'help_acknowledged'|'adult_help_reported';data:Record<string,unknown>;exposure_level:string|null}>('SELECT * FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND kind IN(\'help_issued\',\'help_acknowledged\',\'adult_help_reported\') ORDER BY sequence',[sessionId,user]);
-    let context:NonNullable<LessonSessionView['currentStep']>['context']=null;
-    if(step.usesPreviousGraph){
-      const [last]=await q.query<{response:LessonDraft}>('SELECT response FROM study_lesson_attempts WHERE session_id=$1 AND user_id=$2 AND question_id=$3 ORDER BY number DESC LIMIT 1',[sessionId,user,s.context_question_id]);
-      context={questionId:s.context_question_id,step:studentStep(s.content_snapshot,s.context_question_id)!,answer:last?.response??null};
-    }
+    // The classroom projection includes append-only late-exposure decisions.
+    // Do not tell the Agent an already-seen practice graph is a fresh assessment
+    // merely because its original, immutable course template used that label.
+    const {LessonSessionService}=await import('../services/lesson-sessions.js');
+    const projected=(await new LessonSessionService(this.db).getInTransaction(q,user,set,sessionId)).currentStep;
+    if(!projected||projected.id!==question)throw conflict();
     const lastDelivery=deliveries.at(-1);
     return createTeachingSnapshot({schemaVersion:1,protocolVersion:'letta-teaching-v1',promptVersion:'lesson-turn-v1',
       scope:{userId:user,studySetId:set,learnerId:s.learner_id,epoch,bindingId:bindings.id,sessionId,sessionVersion:s.version,courseId:s.course_id,courseVersion:s.course_version,questionId:question,questionVersion:1,learnerCardVersion:card.version},
       learnerCard:card,
-      lesson:{status:s.status,step:{...step,responseKind:pack.responseKind,context},attempts:attempts.map(a=>({id:a.id,questionId:a.question_id,number:a.number,first:a.number===1,response:a.response,helpSnapshot:a.help_snapshot,checks:a.checks,submittedAt:new Date(a.submitted_at).toISOString()})),delivery:lastDelivery?{deliveryId:lastDelivery.id,helpId:lastDelivery.help_id,kind:lastDelivery.kind,level:lastDelivery.level,text:lastDelivery.text,status:lastDelivery.status}:null},
+      lesson:{status:s.status,step:projected,attempts:attempts.map(a=>({id:a.id,questionId:a.question_id,number:a.number,first:a.number===1,response:a.response,helpSnapshot:a.help_snapshot,checks:a.checks,submittedAt:new Date(a.submitted_at).toISOString()})),delivery:lastDelivery?{deliveryId:lastDelivery.id,helpId:lastDelivery.help_id,kind:lastDelivery.kind,level:lastDelivery.level,text:lastDelivery.text,status:lastDelivery.status}:null},
       evidence:{throughSequence:seq!.n,helpEvents:events.map(e=>({id:e.id,sequence:e.sequence,questionId:e.question_id,kind:e.kind,helpId:typeof e.data.helpId==='string'?e.data.helpId:null,level:e.kind==='adult_help_reported'?null:e.exposure_level==='P'||e.exposure_level==='E'?e.exposure_level:typeof e.data.level==='string'&&(e.data.level==='P'||e.data.level==='E')?e.data.level:null,adultHelp:typeof e.data.adultHelp==='string'?e.data.adultHelp as LessonDraft['adultHelp']:null}))},
+      ...(s.content_snapshot.adaptivePlan ? {teachingVariant:s.content_snapshot.adaptivePlan.teachingVariant} : {}),
       allowedHelp:next?[next]:[],allowedActions:[...(next?[{type:'show_approved_help' as const,helpId:next.id}]:[]),{type:'offer_pause'}],
     });
   }

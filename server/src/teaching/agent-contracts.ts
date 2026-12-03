@@ -4,6 +4,7 @@ import { learnerFields } from "../services/learner.js";
 import { lessonDraftSchema } from "./lesson-assessment.js";
 import { segmentGraphSchema } from "./segment-counting.js";
 import { createSegmentLessonPack, type QID } from "./segment-lesson-pack.js";
+import { createAdaptiveSegmentPack, teachingVariantSchema } from "./adaptive-segment-course.js";
 
 export const TEACHING_PROTOCOL_VERSION = "letta-teaching-v1" as const;
 export const LESSON_TURN_PROMPT_VERSION = "lesson-turn-v1" as const;
@@ -40,6 +41,12 @@ const step = z.object({
   graph: segmentGraphSchema.nullable(), prompt: plainText(16000, true),
   scaffold: z.object({ type: z.literal("group_table"), startLabels: z.array(z.string().min(1).max(20)).min(1).max(12) }).strict().nullable(),
   usesPreviousGraph: z.boolean(),
+  presentation: z.object({
+    instructionChunks: z.array(plainText(16000, true)).min(1).max(120),
+    expressionPreference: z.enum(["point", "written"]),
+    readingSupport: z.enum(["self_read", "adult_read", "unknown"]),
+    density: z.enum(["one_action", "compact"]), notice: plainText(1000, true),
+  }).strict().optional(),
 }).strict();
 const currentStep = step.extend({
   responseKind: z.enum(["enumeration", "endpoints", "same_segment", "grouping", "sum_check", "explanation"]),
@@ -83,6 +90,9 @@ const snapshotBodySchema = z.object({
   lesson: z.object({ status: z.enum(["active", "paused"]), step: currentStep, attempts: z.array(attempt).max(1000), delivery: delivery.nullable() }).strict(),
   evidence: z.object({ throughSequence: sequence, helpEvents: z.array(teachingHelpEventSchema).max(5000) }).strict(),
   allowedHelp: z.array(help).max(1), allowedActions: z.array(teachingActionSchema).min(1).max(2),
+  // A versioned whitelist selector, never arbitrary caller-supplied prose. Old
+  // frozen turns omit it and continue to resolve the original v1 teaching pack.
+  teachingVariant: teachingVariantSchema.optional(),
 }).strict();
 export const teachingSnapshotSchema = snapshotBodySchema.extend({ snapshotSha256: digest }).strict();
 export type TeachingSnapshot = z.infer<typeof teachingSnapshotSchema>;
@@ -108,7 +118,7 @@ export function teachingSnapshotHash(value: TeachingSnapshotInput | TeachingSnap
 function actionKey(action: TeachingAction) { return action.type === "offer_pause" ? "offer_pause" : `show_approved_help:${action.helpId}`; }
 function allHelp(snapshot: TeachingSnapshot) {
   const context = snapshot.lesson.step.context?.questionId ?? "I01";
-  return createSegmentLessonPack(context);
+  return snapshot.teachingVariant ? createAdaptiveSegmentPack(snapshot.teachingVariant, context) : createSegmentLessonPack(context);
 }
 function validateSemantics(snapshot: TeachingSnapshot) {
   const { scope, lesson, evidence } = snapshot;

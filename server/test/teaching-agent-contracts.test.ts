@@ -4,6 +4,7 @@ import { EMPTY_LEARNER_FIELDS } from "../src/services/learner.js";
 import { EMPTY_LESSON_DRAFT } from "../src/teaching/lesson-session-contracts.js";
 import { reviewedSegmentCourse, studentStep } from "../src/teaching/segment-course-template.js";
 import { createSegmentLessonPack } from "../src/teaching/segment-lesson-pack.js";
+import { createAdaptiveSegmentPack, deriveAdaptivePlan, type TeachingVariant } from "../src/teaching/adaptive-segment-course.js";
 import {
   createTeachingSnapshot, lessonTurnConfigSchema, parseTeachingToolArguments,
   teachingResultJsonSchema, teachingSnapshotHash, teachingToolData, teachingToolDefinitions,
@@ -42,6 +43,36 @@ function withAcknowledgedP(): TeachingSnapshotInput {
 const output = (snapshot: TeachingSnapshot, parentReason = "根据当前记录，先看这一段审核帮助，再观察实际表现。") => ({ schemaVersion: 1, action: snapshot.allowedActions[0], parentReason });
 
 describe("frozen teaching snapshot and strict action contract", () => {
+  it("reconstructs adaptive approved teaching from a versioned selector and rejects edited or unselected prose", () => {
+    const variant: TeachingVariant = { schemaVersion: 1, ruleVersion: "segment-adaptation-v1", route: "addition", mode: "show_first", density: "one_action" };
+    const built = deriveAdaptivePlan({ learner: { version: 2, fields: { ...EMPTY_LEARNER_FIELDS, ageMonths: 84 } },
+      settings: { diagnosticMode: "skip", adultAvailability: "present", sessionMinutes: 10, presentationPreference: "show_first", expressionPreference: "point" },
+      diagnostic: { sessionId: null, firstAttempts: [], clarifications: [] } });
+    const pack = createAdaptiveSegmentPack(variant), raw = input();
+    raw.scope.questionId = "G05";
+    raw.teachingVariant = variant;
+    raw.lesson.step = { ...studentStep(built.template, "G05")!, id: "G05", questionId: "G05", responseKind: "sum_check", context: null };
+    raw.allowedHelp = [pack.G05.hints[0]!];
+    raw.allowedActions = [{ type: "show_approved_help", helpId: raw.allowedHelp[0]!.id }, { type: "offer_pause" }];
+    const instruction = pack.G05.instruction!;
+    raw.evidence.helpEvents = [
+      { id: randomUUID(), sequence: 1, questionId: "G05", kind: "help_issued", helpId: instruction.id, level: "E", adultHelp: null },
+      { id: randomUUID(), sequence: 2, questionId: "G05", kind: "help_acknowledged", helpId: instruction.id, level: "E", adultHelp: null },
+    ];
+    raw.lesson.delivery = { deliveryId: randomUUID(), helpId: instruction.id, kind: "instruction", level: "E", text: instruction.text, status: "acknowledged" };
+    const frozen = createTeachingSnapshot(raw);
+    expect(frozen.teachingVariant).toEqual(variant);
+    expect(frozen.lesson.step.presentation?.density).toBe("one_action");
+    expect(teachingToolData(frozen, "study_approved_teaching", { helpId: frozen.allowedHelp[0]!.id })).toMatchObject({ text: pack.G05.hints[0]!.text });
+    const legacy = structuredClone(raw); delete legacy.teachingVariant;
+    expect(() => createTeachingSnapshot(legacy)).toThrow("invalid_teaching_snapshot");
+    const edited = structuredClone(raw); edited.lesson.delivery!.text += "自动判定已经掌握";
+    expect(() => createTeachingSnapshot(edited)).toThrow("invalid_teaching_snapshot");
+    const wrongMode = structuredClone(raw); wrongMode.teachingVariant!.mode = "try_first";
+    expect(() => createTeachingSnapshot(wrongMode)).toThrow("invalid_teaching_snapshot");
+    const unknown = { ...raw, teachingVariant: { ...variant, ruleVersion: "unreviewed-v2" } };
+    expect(() => createTeachingSnapshot(unknown)).toThrow("invalid_teaching_snapshot");
+  });
   it("freezes ownership, versions, parent facts and actual context without inventing materials", () => {
     const raw = input(), before = structuredClone(raw), frozen = createTeachingSnapshot(raw);
     expect(frozen.scope).toEqual(raw.scope);

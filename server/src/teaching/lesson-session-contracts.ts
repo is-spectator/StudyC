@@ -1,5 +1,6 @@
 import type { StudentStepView } from "./course-contracts.js";
 import type { SegmentResponseKind } from "./segment-lesson-pack.js";
+import type { AdaptiveChildChoice, AdaptivePlan, AdaptivePresentation } from './adaptive-segment-course.js';
 
 export type AdultHelp = "none" | "access_only" | "math_hint" | "answer" | "unknown";
 export interface LessonDraft {
@@ -17,12 +18,14 @@ export const EMPTY_LESSON_DRAFT: LessonDraft = {
   pairs: [], pairEvents: [], total: null, text: "", endpointIds: [], betweenIds: [],
   choice: null, groupCounts: [], adultHelp: "unknown",
 };
-export type LessonActionName = "submit" | "next" | "skip" | "pause" | "resume" | "request_help" | "ack_help";
+export type LessonActionName = "submit" | "next" | "skip" | "pause" | "resume" | "request_help" | "ack_help" | 'clarify_concept';
 interface ActionBase { clientRequestId: string; expectedVersion: number; stepId: string }
 export type LessonAction = ActionBase & (
   | { action: "submit"; answer: LessonDraft }
   | { action: "pause" | "skip"; draft: LessonDraft | null }
-  | { action: "next" | "resume" | "request_help" }
+  | { action: "next" | "request_help" }
+  | { action: 'resume';adultAvailability?:'present'|'start_only'|'none' }
+  | { action:'clarify_concept';answer:'yes'|'no'|'unsure';adultHelp:AdultHelp }
   | { action: "ack_help"; deliveryId: string }
 );
 export interface LessonReceipt {
@@ -72,6 +75,7 @@ export interface LessonDelivery {
   status: "issued" | "acknowledged";
 }
 export interface LessonSessionSummary {
+  purpose?:'formal'|'diagnostic';preparationId?:string;
   id: string;
   courseId: string;
   courseVersion: number;
@@ -86,6 +90,8 @@ export interface LessonSessionSummary {
   completedAt: string | null;
 }
 export interface LessonSessionView extends LessonSessionSummary {
+  adaptation?:{ruleVersion:'segment-adaptation-v1';route:AdaptivePlan['route'];presentation:AdaptivePresentation;assessmentStatus:'not_yet_assessed'|'no_fresh_question'|'deferred'};
+  conceptClarification?:{prompt:string;answer:'yes'|'no'|'unsure'|null};
   currentStep: (StudentStepView & {
     responseKind: SegmentResponseKind;
     context: { questionId: string; step: StudentStepView; answer: LessonDraft | null } | null;
@@ -94,7 +100,7 @@ export interface LessonSessionView extends LessonSessionSummary {
   attempts: LessonAttempt[];
   feedback: { text: string; checks: LessonChecks } | null;
   delivery: LessonDelivery | null;
-  capabilities: { canSubmit: boolean; canNext: boolean; canSkip: boolean; canPause: boolean; canResume: boolean; canRequestHelp: boolean };
+  capabilities: { canSubmit: boolean; canNext: boolean; canSkip: boolean; canPause: boolean; canResume: boolean; canRequestHelp: boolean;canClarifyConcept?:boolean };
   lastOperation: LessonReceipt | null;
 }
 export interface LessonRecord {

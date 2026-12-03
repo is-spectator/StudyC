@@ -1,5 +1,6 @@
 import { AuthApiError, throwIfAborted, type RequestOptions } from "../auth/api.ts";
 import { parseSegmentGraph, type SegmentGraph } from "./segment-graph.ts";
+import { parseAdaptivePlan, type AdaptivePlan } from "./adaptive-plan.ts";
 
 export type CourseSummary = {
   id: string;
@@ -12,6 +13,7 @@ export type CourseSummary = {
   status: "draft" | "confirmed";
   createdAt: string;
   confirmedAt: string | null;
+  preparationId?: string;
 };
 export type ParentCourseStep = {
   id: string;
@@ -36,6 +38,7 @@ export type ParentCourseView = CourseSummary & {
     steps: ParentCourseStep[];
     adaptationNote: string;
     recommendedQuestionIds: string[];
+    adaptivePlan?: AdaptivePlan;
   };
 };
 export type CreateCourseInput = {
@@ -63,12 +66,12 @@ function summary(value: unknown, expectedId?: string): CourseSummary {
       value.version !== 1 || !isCourseId(value.learnerId) || !integer(value.learnerCardVersion, 1) ||
       !text(value.title, 240) || value.templateId !== "segment-counting-v1" || value.sourceKind !== "reviewed_template" ||
       !["draft", "confirmed"].includes(String(value.status)) || !instant(value.createdAt) ||
-      (value.status === "draft" ? value.confirmedAt !== null : !instant(value.confirmedAt))) return invalid();
+      (value.status === "draft" ? value.confirmedAt !== null : !instant(value.confirmedAt)) || (Object.hasOwn(value, "preparationId") && !isCourseId(value.preparationId))) return invalid();
   if (typeof value.confirmedAt === "string" && Date.parse(value.confirmedAt) < Date.parse(value.createdAt)) return invalid();
   return {
     id: value.id.toLowerCase(), version: 1, learnerId: value.learnerId.toLowerCase(), learnerCardVersion: value.learnerCardVersion as number,
     title: value.title, templateId: "segment-counting-v1", sourceKind: "reviewed_template", status: value.status as "draft" | "confirmed",
-    createdAt: value.createdAt, confirmedAt: value.confirmedAt as string | null,
+    createdAt: value.createdAt, confirmedAt: value.confirmedAt as string | null, ...(isCourseId(value.preparationId) ? { preparationId: value.preparationId } : {}),
   };
 }
 function textList(value: unknown): string[] {
@@ -79,8 +82,10 @@ export function parseParentCourse(value: unknown, expectedId?: string): ParentCo
   const base = summary(value, expectedId);
   if (!object(value) || !object(value.preview)) return invalid();
   const preview = value.preview;
+  const adaptivePlan = Object.hasOwn(preview, "adaptivePlan") ? parseAdaptivePlan(preview.adaptivePlan) : undefined;
+  if (!!base.preparationId !== !!adaptivePlan || adaptivePlan && adaptivePlan.learnerCardVersion !== base.learnerCardVersion) return invalid();
   if (!text(preview.goal) || !integer(preview.estimatedMinutes, 1, 180) || !text(preview.adaptationNote) ||
-      !Array.isArray(preview.steps) || preview.steps.length !== 16) return invalid();
+      !Array.isArray(preview.steps) || (adaptivePlan ? preview.steps.length !== adaptivePlan.selectedSteps.length : preview.steps.length !== 16)) return invalid();
   const ids = new Set<string>(), questions = new Set<string>();
   const steps = preview.steps.map((step): ParentCourseStep => {
     if (!object(step) || !text(step.id, 80) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(step.id) || ids.has(step.id) ||
@@ -108,7 +113,9 @@ export function parseParentCourse(value: unknown, expectedId?: string): ParentCo
       new Set(preview.recommendedQuestionIds).size !== preview.recommendedQuestionIds.length ||
       preview.recommendedQuestionIds.some((item) => typeof item !== "string" || !steps.some((step) => step.questionId === item && step.usage === "core")) ||
       steps.filter((step) => step.usage === "core").length !== preview.recommendedQuestionIds.length) return invalid();
-  return { ...base, preview: { goal: preview.goal, prerequisites: textList(preview.prerequisites), estimatedMinutes: preview.estimatedMinutes as number, adultSupport: textList(preview.adultSupport), adaptationNote: preview.adaptationNote, recommendedQuestionIds: [...preview.recommendedQuestionIds] as string[], steps } };
+  const recommended = preview.recommendedQuestionIds as string[];
+  if (adaptivePlan && (adaptivePlan.selectedSteps.some((q, index) => recommended[index] !== q || steps[index]?.questionId !== q))) return invalid();
+  return { ...base, preview: { goal: preview.goal, prerequisites: textList(preview.prerequisites), estimatedMinutes: preview.estimatedMinutes as number, adultSupport: textList(preview.adultSupport), adaptationNote: preview.adaptationNote, recommendedQuestionIds: [...preview.recommendedQuestionIds] as string[], steps, ...(adaptivePlan ? { adaptivePlan } : {}) } };
 }
 
 export function createReviewedCourseApi(request: Request, studySetId: string) {

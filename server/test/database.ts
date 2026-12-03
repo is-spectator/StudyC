@@ -62,6 +62,22 @@ export async function openTestDb(options: { migrate?: boolean } = {}): Promise<D
 export async function dropAdditionsAfter(db: Db, version: number): Promise<void> {
   const {LEARNING_MIGRATIONS}=await import('../src/db/migrations.js');
   for(const migration of [...LEARNING_MIGRATIONS].reverse().filter(m=>m.version>version)){
+    if(migration.version===36){
+      const {COURSE_GUARD}=await import('../src/db/courses-schema.js'),{LESSON_GUARD}=await import('../src/db/lesson-sessions-schema.js');
+      await db.exec(`DELETE FROM study_lesson_preparations;
+       ALTER TABLE study_courses DROP COLUMN purpose,DROP COLUMN preparation_id;
+       ALTER TABLE study_lesson_sessions DROP CONSTRAINT adaptive_mainline,DROP CONSTRAINT adaptive_step_index,DROP CONSTRAINT adaptive_completion;
+       ALTER TABLE study_lesson_sessions DROP COLUMN purpose,DROP COLUMN preparation_id,DROP COLUMN path_version,DROP COLUMN adaptation_snapshot,DROP COLUMN adaptation_sha256,DROP COLUMN child_choice,DROP COLUMN adult_availability;
+       ALTER TABLE study_lesson_sessions ADD CONSTRAINT study_lesson_sessions_mainline_check CHECK(jsonb_typeof(mainline)='array' AND jsonb_array_length(mainline)=7);
+       ALTER TABLE study_lesson_sessions ADD CONSTRAINT study_lesson_sessions_step_index_check CHECK(step_index BETWEEN 0 AND 7);
+       ALTER TABLE study_lesson_sessions ADD CONSTRAINT study_lesson_sessions_check CHECK((status='completed' AND step_index=7 AND completed_at IS NOT NULL) OR (status<>'completed' AND step_index<7 AND completed_at IS NULL));
+       ALTER TABLE study_lesson_commands DROP CONSTRAINT study_lesson_commands_action_check;
+       ALTER TABLE study_lesson_commands ADD CONSTRAINT study_lesson_commands_action_check CHECK(action IN('start','submit','next','skip','pause','resume','request_help','ack_help'));
+       ALTER TABLE study_lesson_agent_turns DROP CONSTRAINT study_lesson_agent_turns_step_index_check;
+       ALTER TABLE study_lesson_agent_turns ADD CONSTRAINT study_lesson_agent_turns_step_index_check CHECK(step_index BETWEEN 0 AND 6);
+       CREATE OR REPLACE FUNCTION studyc_course_guard() RETURNS trigger AS $$${COURSE_GUARD}$$ LANGUAGE plpgsql;
+       CREATE OR REPLACE FUNCTION studyc_lesson_guard() RETURNS trigger AS $$${LESSON_GUARD}$$ LANGUAGE plpgsql;`);
+    }
     if(migration.version===35){
       const {LETTA_GUARD}=await import('../src/db/letta-schema.js');
       await db.exec(`ALTER TABLE study_letta_submissions DROP COLUMN execution_kind, DROP COLUMN teaching_conversation_id, DROP COLUMN teaching_context_sha256;
@@ -97,6 +113,7 @@ export async function dropAdditionsAfter(db: Db, version: number): Promise<void>
     if(migration.version===33)await db.exec('DROP FUNCTION studyc_course_guard();');
     if(migration.version===34)await db.exec('DROP FUNCTION studyc_lesson_guard();');
     if(migration.version===35)await db.exec('DROP FUNCTION studyc_teaching_guard();');
+    if(migration.version===36)await db.exec('DROP FUNCTION studyc_preparation_guard();');
     if(migration.version===30)await db.exec('DROP FUNCTION studyc_chapter_guard();');
     if(migration.version===29)await db.exec('DROP FUNCTION studyc_material_index_guard(); DROP FUNCTION studyc_queue_material_index();');
     if(migration.version===28)await db.exec('DROP FUNCTION studyc_memory_reset_guard();');

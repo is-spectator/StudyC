@@ -8,9 +8,12 @@ import { GenerateDialog } from "./Dialogs";
 import { errorText, jobError, type Build } from "./model";
 import { reviewedCourseSelection } from "./reviewed-course-route";
 import { lessonSelection } from "./lesson-route";
+import { preparationSelection } from "./preparation-route";
 const ReviewedCourses = lazy(() => import("./ReviewedCourses"));
 const LessonClassroom = lazy(() => import("./LessonClassroom"));
 const LessonRecordPanel = lazy(() => import("./LessonRecordPanel"));
+const PreparationPage = lazy(() => import("./PreparationPage"));
+const LessonSetup = lazy(() => import("./LessonSetup"));
 
 type Props = {
   studySetId: string;
@@ -24,7 +27,11 @@ type Props = {
 export default function SlimPlans(props: Props) {
   const lesson = lessonSelection(props.path, props.studySetId);
   if (lesson.kind === "invalid") return <div className="cloud-error" role="alert"><p>课堂链接无效，请从已确认课程重新打开。</p><button className="btn" onClick={() => props.onNavigate(`/platform/studyset/${props.studySetId}/study-plan`)}>返回学习计划</button></div>;
+  if (lesson.kind === "setup") return <Suspense fallback={<p role="status">正在准备孩子开课选择…</p>}><LessonSetup key={lesson.courseId} studySetId={props.studySetId} courseId={lesson.courseId} onNavigate={props.onNavigate} /></Suspense>;
   if (lesson.kind === "session") return <Suspense fallback={<p role="status">正在打开课堂…</p>}>{lesson.view === "record" ? <LessonRecordPanel key={lesson.sessionId} studySetId={props.studySetId} sessionId={lesson.sessionId} onNavigate={props.onNavigate} /> : <LessonClassroom key={lesson.sessionId} studySetId={props.studySetId} sessionId={lesson.sessionId} onNavigate={props.onNavigate} />}</Suspense>;
+  const preparation = preparationSelection(props.path, props.studySetId);
+  if (preparation.kind === "invalid") return <div className="cloud-error" role="alert"><p>备课链接无效，请从学习计划重新打开。</p><button className="btn" onClick={() => props.onNavigate(`/platform/studyset/${props.studySetId}/study-plan`)}>返回学习计划</button></div>;
+  if (preparation.kind !== "none") return <Suspense fallback={<p role="status">正在打开连续备课…</p>}><PreparationPage key={preparation.kind === "new" ? "new" : preparation.preparationId} {...props} preparationId={preparation.kind === "new" ? null : preparation.preparationId} /></Suspense>;
   const selection = reviewedCourseSelection(props.path, props.studySetId);
   const dailyJob = new URLSearchParams(props.path.split("?")[1]).has("slimJob");
   return <>

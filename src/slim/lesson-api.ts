@@ -2,6 +2,8 @@ import { AuthApiError, throwIfAborted, type RequestOptions } from "../auth/api.t
 import { isCourseId } from "./reviewed-course-api.ts";
 import { parseSegmentGraph, type SegmentGraph } from "./segment-graph.ts";
 import { validLearnerText } from "./learner-api.ts";
+import { parseAdaptivePresentation, type AdaptivePresentation } from "./adaptive-plan.ts";
+import { validChildLessonChoice, type AdultAvailability, type ChildLessonChoice } from "./preparation-settings.ts";
 
 export type AdultHelp = "none" | "access_only" | "math_hint" | "answer" | "unknown";
 export type LessonDraft = {
@@ -12,11 +14,12 @@ export type LessonDraft = {
   groupCounts: { startId: string; count: number | null }[];
   adultHelp: AdultHelp;
 };
-export type LessonActionName = "submit" | "next" | "skip" | "pause" | "resume" | "request_help" | "ack_help";
+export type LessonActionName = "submit" | "next" | "skip" | "pause" | "resume" | "request_help" | "ack_help" | "clarify_concept";
 type ActionBase = { clientRequestId: string; expectedVersion: number; stepId: string };
 export type LessonAction = ActionBase & (
   { action: "submit"; answer: LessonDraft } | { action: "pause" | "skip"; draft: LessonDraft | null } |
-  { action: "next" | "resume" | "request_help" } | { action: "ack_help"; deliveryId: string }
+  { action: "next" | "request_help" } | { action: "resume"; adultAvailability?: AdultAvailability } | { action: "ack_help"; deliveryId: string } |
+  { action: "clarify_concept"; answer: "yes" | "no" | "unsure"; adultHelp: AdultHelp }
 );
 export type LessonReceipt = { clientRequestId: string; action: "start" | LessonActionName; sessionVersion: number; appliedAt: string };
 export type LessonChecks = Partial<Record<"coverage" | "deduplication" | "validity" | "groups" | "total" | "addition" | "endpoints" | "between" | "sameSegment" | "explanation", string>>;
@@ -30,6 +33,7 @@ export type StudentStep = {
   kind: "diagnostic" | "teaching" | "practice" | "assessment" | "reflection" | "review";
   graph: SegmentGraph | null; prompt: string;
   scaffold: { type: "group_table"; startLabels: string[] } | null; usesPreviousGraph: boolean;
+  presentation?: { instructionChunks: string[]; expressionPreference: "point" | "written"; readingSupport: "self_read" | "adult_read" | "unknown"; density: "one_action" | "compact"; notice: string };
 };
 export type CurrentLessonStep = StudentStep & {
   responseKind: "enumeration" | "endpoints" | "same_segment" | "grouping" | "sum_check" | "explanation";
@@ -40,12 +44,15 @@ export type LessonSummary = {
   id: string; courseId: string; courseVersion: number; learnerId: string; learnerCardVersion: number;
   version: number; status: "active" | "paused" | "completed"; stepIndex: number; stepCount: number;
   createdAt: string; updatedAt: string; completedAt: string | null;
+  purpose?: "formal" | "diagnostic"; preparationId?: string;
 };
 export type LessonSession = LessonSummary & {
   currentStep: CurrentLessonStep | null; draft: LessonDraft | null; attempts: LessonAttempt[];
   feedback: { text: string; checks: LessonChecks } | null; delivery: LessonDelivery | null;
-  capabilities: { canSubmit: boolean; canNext: boolean; canSkip: boolean; canPause: boolean; canResume: boolean; canRequestHelp: boolean };
+  capabilities: { canSubmit: boolean; canNext: boolean; canSkip: boolean; canPause: boolean; canResume: boolean; canRequestHelp: boolean; canClarifyConcept?: boolean };
   lastOperation: LessonReceipt | null;
+  adaptation?: { ruleVersion: "segment-adaptation-v1"; route: "concept" | "duplicate" | "addition" | "enumeration" | "unobserved"; presentation: AdaptivePresentation; assessmentStatus: "not_yet_assessed" | "no_fresh_question" | "deferred" };
+  conceptClarification?: { prompt: string; answer: "yes" | "no" | "unsure" | null };
 };
 export type LessonRecord = { session: LessonSummary; attempts: LessonAttempt[]; events: { id: string; sequence: number; kind: string; questionId: string | null; createdAt: string; data: Record<string, unknown> }[] };
 export type LessonResult = { session: LessonSession; receipt: LessonReceipt; replayed: boolean };
@@ -56,7 +63,7 @@ const text = (value: unknown, max = 20000): value is string => typeof value === 
 const instant = (value: unknown): value is string => text(value, 50) && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
 const point = (value: unknown): value is string => text(value, 32) && /^[\p{L}\p{N}_-]+$/u.test(value);
 const question = (value: unknown): value is string => text(value, 20) && /^(?:D0[1-4]|G0[1-6]|I0[1-4]|R0[12])$/.test(value);
-const actionNames = ["submit", "next", "skip", "pause", "resume", "request_help", "ack_help"] as const;
+const actionNames = ["submit", "next", "skip", "pause", "resume", "request_help", "ack_help", "clarify_concept"] as const;
 const adultHelp = ["none", "access_only", "math_hint", "answer", "unknown"];
 function invalid(): never { throw new AuthApiError("invalid_response", "课堂回复不完整，请重新读取核对；已填写的草稿会保留。"); }
 function badInput(): never { throw new AuthApiError("invalid_request", "课堂请求无效，请核对当前步骤与填写内容。"); }
@@ -91,15 +98,17 @@ function parseReceipt(value: unknown): LessonReceipt {
   return { clientRequestId: value.clientRequestId, action: value.action as LessonReceipt["action"], sessionVersion: value.sessionVersion, appliedAt: value.appliedAt };
 }
 function parseSummary(value: unknown, expectedId?: string): LessonSummary {
+  const adaptive = object(value) && Object.hasOwn(value, "purpose");
   if (!object(value) || !isCourseId(value.id) || (expectedId && value.id.toLowerCase() !== expectedId.toLowerCase()) || !isCourseId(value.courseId) || value.courseVersion !== 1 ||
       !isCourseId(value.learnerId) || !integer(value.learnerCardVersion, 1) || !integer(value.version, 1) || !["active", "paused", "completed"].includes(String(value.status)) ||
-      value.stepCount !== 7 || !integer(value.stepIndex, 0, 7) || !instant(value.createdAt) || !instant(value.updatedAt) ||
+      (adaptive ? !integer(value.stepCount, 1, 16) || !["formal", "diagnostic"].includes(String(value.purpose)) || !isCourseId(value.preparationId) : value.stepCount !== 7 || Object.hasOwn(value, "preparationId")) || !integer(value.stepIndex, 0, Number(value.stepCount)) || !instant(value.createdAt) || !instant(value.updatedAt) ||
       (value.status === "completed" ? !instant(value.completedAt) : value.completedAt !== null)) return invalid();
   return { id: value.id.toLowerCase(), courseId: value.courseId.toLowerCase(), courseVersion: 1, learnerId: value.learnerId.toLowerCase(), learnerCardVersion: value.learnerCardVersion,
-    version: value.version, status: value.status as LessonSummary["status"], stepIndex: value.stepIndex, stepCount: 7, createdAt: value.createdAt, updatedAt: value.updatedAt, completedAt: value.completedAt as string | null };
+    version: value.version, status: value.status as LessonSummary["status"], stepIndex: value.stepIndex, stepCount: value.stepCount as number, createdAt: value.createdAt, updatedAt: value.updatedAt, completedAt: value.completedAt as string | null,
+    ...(adaptive ? { purpose: value.purpose as "formal" | "diagnostic", preparationId: value.preparationId as string } : {}) };
 }
 function parseStep(value: unknown, current = false): StudentStep {
-  if (!object(value) || !only(value, ["id", "questionId", "title", "kind", "graph", "prompt", "scaffold", "usesPreviousGraph", ...(current ? ["responseKind", "context"] : [])]) || !question(value.id) || !question(value.questionId) || value.id !== value.questionId || !text(value.title, 240) || !value.title ||
+  if (!object(value) || !only(value, ["id", "questionId", "title", "kind", "graph", "prompt", "scaffold", "usesPreviousGraph", ...(Object.hasOwn(value, "presentation") ? ["presentation"] : []), ...(current ? ["responseKind", "context"] : [])]) || !question(value.id) || !question(value.questionId) || value.id !== value.questionId || !text(value.title, 240) || !value.title ||
       !["diagnostic", "teaching", "practice", "assessment", "reflection", "review"].includes(String(value.kind)) || !text(value.prompt) || !value.prompt || typeof value.usesPreviousGraph !== "boolean") return invalid();
   const graph = parseSegmentGraph(value.graph);
   let scaffold: StudentStep["scaffold"] = null;
@@ -109,7 +118,13 @@ function parseStep(value: unknown, current = false): StudentStep {
     scaffold = { type: "group_table", startLabels: [...value.scaffold.startLabels] as string[] };
   }
   if (["answer", "teacher", "parentScript", "expectedTotal", "preview", "futureSteps"].some((key) => Object.hasOwn(value, key))) return invalid();
-  return { id: value.id, questionId: value.questionId, title: value.title, kind: value.kind as StudentStep["kind"], graph, prompt: value.prompt, scaffold, usesPreviousGraph: value.usesPreviousGraph };
+  let presentation: StudentStep["presentation"];
+  if (Object.hasOwn(value, "presentation")) {
+    const v = value.presentation;
+    if (!object(v) || !only(v, ["instructionChunks", "expressionPreference", "readingSupport", "density", "notice"]) || !Array.isArray(v.instructionChunks) || v.instructionChunks.length === 0 || v.instructionChunks.length > 100 || !v.instructionChunks.every((chunk) => text(chunk) && chunk.length > 0) || !["point", "written"].includes(String(v.expressionPreference)) || !["self_read", "adult_read", "unknown"].includes(String(v.readingSupport)) || !["one_action", "compact"].includes(String(v.density)) || !text(v.notice) || !v.notice) return invalid();
+    presentation = structuredClone(v) as StudentStep["presentation"];
+  }
+  return { id: value.id, questionId: value.questionId, title: value.title, kind: value.kind as StudentStep["kind"], graph, prompt: value.prompt, scaffold, usesPreviousGraph: value.usesPreviousGraph, ...(presentation ? { presentation } : {}) };
 }
 function parseAttempt(value: unknown): LessonAttempt {
   if (!object(value) || !isCourseId(value.id) || !question(value.questionId) || !integer(value.number, 1) || typeof value.first !== "boolean" || value.first !== (value.number === 1) || !instant(value.submittedAt) || !object(value.helpSnapshot)) return invalid();
@@ -123,7 +138,7 @@ function parseAttempt(value: unknown): LessonAttempt {
 }
 export function parseLessonSession(value: unknown, expectedId?: string): LessonSession {
   const base = parseSummary(value, expectedId);
-  if (!object(value) || !only(value, ["id", "courseId", "courseVersion", "learnerId", "learnerCardVersion", "version", "status", "stepIndex", "stepCount", "createdAt", "updatedAt", "completedAt", "currentStep", "draft", "attempts", "feedback", "delivery", "capabilities", "lastOperation"]) || !Array.isArray(value.attempts) || value.attempts.length > 1000 || !object(value.capabilities)) return invalid();
+  if (!object(value) || !only(value, ["id", "courseId", "courseVersion", "learnerId", "learnerCardVersion", "version", "status", "stepIndex", "stepCount", "createdAt", "updatedAt", "completedAt", "currentStep", "draft", "attempts", "feedback", "delivery", "capabilities", "lastOperation", ...(base.purpose ? ["purpose", "preparationId"] : []), ...(Object.hasOwn(value, "adaptation") ? ["adaptation"] : []), ...(Object.hasOwn(value, "conceptClarification") ? ["conceptClarification"] : [])]) || !Array.isArray(value.attempts) || value.attempts.length > 1000 || !object(value.capabilities)) return invalid();
   let currentStep: CurrentLessonStep | null = null;
   if (value.currentStep !== null) {
     const raw = value.currentStep;
@@ -154,8 +169,23 @@ export function parseLessonSession(value: unknown, expectedId?: string): LessonS
   const capabilities = value.capabilities;
   const keys = ["canSubmit", "canNext", "canSkip", "canPause", "canResume", "canRequestHelp"] as const;
   if (!keys.every((key) => typeof capabilities[key] === "boolean")) return invalid();
+  if (Object.hasOwn(capabilities, "canClarifyConcept") && typeof capabilities.canClarifyConcept !== "boolean") return invalid();
+  let adaptation: LessonSession["adaptation"];
+  if (Object.hasOwn(value, "adaptation")) {
+    if (base.purpose !== "formal") return invalid();
+    const v = value.adaptation;
+    if (!object(v) || !only(v, ["ruleVersion", "route", "presentation", "assessmentStatus"]) || v.ruleVersion !== "segment-adaptation-v1" || !["concept", "duplicate", "addition", "enumeration", "unobserved"].includes(String(v.route)) || !["not_yet_assessed", "no_fresh_question", "deferred"].includes(String(v.assessmentStatus))) return invalid();
+    adaptation = { ruleVersion: "segment-adaptation-v1", route: v.route as NonNullable<LessonSession["adaptation"]>["route"], presentation: parseAdaptivePresentation(v.presentation), assessmentStatus: v.assessmentStatus as NonNullable<LessonSession["adaptation"]>["assessmentStatus"] };
+  }
+  if (base.purpose === "formal" && !adaptation) return invalid();
+  let conceptClarification: LessonSession["conceptClarification"];
+  if (Object.hasOwn(value, "conceptClarification")) {
+    const v = value.conceptClarification;
+    if (!object(v) || !only(v, ["prompt", "answer"]) || !text(v.prompt) || !(v.answer === null || ["yes", "no", "unsure"].includes(String(v.answer)))) return invalid();
+    conceptClarification = { prompt: v.prompt, answer: v.answer as "yes" | "no" | "unsure" | null };
+  }
   return { ...base, currentStep, draft: value.draft === null ? null : parseLessonDraft(value.draft), attempts: value.attempts.map(parseAttempt), feedback, delivery,
-    capabilities: Object.fromEntries(keys.map((key) => [key, capabilities[key]])) as LessonSession["capabilities"], lastOperation: value.lastOperation === null ? null : parseReceipt(value.lastOperation) };
+    capabilities: { ...Object.fromEntries(keys.map((key) => [key, capabilities[key]])), ...(Object.hasOwn(capabilities, "canClarifyConcept") ? { canClarifyConcept: capabilities.canClarifyConcept as boolean } : {}) } as LessonSession["capabilities"], lastOperation: value.lastOperation === null ? null : parseReceipt(value.lastOperation), ...(adaptation ? { adaptation } : {}), ...(conceptClarification ? { conceptClarification } : {}) };
 }
 
 export function createLessonApi(request: Request, setId: string) {
@@ -169,9 +199,9 @@ export function createLessonApi(request: Request, setId: string) {
     return { session, receipt, replayed: value.replayed === true };
   }
   return {
-    async start(courseId: string, input: { clientRequestId: string; expectedCourseVersion: 1 }, signal?: AbortSignal) {
+    async start(courseId: string, input: { clientRequestId: string; expectedCourseVersion: 1; childChoice?: ChildLessonChoice; adultAvailability?: AdultAvailability }, signal?: AbortSignal) {
       const course = uuid(courseId);
-      if (!object(input) || !isCourseId(input.clientRequestId) || input.expectedCourseVersion !== 1 || Object.keys(input).length !== 2) return badInput();
+      if (!object(input) || !isCourseId(input.clientRequestId) || input.expectedCourseVersion !== 1 || Object.keys(input).some((key) => !["clientRequestId", "expectedCourseVersion", "childChoice", "adultAvailability"].includes(key)) || (input.childChoice !== undefined && (!validChildLessonChoice(input.childChoice) || Object.keys(input.childChoice).length === 0)) || (input.adultAvailability !== undefined && !["present", "start_only", "none"].includes(input.adultAvailability))) return badInput();
       const value = result(await call(`${root}/courses/${course}/sessions`, { method: "POST", body: { ...input }, signal }), undefined, input.clientRequestId);
       if (value.session.courseId !== course || value.receipt.action !== "start") return invalid();
       return value;
@@ -183,10 +213,12 @@ export function createLessonApi(request: Request, setId: string) {
     async action(sessionId: string, input: LessonAction, signal?: AbortSignal) {
       const session = uuid(sessionId);
       if (!object(input) || !isCourseId(input.clientRequestId) || !integer(input.expectedVersion, 1) || !question(input.stepId) || !actionNames.includes(input.action)) return badInput();
-      const extra = input.action === "submit" ? ["answer"] : ["pause", "skip"].includes(input.action) ? ["draft"] : input.action === "ack_help" ? ["deliveryId"] : [];
+      const extra = input.action === "submit" ? ["answer"] : input.action === "clarify_concept" ? ["answer", "adultHelp"] : ["pause", "skip"].includes(input.action) ? ["draft"] : input.action === "ack_help" ? ["deliveryId"] : input.action === "resume" && input.adultAvailability !== undefined ? ["adultAvailability"] : [];
       if (!only(input as unknown as Record<string, unknown>, ["clientRequestId", "expectedVersion", "stepId", "action", ...extra])) return badInput();
       try { if (input.action === "submit") parseLessonDraft(input.answer); if ((input.action === "pause" || input.action === "skip") && input.draft !== null) parseLessonDraft(input.draft); } catch { return badInput(); }
       if (input.action === "ack_help" && !isCourseId(input.deliveryId)) return badInput();
+      if (input.action === "clarify_concept" && (!["yes", "no", "unsure"].includes(input.answer) || !adultHelp.includes(input.adultHelp))) return badInput();
+      if (input.action === "resume" && input.adultAvailability !== undefined && !["present", "start_only", "none"].includes(input.adultAvailability)) return badInput();
       const value = result(await call(`${root}/lesson-sessions/${session}/actions`, { method: "POST", body: clone(input), signal }), session, input.clientRequestId);
       if (value.receipt.action !== input.action) return invalid(); return value;
     },

@@ -6,6 +6,10 @@ const eventLabels: Record<string, string> = {
   step_presented: "当前任务已准备",
   answer_submitted: "保存作答", submitted: "保存作答", submit: "保存作答",
   adult_help_reported: "家长报告了实际帮助",
+  concept_clarified: "保存额外概念核查，不修改第一次回答",
+  concept_clarification: "保存额外概念核查，不修改第一次回答",
+  clarify_concept: "保存额外概念核查，不修改第一次回答",
+  assessment_reclassified: "题图曝光状态变化，本题作为练习保留，尚未独立验收",
   grading_feedback_issued: "作答反馈已发出，显示尚未确认",
   next: "进入下一步", step_advanced: "进入下一步",
   step_skipped: "暂放本步，保留已有记录", skipped: "暂放本步", skip: "暂放本步",
@@ -25,6 +29,10 @@ export function hasGroupingRecord(draft: LessonDraft) {
 }
 export function pairEditorIsPrimary(step: Pick<CurrentLessonStep, "responseKind">) {
   return step.responseKind === "enumeration";
+}
+/** Keep audited formula/group lines intact while reducing one screen's reading load. */
+export function lessonReadingChunks(text: string, density: "one_action" | "compact") {
+  return density === "one_action" ? text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean) : [text];
 }
 
 /** Resuming changes transport state, not the parent's explicit draft choice. */
