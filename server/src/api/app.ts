@@ -39,6 +39,7 @@ import { registerFlashcardRoutes } from './flashcards.js';
 import { registerQuizRoutes } from './quizzes.js';
 import type { GenerationCallLedger } from '../generation/call-ledger.js';
 import { registerLearningProfileRoutes } from './learning-profile.js';
+import { registerLearnerRoutes } from './learner.js';
 
 export interface AppOptions {
   memoryController?:MemoryController;
@@ -212,6 +213,7 @@ export function createApp(db: Db, options: AppOptions) {
   });
   registerStudyRoutes(app, db, limits);
   registerLearningProfileRoutes(app,db,limits);
+  registerLearnerRoutes(app,db,limits);
   registerMemoryRoutes(app,options.memoryController,limits);
   registerSlimMetricRoutes(app,db,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits,{personalization:options.planPersonalizationEnabled});

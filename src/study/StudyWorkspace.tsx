@@ -9,7 +9,6 @@ import ToolBoundary from "./trial/ToolBoundary";
 import {parseSlimRoute, isSlimPage} from '../slim/routes';
 import {UploadDialog} from '../slim/Dialogs';
 import SlimPlans from '../slim/SlimPlans';
-import LearningProfileDialog from '../slim/LearningProfileDialog';
 import {
   useCallback,
   useEffect,
@@ -78,6 +77,8 @@ import "./workspace.css";
 import "./library/library.css";
 import "./trial/five-pages.css";
 
+const LearnerCardDialog = lazy(() => import('../slim/LearnerCardDialog'));
+const LearningProfileDialog = lazy(() => import('../slim/LearningProfileDialog'));
 const ImportPanel = lazy(() => import('./import/ImportPanel'));
 const CopyPanel = lazy(() => import('./copy/CopyPanel'));
 const TrashPanel = lazy(() => import('./trash/TrashPanel'));
@@ -304,6 +305,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   const [notice, setNotice] = useState("");
   const [slimUpload,setSlimUpload]=useState(false);
   const [learningProfileOpen,setLearningProfileOpen]=useState(false);
+  const [learnerCardOpen,setLearnerCardOpen]=useState(false);
   useEffect(() => {
     if (!mobile) return;
     const close = (event: KeyboardEvent) => {
@@ -553,10 +555,11 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           >
             <Trash2 />
           </a> : null}
-          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
+          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearnerCard={slim?()=>setLearnerCardOpen(true):undefined} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
         </div>
       </nav>
-      {slim&&learningProfileOpen?<LearningProfileDialog key={auth.user?.id} onClose={()=>setLearningProfileOpen(false)}/>:null}
+      {slim&&learnerCardOpen?<Suspense fallback={<p role="status">正在打开孩子学习卡…</p>}><LearnerCardDialog key={auth.user?.id} onClose={()=>setLearnerCardOpen(false)}/></Suspense>:null}
+      {slim&&learningProfileOpen?<Suspense fallback={<p role="status">正在打开账户学习偏好…</p>}><LearningProfileDialog key={auth.user?.id} onClose={()=>setLearningProfileOpen(false)}/></Suspense>:null}
       {mobile ? (
         <button
           className="cloud-nav-scrim"

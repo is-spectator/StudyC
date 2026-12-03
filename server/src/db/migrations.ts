@@ -12,6 +12,7 @@ import { READING_BUILDS_TABLES, READING_BUILDS_SQL, READING_BUILDS_OWNER_BODY, R
 import {SLIM_PLAN_TABLES,SLIM_PLAN_SQL,SLIM_PLAN_OWNER_BODY,SLIM_PLAN_IMMUTABLE_BODY} from './slim-plan-schema.js';
 import { AI_CALL_TABLES, AI_CALL_SQL, AI_CALL_GUARD } from './ai-call-schema.js';
 import { PROFILE_TABLES, PROFILE_SQL, PROFILE_IMMUTABLE } from './learning-profile-schema.js';
+import { LEARNER_TABLES, LEARNER_SQL, LEARNER_GUARD } from './learner-schema.js';
 import { LETTA_TABLES, LETTA_SQL, LETTA_GUARD } from './letta-schema.js';
 import { LETTA_GATEWAY_TABLES, LETTA_GATEWAY_SQL, LETTA_GATEWAY_GUARD } from './letta-gateway-schema.js';
 import { LETTA_CHAT_TABLES, LETTA_CHAT_SQL, LETTA_CHAT_GUARD } from './letta-chat-schema.js';
@@ -280,11 +281,17 @@ export const LEARNING_MIGRATIONS = [
   { version: 29, name: 'studyc_material_chunk_indexes', sql: MATERIAL_INDEX_SQL, tables: MATERIAL_INDEX_TABLES },
   { version: 30, name:'studyc_chapter_plan_summaries',sql:CHAPTER_SQL,tables:CHAPTER_TABLES },
   {version:31,name:'studyc_slim_business_metrics',sql:METRICS_SQL,tables:METRICS_TABLES},
+  {version:32,name:'studyc_single_learner_cards',sql:LEARNER_SQL,tables:LEARNER_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables){const shape=await tableShape(q,table);if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');tables[table]=shape;}
+  if (migration.version === 32) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_learner_guard()')`);
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(LEARNER_GUARD)) throw new Error('StudyC learner function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
   if(migration.version===31){const [fn]=await q.query<{body:string;definer:boolean}>("SELECT prosrc AS body,prosecdef AS definer FROM pg_proc WHERE oid=to_regprocedure('studyc_slim_metrics_guard()')");if(!fn||fn.definer||whitespace(fn.body)!==whitespace(METRICS_GUARD))throw Error('Metrics guard drift');return{tables,guard:whitespace(fn.body)}}
   if(migration.version===30){const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>("SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_chapter_guard()')");if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(CHAPTER_GUARD))throw Error('Chapter guard drift');return{tables,guard:whitespace(fn.body)}}
   if(migration.version===29){
