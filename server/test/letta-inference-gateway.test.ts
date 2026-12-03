@@ -8,6 +8,7 @@ import {
   startLettaInferenceGateway,
 } from "../src/letta/inference-gateway.js";
 import { LettaToolGateway } from "../src/letta/tools.js";
+import { lettaOutputContract } from "../src/letta/output-contract.js";
 import { createPassageGrounding } from "../src/generation/passage-grounding.js";
 import {
   generationResultSchema,
@@ -139,10 +140,7 @@ describe("Letta per-model inference gateway with real DB ledger and tool tickets
     expect(
       await f.tools.invoke(readId, "study_material", { sourceIds: ["s1"] }),
     ).toMatchObject({ ok: false, error: { code: "tool_duplicate" } });
-    const grounding = createPassageGrounding(
-      f.claim.snapshot,
-      generationResultSchema(f.claim.snapshot),
-    );
+    const grounding = lettaOutputContract(f.claim);
     const payload = {
       answer: "不透水路面会减少下渗并增加径流。",
       citations: [{ evidenceId: "s1-p1" }],

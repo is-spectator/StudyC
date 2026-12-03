@@ -17,11 +17,12 @@ import { GenerationStore } from '../src/generation/store.js';
 import { DEFAULT_GENERATION_POLICY } from '../src/generation/types.js';
 import { startGenerationWorker } from '../src/generation/worker.js';
 import { GenerationCallLedger, callBudgetFromEnv, meterDirectProvider } from '../src/generation/call-ledger.js';
+import { createGenerationRuntime } from '../src/runtime/generation-runtime.js';
 
 process.umask(0o077);
 if (process.env.NODE_ENV !== 'development' || process.env.STUDYC_LOCAL_ACCEPTANCE !== '1') throw new Error('Explicit development environment required');
 const args = process.argv.slice(2);
-if (args.length !== 0 && (args.length !== 2 || !['--planplan-config', '--bailian-secrets'].includes(args[0]!) || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
+if (args.length !== 0 && (args.length !== 2 || !['--planplan-config', '--bailian-secrets','--letta-config'].includes(args[0]!) || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
 const slim=process.env.STUDYC_SLIM==='1',cookieName=slim?'studyc-slim-session':'studyc-local-session';
 const localOrigin = slim?'http://127.0.0.1:5190':'http://127.0.0.1:5180';
 const allowedHosts = new Set(slim?['127.0.0.1:5190','127.0.0.1:18791']:['127.0.0.1:5180','127.0.0.1:18790']);
@@ -56,7 +57,17 @@ for (const seed of (slim ? [{...seeds[0]!,title:"我的第一个学习计划"}] 
 }
 await createStudySet(db, accounts[1]!.id, { clientRequestId: 'c3333333-3333-4333-8333-333333333333', title: '账户 B 的独立学习集' });
 let provider: ReturnType<typeof createOpenRouterGenerationProvider> | null = null;
-if (args[0] === '--bailian-secrets') {
+let runtimeEnv:NodeJS.ProcessEnv={...process.env,STUDYC_LETTA_ENABLED:'false',STUDYC_LETTA_GATEWAY_EMBEDDED:'false'};
+if(args[0]==='--letta-config'){
+  let config:{bailianSecretsFile:string;managerKeyFile:string;port:number;inferencePort:number};
+  try{
+    const fd=openSync(args[1]!,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    try{const stat=fstatSync(fd);if(!stat.isFile()||stat.size>16384||(stat.mode&0o077)!==0)throw Error();config=JSON.parse(readFileSync(fd,'utf8'))}finally{closeSync(fd)}
+    if(![config.bailianSecretsFile,config.managerKeyFile].every(p=>typeof p==='string'&&p.startsWith('/'))||![config.port,config.inferencePort].every(p=>Number.isInteger(p)&&p>=1024&&p<=65535))throw Error();
+  }catch{throw Error('Invalid private local Letta configuration')}
+  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
+  provider=generationProviderFromEnv(runtimeEnv);
+}else if (args[0] === '--bailian-secrets') {
   provider = generationProviderFromEnv({ ...process.env, STUDYC_AI_ENABLED: 'true', STUDYC_AI_PROVIDER: 'bailian', STUDYC_AI_SECRETS_FILE: args[1] });
 } else if (args[1]) {
   const fd = openSync(args[1], constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -69,8 +80,9 @@ if (args[0] === '--bailian-secrets') {
   } finally { closeSync(fd); }
 }
 const callLedger = new GenerationCallLedger(db, callBudgetFromEnv());
-if (provider) provider = meterDirectProvider(provider, callLedger);
-const store = new GenerationStore(db, DEFAULT_GENERATION_POLICY, provider?.config ?? null,{excerptSources:slim});
+const generation=await createGenerationRuntime(db,provider,DEFAULT_GENERATION_POLICY,callLedger,runtimeEnv,{excerptSources:slim});
+provider=generation.provider;
+const store=generation.store;
 const sessions = new Map<string, { userId: string; csrfToken: string }>();
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', ...headers } });
 const reject = (code: string, status: number, message = '本地验收请求未通过校验。') => json({ error: { code, message } }, status);
@@ -111,7 +123,7 @@ const server = serve({ hostname: '127.0.0.1', port: slim?18791:18790, fetch: asy
       for (const [key, item] of sessions) if (item.userId === session.userId) sessions.delete(key);
       return json({ ok: true }, 200, { 'set-cookie': cookieName+'=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
     }
-    if (url.pathname === '/v1/local/status' && request.method === 'GET') return json({ local: true, model: provider?.config.model ?? null, aiEnabled: !!provider });
+    if (url.pathname === '/v1/local/status' && request.method === 'GET') return json({ local: true, model: provider?.config.model ?? null, aiEnabled: !!provider,execution:store.usesLettaChat()?'letta':'direct' });
     if (url.pathname.startsWith('/v1/study/')) {
       const headers = new Headers(request.headers);
       headers.delete('cookie');
@@ -128,5 +140,7 @@ let closing = false;
 for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal, () => {
   if (closing) return; closing = true;
   const timer = setTimeout(() => process.exit(1), 11_000).unref();
-  void Promise.all([new Promise<void>(done => server.close(() => done())), worker?.stop()]).then(() => db.close()).then(() => { clearTimeout(timer); process.exit(0); });
+  const closed=new Promise<void>(done=>server.close(()=>done()));
+  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return generation.close()});
+  void Promise.all([closed, stopped]).then(() => db.close()).then(() => { clearTimeout(timer); process.exit(0); });
 });

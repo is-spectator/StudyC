@@ -114,7 +114,7 @@ export async function authApi<T>(path: string, options: RequestOptions = {}, fet
           let value: unknown;
           try { value = JSON.parse(data.join('\n')); } catch { throw new AuthApiError('invalid_response', '回答数据流格式不正确。'); }
           options.onEvent({ event, data: value, ...(id === undefined ? {} : { id }) });
-          if (event === 'done') return undefined as T;
+          if (event === 'done' || event === 'reconnect') return undefined as T;
         }
         if (buffer.length > 256 * 1024) throw new AuthApiError('invalid_response', '回答数据流格式不正确。');
       }

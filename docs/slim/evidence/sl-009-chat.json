@@ -1,0 +1,51 @@
+{
+  "protocol": "letta-scoped-passages-v2",
+  "databaseVersion": 27,
+  "localOnly": true,
+  "realBrowser": {
+    "passed": true,
+    "checks": [
+      "native_chat_refresh_during_generation_citation_dialog_and_no_refresh_billing",
+      "same_thread_x_to_y_rejects_x_only_marker",
+      "same_user_other_course_does_not_import_previous_facts",
+      "native_stop_then_original_request_retry",
+      "v2_supported_answer_and_protocol_context_rotation",
+      "independent_b_runtime_and_protected_account_boundary",
+      "v2_insufficient_evidence_canonical_message_and_legacy_failure_retained",
+      "original_openrouter_answer_retained_without_import",
+      "original_math_png_ocr_upload_save",
+      "existing_direct_plan_save_progress_and_refresh"
+    ],
+    "javascriptErrors": [],
+    "desktop": true,
+    "mobileWidth": 390,
+    "dashboard": true,
+    "hiddenPageBlocked": true
+  },
+  "regression": {
+    "pgliteBackendPassed": 759,
+    "defaultOptInSkipped": 1,
+    "postgresqlTargetedPassed": 20,
+    "frontendPassed": 178,
+    "deploymentPassed": 25,
+    "frontendBuild": true
+  },
+  "actualProtectedSse": {
+    "passed": true,
+    "testRunnerSeconds": 65.91,
+    "assertedRotationRangeMs": [
+      65000,
+      75000
+    ],
+    "requests": 2,
+    "jobs": 1,
+    "attempts": 1,
+    "modelCalls": 0
+  },
+  "retainedFailure": {
+    "protocol": "letta-scoped-passages-v1",
+    "reason": "insufficient answer string was empty and rejected by strict schema",
+    "rewritten": false
+  },
+  "productionDeployed": false
+}

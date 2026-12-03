@@ -5,11 +5,13 @@ import {
 } from "../generation/provider.js";
 import type { LettaGenerationProviderConfig } from "../generation/types.js";
 /** Explicit new routing identity. Historical direct requests are never rewritten. */
-export function lettaProviderConfig(): LettaGenerationProviderConfig {
+export function lettaProviderConfig(
+  protocolVersion: LettaGenerationProviderConfig["protocolVersion"] = "letta-scoped-passages-v2",
+): LettaGenerationProviderConfig {
   const config: LettaGenerationProviderConfig = {
     schemaVersion: 3,
     execution: "letta",
-    protocolVersion: "letta-scoped-passages-v1",
+    protocolVersion,
     provider: "bailian",
     baseUrl: BAILIAN_BASE_URL,
     region: "cn-beijing",

@@ -3,16 +3,25 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import {
+  openSync,
+  fstatSync,
+  readFileSync,
+  closeSync,
+  constants,
+} from "node:fs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
 if (
   args.length !== 0 &&
   (args.length !== 2 ||
-    !["--planplan-config", "--bailian-secrets"].includes(args[0]) ||
+    !["--planplan-config", "--bailian-secrets", "--letta-config"].includes(
+      args[0],
+    ) ||
     !args[1].startsWith("/"))
 ) {
   console.error(
-    "Usage: npm run slim -- [--planplan-config /absolute/private/OpenRouter.env | --bailian-secrets /absolute/private/bailian.json]",
+    "Usage: npm run slim -- [--planplan-config /absolute/private/OpenRouter.env | --bailian-secrets /absolute/private/bailian.json | --letta-config /absolute/private/local-letta.json]",
   );
   process.exit(2);
 }
@@ -22,6 +31,9 @@ const env = {
   STUDYC_LOCAL_ACCEPTANCE: "1",
   STUDYC_SLIM: "1",
   VITE_LOCAL_ACCEPTANCE: "1",
+  STUDYC_LETTA_ENABLED: args[0] === "--letta-config" ? "true" : "false",
+  STUDYC_LETTA_GATEWAY_EMBEDDED:
+    args[0] === "--letta-config" ? "true" : "false",
 };
 delete env.VITE_AUTH_MODE;
 const children = [];
@@ -52,11 +64,62 @@ function launch(command, childArgs) {
     if (!stopped) stop(code ?? 1);
   });
 }
-launch(process.execPath, [
-  resolve(root, "server/node_modules/tsx/dist/cli.mjs"),
-  "server/scripts/local-dev.ts",
-  ...args,
-]);
+if (args[0] === "--letta-config") {
+  let config;
+  try {
+    const fd = openSync(
+      args[1],
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+    try {
+      const stat = fstatSync(fd);
+      if (!stat.isFile() || stat.size > 16384 || (stat.mode & 0o077) !== 0)
+        throw Error();
+      config = JSON.parse(readFileSync(fd, "utf8"));
+    } finally {
+      closeSync(fd);
+    }
+    if (
+      !Number.isInteger(config.port) ||
+      config.port < 1024 ||
+      config.port > 65535
+    )
+      throw Error();
+  } catch {
+    console.error("Invalid private local Letta configuration");
+    process.exit(2);
+  }
+  launch(process.execPath, [
+    resolve(root, "services/letta-runtime-manager/main.mjs"),
+    "--config",
+    args[1],
+  ]);
+  let ready = false;
+  for (let i = 0; i < 60 && !stopped; i++) {
+    try {
+      const response = await fetch(
+        "http://127.0.0.1:" + config.port + "/internal/runtimes/ensure",
+        { method: "POST", body: "{}", signal: AbortSignal.timeout(500) },
+      );
+      const json = await response.json();
+      if (
+        response.status === 403 &&
+        json.error?.code === "manager_auth_failed"
+      ) {
+        ready = true;
+        break;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!ready) stop(1);
+}
+if (!stopped)
+  launch(process.execPath, [
+    resolve(root, "server/node_modules/tsx/dist/cli.mjs"),
+    "server/scripts/local-dev.ts",
+    ...args,
+  ]);
 let healthy = false;
 for (let i = 0; i < 100 && !stopped; i++) {
   try {

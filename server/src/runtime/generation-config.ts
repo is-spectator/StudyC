@@ -32,7 +32,7 @@ export function generationProviderConfig(env: NodeJS.ProcessEnv = process.env): 
     maxOutputTokens: 4096, timeoutMs: Number(rawTimeout), providerOnly: providerOnlyForModel(model) };
   validateProviderConfig(config); return config;
 }
-function credentialFromPrivateFile(path: string | undefined, field: 'OPENROUTER_API_KEY' | 'DASHSCOPE_API_KEY'): string {
+export function credentialFromPrivateFile(path: string | undefined, field: 'OPENROUTER_API_KEY' | 'DASHSCOPE_API_KEY'): string {
   if (!path || !isAbsolute(path)) throw new Error('STUDYC_AI_SECRETS_FILE must be an absolute private file');
   let fd: number | undefined;
   try {
