@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "image": "sha256:6306578485d7e0a9ab21f15e813d14f403ec2baaff86c8a4bc4cc434cc2e4db4",
+  "tests": [
+    "concurrent_initialisation_deduplicated",
+    "separate_state_mounts_and_bounded_resources",
+    "app_server_requires_capability",
+    "live_bailian_strict_json_original_citations_and_two_user_memory_isolation",
+    "no_capabilities_host_credentials_cross_user_or_arbitrary_egress",
+    "idle_stop_restart_preserves_canonical_agent_conversation_and_memory",
+    "forged_owner_rejected",
+    "memory_failure_is_bounded_and_leaves_no_container",
+    "disk_soft_limit_stops_runtime_and_refuses_restart",
+    "five_fresh_native_volume_cold_starts_without_file_lock_errors",
+    "singleton_manager_shutdown_stops_owned_containers"
+  ],
+  "startupAMs": 4198,
+  "startupBMs": 3402,
+  "gatewayToolNames": [
+    [
+      "study_material",
+      "StructuredOutput"
+    ],
+    [
+      "study_material",
+      "StructuredOutput"
+    ],
+    [
+      "study_material",
+      "StructuredOutput"
+    ],
+    []
+  ],
+  "structured": {
+    "toolCallbacks": 1,
+    "success": true,
+    "recoveryAttempts": 0,
+    "answer": "城市中的不透水路面会减少雨水下渗，并使暴雨期间的地表径流增加。",
+    "citations": [
+      {
+        "sourceId": "s1",
+        "materialId": "457a057c-f4b3-490c-9925-96e73ea33cd3",
+        "version": 1,
+        "quote": "城市中的不透水路面会减少雨水下渗，并使暴雨期间的地表径流增加。",
+        "start": 0,
+        "end": 31,
+        "page": null
+      }
+    ]
+  },
+  "peakMemoryBytes": 267243520,
+  "oomCode": "runtime_oom",
+  "modelCalls": [
+    {
+      "usage": {
+        "inputTokens": 887,
+        "outputTokens": 14,
+        "totalTokens": 901
+      },
+      "upstreamStatus": 200
+    },
+    {
+      "usage": {
+        "inputTokens": 969,
+        "outputTokens": 82,
+        "totalTokens": 1051
+      },
+      "upstreamStatus": 200
+    },
+    {
+      "usage": {
+        "inputTokens": 1073,
+        "outputTokens": 4,
+        "totalTokens": 1077
+      },
+      "upstreamStatus": 200
+    },
+    {
+      "usage": {
+        "inputTokens": 388,
+        "outputTokens": 44,
+        "totalTokens": 432
+      },
+      "upstreamStatus": 200
+    }
+  ],
+  "coldBoots": [
+    {
+      "index": 1,
+      "passed": true,
+      "elapsedMs": 4708
+    },
+    {
+      "index": 2,
+      "passed": true,
+      "elapsedMs": 4783
+    },
+    {
+      "index": 3,
+      "passed": true,
+      "elapsedMs": 4945
+    },
+    {
+      "index": 4,
+      "passed": true,
+      "elapsedMs": 4767
+    },
+    {
+      "index": 5,
+      "passed": true,
+      "elapsedMs": 4795
+    }
+  ],
+  "elapsedMs": 71432,
+  "scope": "Synthetic local runtime acceptance; no production deployment or product Letta activation"
+}
