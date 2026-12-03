@@ -1,3 +1,4 @@
+import {MATERIAL_INDEX_SQL,MATERIAL_INDEX_TABLES,MATERIAL_INDEX_GUARD,MATERIAL_INDEX_QUEUE} from './material-index-schema.js';
 import { MEMORY_CONTROL_SQL,MEMORY_CONTROL_TABLES,MEMORY_CONTROL_GUARD } from './memory-control-schema.js';
 import {IMPORT_TABLES,IMPORT_SQL} from './import-schema.js';
 import { EXPERIENCE_TABLES, EXPERIENCE_SQL, MATERIAL_VERSION_CAPTURE_BODY, MATERIAL_VERSION_IMMUTABLE_BODY, MATERIAL_VERSION_TRIGGER } from './experience-schema.js';
@@ -274,11 +275,20 @@ export const LEARNING_MIGRATIONS = [
   { version: 26, name: 'studyc_letta_gateway_grants', sql: LETTA_GATEWAY_SQL, tables: LETTA_GATEWAY_TABLES },
   { version: 27, name: 'studyc_letta_chat_adoption', sql: LETTA_CHAT_SQL, tables: LETTA_CHAT_TABLES },
   { version: 28, name: 'studyc_memory_control', sql: MEMORY_CONTROL_SQL, tables: MEMORY_CONTROL_TABLES },
+  { version: 29, name: 'studyc_material_chunk_indexes', sql: MATERIAL_INDEX_SQL, tables: MATERIAL_INDEX_TABLES },
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
-  for (const table of migration.tables) tables[table] = await tableShape(q, table);
+  for (const table of migration.tables){const shape=await tableShape(q,table);if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');tables[table]=shape;}
+  if(migration.version===29){
+    const functions=[];for(const [name,body] of [['studyc_material_index_guard',MATERIAL_INDEX_GUARD],['studyc_queue_material_index',MATERIAL_INDEX_QUEUE]]){
+      const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`,[name+'()']);
+      if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(body!))throw Error('StudyC material index guard drift');functions.push({...fn,body:whitespace(fn.body)});
+    }
+    const queue=await q.query<{name:string;definition:string;enabled:string}>(`SELECT t.tgname AS name,t.tgenabled AS enabled,pg_get_triggerdef(t.oid,true) AS definition FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid=to_regclass('study_material_versions') AND p.proname='studyc_queue_material_index' AND NOT t.tgisinternal`);
+    if(queue.length!==1||queue[0]!.name!=='studyc_material_index_queue'||queue[0]!.enabled!=='O')throw Error('StudyC material index queue drift');return {tables,functions,queue};
+  }
   if(migration.version===28){
     const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_memory_reset_guard()')`);
     if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(MEMORY_CONTROL_GUARD))throw Error('StudyC memory reset guard drift');
