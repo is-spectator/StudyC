@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { beforeAll, afterAll, beforeEach, describe, it, expect } from "vitest";
 import type { Db } from "../src/db/db.js";
 import { openTestDb, dropAdditionsAfter } from "./database.js";
-import { migrate, checkMigrations } from "../src/db/migrations.js";
+import { migrate, checkMigrations, LEARNING_MIGRATIONS } from "../src/db/migrations.js";
 import { GenerationStore } from "../src/generation/store.js";
 import {
   DEFAULT_GENERATION_POLICY,
@@ -354,7 +354,7 @@ it("upgrades real v21 without modifying its registry or sources", async () => {
           "SELECT version FROM studyc_schema_migrations ORDER BY version DESC LIMIT 1",
         )
       )[0]!.version,
-    ).toBe(22);
+    ).toBe(LEARNING_MIGRATIONS.at(-1)!.version);
   } finally {
     await db.close();
   }
