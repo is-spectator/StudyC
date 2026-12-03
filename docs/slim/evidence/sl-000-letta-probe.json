@@ -1,0 +1,286 @@
+{
+  "memoryWritesDenied": true,
+  "cleanAgentRebuild": true,
+  "memoryFiles": [
+    {
+      "name": "human.md",
+      "bytes": 123,
+      "sha256": "a84952952a5a328e80d88ddca48227da862264a60a88fb0a1aba5616d451bef0"
+    },
+    {
+      "name": "MEMORY.md",
+      "bytes": 9,
+      "sha256": "d7870cdadd1ac3b46461cce0776275aeb54f15f19338e597fafd0f277b1f0070"
+    }
+  ],
+  "cancellation": {
+    "requested": true,
+    "terminalObserved": true,
+    "success": false,
+    "stopReason": "interrupted",
+    "errorCode": "interrupted",
+    "processing": false
+  },
+  "disconnects": [
+    {
+      "window": "before_forward",
+      "canonicalAgent": "agent-local-8fd188f6-4625-4688-877e-747992e3953e",
+      "canonicalConversation": "local-conv-7",
+      "receipt": null,
+      "otidFound": false,
+      "processing": false,
+      "state": "proven_not_forwarded",
+      "additionalModelCalls": 0,
+      "toolsReregistered": []
+    },
+    {
+      "window": "after_forward_without_receipt",
+      "canonicalAgent": "agent-local-8fd188f6-4625-4688-877e-747992e3953e",
+      "canonicalConversation": "local-conv-8",
+      "receipt": null,
+      "otidFound": true,
+      "processing": false,
+      "state": "accepted_message_found",
+      "additionalModelCalls": 1,
+      "toolsReregistered": []
+    },
+    {
+      "window": "after_receipt",
+      "canonicalAgent": "agent-local-8fd188f6-4625-4688-877e-747992e3953e",
+      "canonicalConversation": "local-conv-9",
+      "receipt": "update_queue",
+      "otidFound": true,
+      "processing": false,
+      "state": "accepted_message_found",
+      "additionalModelCalls": 1,
+      "toolsReregistered": [],
+      "toolCallbackAfterReconnect": true,
+      "cleanConversationUsed": true
+    }
+  ],
+  "metrics": {
+    "coldStartMs": [
+      902,
+      904,
+      886
+    ],
+    "turnMs": [
+      12494,
+      3594,
+      6928,
+      3172,
+      2635,
+      7105,
+      5899
+    ],
+    "peakRuntimeRssKiB": 311312
+  },
+  "usage": [
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 944,
+        "outputTokens": 14,
+        "totalTokens": 958
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 995,
+        "outputTokens": 66,
+        "totalTokens": 1061
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 940,
+        "outputTokens": 24,
+        "totalTokens": 964
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 862,
+        "outputTokens": 27,
+        "totalTokens": 889
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 926,
+        "outputTokens": 56,
+        "totalTokens": 982
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 941,
+        "outputTokens": 2,
+        "totalTokens": 943
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 947,
+        "outputTokens": 12,
+        "totalTokens": 959
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 944,
+        "outputTokens": 14,
+        "totalTokens": 958
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 995,
+        "outputTokens": 575,
+        "totalTokens": 1570
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 942,
+        "outputTokens": 2,
+        "totalTokens": 944
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 942,
+        "outputTokens": 2,
+        "totalTokens": 944
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 945,
+        "outputTokens": 14,
+        "totalTokens": 959
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 996,
+        "outputTokens": 55,
+        "totalTokens": 1051
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 860,
+        "outputTokens": 14,
+        "totalTokens": 874
+      }
+    },
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": {
+        "inputTokens": 911,
+        "outputTokens": 2,
+        "totalTokens": 913
+      }
+    }
+  ],
+  "restartPreservedMemory": true,
+  "sdk": "0.8.90",
+  "runtime": "0.34.77",
+  "node": "v24.22.1",
+  "agent": "agent-local-8fd188f6-4625-4688-877e-747992e3953e",
+  "conversation": "local-conv-2",
+  "model": "qwen3.7-plus-2026-05-26",
+  "toolCalls": 5,
+  "calls": 15,
+  "isolatedPreferences": true,
+  "restoreProof": {
+    "sameCanonicalAgent": true,
+    "fullStateBackupRestored": true,
+    "privateRootRelativeMemory": "backend/memfs/agent-local-8fd188f6-4625-4688-877e-747992e3953e/memory",
+    "note": "Restored to the same runtime path; relocation is not assumed safe."
+  },
+  "restoreUsage": [
+    {
+      "model": "qwen3.7-plus-2026-05-26",
+      "tools": [
+        "study_material"
+      ],
+      "stream": true,
+      "usage": null
+    }
+  ]
+}

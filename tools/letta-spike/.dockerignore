@@ -1,0 +1,6 @@
+node_modules
+.local
+.letta
+.git
+.env*
+*.log

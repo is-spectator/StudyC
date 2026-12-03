@@ -10,6 +10,7 @@ reference/*.html
 __pycache__/
 *.pyc
 /.local/
+/.letta/
 
 # Generated deployment bundles and private operational material.
 deploy/artifacts/
