@@ -1,3 +1,4 @@
+import {METRICS_SQL,METRICS_TABLES,METRICS_GUARD} from './slim-metrics-schema.js';
 import {CHAPTER_SQL,CHAPTER_TABLES,CHAPTER_GUARD} from './chapter-plan-schema.js';
 import {MATERIAL_INDEX_SQL,MATERIAL_INDEX_TABLES,MATERIAL_INDEX_GUARD,MATERIAL_INDEX_QUEUE} from './material-index-schema.js';
 import { MEMORY_CONTROL_SQL,MEMORY_CONTROL_TABLES,MEMORY_CONTROL_GUARD } from './memory-control-schema.js';
@@ -278,11 +279,13 @@ export const LEARNING_MIGRATIONS = [
   { version: 28, name: 'studyc_memory_control', sql: MEMORY_CONTROL_SQL, tables: MEMORY_CONTROL_TABLES },
   { version: 29, name: 'studyc_material_chunk_indexes', sql: MATERIAL_INDEX_SQL, tables: MATERIAL_INDEX_TABLES },
   { version: 30, name:'studyc_chapter_plan_summaries',sql:CHAPTER_SQL,tables:CHAPTER_TABLES },
+  {version:31,name:'studyc_slim_business_metrics',sql:METRICS_SQL,tables:METRICS_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables){const shape=await tableShape(q,table);if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');tables[table]=shape;}
+  if(migration.version===31){const [fn]=await q.query<{body:string;definer:boolean}>("SELECT prosrc AS body,prosecdef AS definer FROM pg_proc WHERE oid=to_regprocedure('studyc_slim_metrics_guard()')");if(!fn||fn.definer||whitespace(fn.body)!==whitespace(METRICS_GUARD))throw Error('Metrics guard drift');return{tables,guard:whitespace(fn.body)}}
   if(migration.version===30){const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>("SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_chapter_guard()')");if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(CHAPTER_GUARD))throw Error('Chapter guard drift');return{tables,guard:whitespace(fn.body)}}
   if(migration.version===29){
     const functions=[];for(const [name,body] of [['studyc_material_index_guard',MATERIAL_INDEX_GUARD],['studyc_queue_material_index',MATERIAL_INDEX_QUEUE]]){

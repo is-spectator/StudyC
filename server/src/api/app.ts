@@ -1,3 +1,4 @@
+import {registerSlimMetricRoutes} from './slim-metrics.js';
 import type {MemoryController} from '../letta/memory.js';
 import {registerMemoryRoutes} from './memory.js';
 import {registerSlimPlanRoutes} from './slim-plans.js';
@@ -87,6 +88,7 @@ export function createApp(db: Db, options: AppOptions) {
   const app = new Hono<StudyEnv>();
   const limits = new SharedRateLimiter(db, options.rateLimitSecret);
   const ready = readiness(db);
+
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
     await next();
@@ -211,6 +213,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerStudyRoutes(app, db, limits);
   registerLearningProfileRoutes(app,db,limits);
   registerMemoryRoutes(app,options.memoryController,limits);
+  registerSlimMetricRoutes(app,db,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits,{personalization:options.planPersonalizationEnabled});
   registerExperienceRoutes(app, db, limits);
   registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

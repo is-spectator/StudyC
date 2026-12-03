@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "scope": "local_PGlite_complete_native_state_isolated_namespace",
+  "schemaVersion": 31,
+  "tableHashesMatched": 78,
+  "restoredVolumes": 3,
+  "nativeConversationsRetrieved": 3,
+  "backupSeconds": 2.397,
+  "restoreCopySeconds": 4.362,
+  "recoveryVerificationSeconds": 12.321,
+  "rtoSeconds": 16.683,
+  "rpoSecondsAtRestore": 217.1,
+  "targetRpoSeconds": 86400,
+  "targetRtoSeconds": 3600,
+  "backupBMinutes": 15,
+  "afterBMinutes": null,
+  "backupEpoch": 2,
+  "recoveredEpoch": 3,
+  "newModelCalls": 0,
+  "supplierRequests": 0,
+  "checks": [
+    "every_backed_up_studyc_table_row_count_and_hash_matches_fresh_database",
+    "real_sdk_restores_existing_native_agent_and_original_conversation_ids",
+    "latest_external_reset_journal_revokes_backup_epoch_and_old_runtime_cannot_restart",
+    "B_15_minute_preference_not_resurrected_A_30_minutes_unchanged",
+    "materials_pdf_metadata_progress_and_known_unknown_fees_preserved_no_model_replay"
+  ]
+}

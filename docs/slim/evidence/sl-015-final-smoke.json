@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "origin": "http://127.0.0.1:5190",
+  "model": "qwen3.7-plus-2026-05-26",
+  "execution": "letta",
+  "afterNormalRestart": {
+    "AConfirmedMinutes": 30,
+    "BConfirmedMinutes": null,
+    "BMemoryEpoch": 3,
+    "savedPlanProgressPreserved": true,
+    "oldCitationsReadable": true
+  },
+  "newModelCalls": 0,
+  "BUsage": {
+    "day": "2026-12-03",
+    "requests": 0,
+    "tokens": 0,
+    "reservedTokens": 0,
+    "reportedTokens": 0,
+    "unknownTokens": 0,
+    "limits": {
+      "requests": 20,
+      "tokens": 100000
+    },
+    "activeJobs": 0,
+    "running": 0
+  },
+  "browserErrors": []
+}

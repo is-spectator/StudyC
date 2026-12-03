@@ -46,6 +46,8 @@ export function UploadDialog({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const telemetry=useAuth();
+  const event=(kind:string,id:string)=>{void telemetry.request("/v1/study/learning-events",{method:"POST",body:{kind,operationId:id,studySetId:space}}).catch(()=>{})};
   const [mode, setMode] = useState<"file" | "text">("file"),
     [file, setFile] = useState<File | null>(null),
     [title, setTitle] = useState(""),
@@ -145,6 +147,7 @@ export function UploadDialog({
     setError("");
     intent.current ??= { id: crypto.randomUUID(), file, title, body, mode };
     const i = intent.current;
+    event("upload_started",i.id);
     try {
       if (i.mode === "file") {
         if (!i.file) throw new Error("先选择一个文件。");
@@ -225,12 +228,14 @@ export function UploadDialog({
           scope.current.signal,
         );
       }
+      event("upload_succeeded",i.id);
       if (!scope.current.signal.aborted) {
         intent.current = null;
         setPending(false);
         onSaved();
       }
     } catch (e) {
+      event(definite(e)?"upload_failed":"upload_unknown",i.id);
       if (!scope.current.signal.aborted) {
         if (definite(e)) {
           intent.current = null;

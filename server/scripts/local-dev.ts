@@ -59,7 +59,7 @@ for (const seed of (slim ? [{...seeds[0]!,title:"我的第一个学习计划"}] 
 }
 await createStudySet(db, accounts[1]!.id, { clientRequestId: 'c3333333-3333-4333-8333-333333333333', title: '账户 B 的独立学习集' });
 let provider: ReturnType<typeof createOpenRouterGenerationProvider> | null = null;
-let runtimeEnv:NodeJS.ProcessEnv={...process.env,STUDYC_LETTA_ENABLED:'false',STUDYC_LETTA_GATEWAY_EMBEDDED:'false'};
+let runtimeEnv:NodeJS.ProcessEnv={...process.env,STUDYC_LETTA_ENABLED:'false',STUDYC_LETTA_GATEWAY_EMBEDDED:'false',STUDYC_CHAT_EXECUTION:'direct'};
 if(args[0]==='--letta-config'){
   let config:{bailianSecretsFile:string;managerKeyFile:string;port:number;inferencePort:number};
   try{

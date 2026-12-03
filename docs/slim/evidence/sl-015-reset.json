@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "oldRetryStatus": 409,
+  "backupContainsDailyMinutes": 15,
+  "fromEpoch": 2,
+  "toEpoch": 3,
+  "afterFields": {
+    "goal": "",
+    "dailyMinutes": null,
+    "language": null,
+    "explanationStyle": null
+  },
+  "AUnchangedMinutes": 30
+}

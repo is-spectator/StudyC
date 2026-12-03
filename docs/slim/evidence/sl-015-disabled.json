@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "historyAndOriginalCitationReadable": true,
+  "aiEnabled": false,
+  "providerFallback": false,
+  "newChatStatus": 503,
+  "apiGuards": {
+    "anonymous": 401,
+    "csrf": 403,
+    "arbitraryPayload": 400,
+    "accountMismatch": 409
+  },
+  "migrationFingerprintCheck": "v31 passed at startup",
+  "errors": []
+}

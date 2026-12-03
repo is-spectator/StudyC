@@ -1,0 +1,178 @@
+{
+  "passed": true,
+  "checks": [
+    "two_logins_image_ocr_reviewed_save_paste_and_cross_user_404",
+    "ten_actual_interleaved_rounds_four_answers_six_confirmed_cancels",
+    "A_B_real_paste_upload_UI_and_refresh",
+    "B_saved_plan_first_task_completed_idempotent_save_390px",
+    "A_profile_unchanged_and_native_dialog_hidden_when_session_unavailable"
+  ],
+  "rounds": [
+    {
+      "number": 1,
+      "job": "eaeb406b-828a-4a60-9cf4-310f1ad6ddf5",
+      "thread": "2bd1a174-92f1-4c32-8ef2-067d2909b3a2",
+      "expected": "succeeded",
+      "status": "succeeded",
+      "errorCode": null,
+      "chatMs": 13541,
+      "ocrMs": 440,
+      "totalMs": 13541
+    },
+    {
+      "number": 2,
+      "job": "4ab2850d-5619-4abb-9a96-fada4c725c80",
+      "thread": "353f0f5c-2657-4076-aca3-6be62f4ca9cd",
+      "expected": "cancelled",
+      "phaseAtStop": "starting",
+      "cancelMs": 2773,
+      "status": "cancelled",
+      "ocrMs": 435,
+      "totalMs": 3246
+    },
+    {
+      "number": 3,
+      "job": "29c47eb0-4460-4359-8d6d-1117667a773f",
+      "thread": "04692550-31d7-4d07-9a18-fbb8cd2fd8cd",
+      "expected": "succeeded",
+      "status": "succeeded",
+      "errorCode": null,
+      "chatMs": 13848,
+      "ocrMs": 435,
+      "totalMs": 13848
+    },
+    {
+      "number": 4,
+      "job": "815890fd-fd19-44ae-866e-ac6c9ab226ee",
+      "thread": "9b8cbfa0-398c-41dc-86bb-ce70d9b4aaf4",
+      "expected": "cancelled",
+      "phaseAtStop": "starting",
+      "cancelMs": 2768,
+      "status": "cancelled",
+      "ocrMs": 450,
+      "totalMs": 2967
+    },
+    {
+      "number": 5,
+      "job": "11913abd-67ce-43fe-b64f-9c32a0cffdae",
+      "thread": "be671eb8-198b-4034-95bc-6496ab95ad75",
+      "expected": "succeeded",
+      "status": "succeeded",
+      "errorCode": null,
+      "chatMs": 13862,
+      "ocrMs": 453,
+      "totalMs": 13862
+    },
+    {
+      "number": 6,
+      "job": "8e688751-978e-43de-acd9-401f5d0d01b4",
+      "thread": "dba506e8-ba5e-406a-ae28-68fde52dd7b3",
+      "expected": "cancelled",
+      "phaseAtStop": "starting",
+      "cancelMs": 2770,
+      "status": "cancelled",
+      "ocrMs": 442,
+      "totalMs": 3118
+    },
+    {
+      "number": 7,
+      "job": "ee95cc41-8e52-4c97-ac0a-e2ad3eaa9956",
+      "thread": "f27ef0de-3cb2-4a08-b95d-401f9cf61186",
+      "expected": "succeeded",
+      "status": "succeeded",
+      "errorCode": null,
+      "chatMs": 13198,
+      "ocrMs": 428,
+      "totalMs": 13198
+    },
+    {
+      "number": 8,
+      "job": "928f9d16-a56a-4122-bd8f-0f1e5b4109cd",
+      "thread": "b7987238-a1f8-413f-a9a8-1bdf1d241362",
+      "expected": "cancelled",
+      "phaseAtStop": "starting",
+      "cancelMs": 2777,
+      "status": "cancelled",
+      "ocrMs": 462,
+      "totalMs": 2979
+    },
+    {
+      "number": 9,
+      "job": "abe69d09-9ec3-4931-a2a8-97a4ac80181a",
+      "thread": "b618694f-a71b-48b3-8b58-07c6d8bb6099",
+      "account": "A",
+      "expected": "cancelled",
+      "phaseAtStop": "starting",
+      "cancelMs": 4910,
+      "status": "cancelled",
+      "ocrMs": 432,
+      "totalMs": 5375
+    },
+    {
+      "number": 10,
+      "job": "8bd39290-7663-45fc-b556-c1446d2b1a2a",
+      "thread": "bc5d7d2b-2f21-4217-aecc-9a3b71138de6",
+      "account": "A",
+      "expected": "cancelled",
+      "phaseAtStop": "starting",
+      "cancelMs": 4921,
+      "status": "cancelled",
+      "ocrMs": 436,
+      "totalMs": 5389
+    }
+  ],
+  "errors": [],
+  "resources": {
+    "samples": 66,
+    "hostPeakRssKiB": 1264160,
+    "hostPeakCpuPercent": 63.6,
+    "runtimePeakMiB": 239.4,
+    "runtimePeakCpuPercent": 64.81
+  },
+  "thresholds": {
+    "hostRssMiB": 2048,
+    "runtimeMiB": 768,
+    "ocrMs": 30000,
+    "successMs": 90000,
+    "cancelMs": 15000,
+    "agentConcurrency": 1
+  },
+  "initialUsage": {
+    "A": {
+      "day": "2026-12-01",
+      "requests": 16,
+      "tokens": 59171,
+      "reservedTokens": 0,
+      "reportedTokens": 40629,
+      "unknownTokens": 18542,
+      "limits": {
+        "requests": 20,
+        "tokens": 100000
+      },
+      "activeJobs": 0,
+      "running": 0
+    },
+    "B": {
+      "day": "2026-12-01",
+      "requests": 12,
+      "tokens": 49690,
+      "reservedTokens": 0,
+      "reportedTokens": 49690,
+      "unknownTokens": 0,
+      "limits": {
+        "requests": 20,
+        "tokens": 100000
+      },
+      "activeJobs": 0,
+      "running": 0
+    }
+  },
+  "materialB": "78c5d8c0-228c-4dd9-8485-b8c6cd252c9c",
+  "materialA": "94fcc26b-9d10-4803-8ee5-80e6dd30d944",
+  "firstAnswerMentions15": true,
+  "firstSuccessThread": "2bd1a174-92f1-4c32-8ef2-067d2909b3a2",
+  "firstSegmentQuotaRejection": "B reached configured 20 generation attempts/day; ninth new request rejected before model dispatch. Quotas unchanged.",
+  "samplingGaps": 1,
+  "completedBTask": "e101e78c-69ce-45d4-96f5-01a84154cc6f",
+  "samplingGapNote": "One monitoring command failed; 66 valid samples retained. This is separate from browser/product errors."
+}

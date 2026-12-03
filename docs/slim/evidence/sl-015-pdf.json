@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "account": "A",
+      "sourceFile": "b26ca729-ebec-43c9-ae45-e5afd9fc9e5c",
+      "material": "68cc2e42-2985-4eb2-9457-8a3f77e63c7b",
+      "status": "ready",
+      "bytes": 668
+    },
+    {
+      "account": "B",
+      "sourceFile": "3d9926a7-78a1-4ad0-b428-ccd9994e5615",
+      "material": "7766f303-17fe-49c9-bb3f-64046be9f053",
+      "status": "ready",
+      "bytes": 668
+    }
+  ],
+  "errors": []
+}
