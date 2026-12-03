@@ -1,3 +1,4 @@
+import {validateRetrievalAuthority} from '../generation/retrieval-snapshot.js';
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Db, Transaction } from "../db/db.js";
@@ -120,6 +121,10 @@ export async function authorizeLettaExecution(
       [source.materialId, claim.userId, claim.studySetId, source.version],
     );
     if (!material) throw new LettaToolError("tool_context_revoked");
+    if(source.retrieval){
+      const [v]=await q.query<{body:string}>('SELECT body FROM study_material_versions WHERE material_id=$1 AND version=$2 AND user_id=$3 AND study_set_id=$4',[source.materialId,source.version,claim.userId,claim.studySetId]);
+      try{if(!v)throw Error();validateRetrievalAuthority(source,v.body)}catch{throw new LettaToolError('tool_context_revoked')}
+    }
   }
   return { context, submission, snapshot: job.input_snapshot };
 }

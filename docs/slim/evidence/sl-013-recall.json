@@ -1,0 +1,177 @@
+{
+  "passed": true,
+  "mode": "deterministic_retrieval_not_20_model_generated_answers",
+  "strategy": "lexical-cjk-v1",
+  "questions": 20,
+  "answerable": 16,
+  "recalled": 16,
+  "recall": 1,
+  "insufficient": 4,
+  "insufficientPass": 4,
+  "tailFacts": 6,
+  "tailPass": 6,
+  "maxContextBytes": 5597,
+  "modelCalls": 0,
+  "cases": [
+    {
+      "id": "water-energy",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 5549,
+      "segments": 4
+    },
+    {
+      "id": "water-cloud",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    },
+    {
+      "id": "urban-road",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 2771,
+      "segments": 2
+    },
+    {
+      "id": "rain-garden",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    },
+    {
+      "id": "tail-water-code",
+      "tail": true,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 125,
+      "segments": 1
+    },
+    {
+      "id": "tail-water-time",
+      "tail": true,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 4905,
+      "segments": 4
+    },
+    {
+      "id": "plant-site",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 4004,
+      "segments": 2
+    },
+    {
+      "id": "plant-vapor",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 4895,
+      "segments": 4
+    },
+    {
+      "id": "plant-carbon",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 4004,
+      "segments": 2
+    },
+    {
+      "id": "tail-plant-label",
+      "tail": true,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 4895,
+      "segments": 4
+    },
+    {
+      "id": "tail-plant-color",
+      "tail": true,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 4895,
+      "segments": 4
+    },
+    {
+      "id": "lever-rule",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 2002,
+      "segments": 1
+    },
+    {
+      "id": "resistor-unit",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    },
+    {
+      "id": "wire-length",
+      "tail": false,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    },
+    {
+      "id": "tail-beacon-color",
+      "tail": true,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 5597,
+      "segments": 5
+    },
+    {
+      "id": "tail-beacon-battery",
+      "tail": true,
+      "answerable": true,
+      "passed": true,
+      "contextBytes": 148,
+      "segments": 1
+    },
+    {
+      "id": "missing-bank",
+      "tail": false,
+      "answerable": false,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    },
+    {
+      "id": "missing-volcano",
+      "tail": false,
+      "answerable": false,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    },
+    {
+      "id": "missing-salary",
+      "tail": false,
+      "answerable": false,
+      "passed": true,
+      "contextBytes": 2002,
+      "segments": 1
+    },
+    {
+      "id": "missing-unselected",
+      "tail": false,
+      "answerable": false,
+      "passed": true,
+      "contextBytes": 2000,
+      "segments": 1
+    }
+  ]
+}

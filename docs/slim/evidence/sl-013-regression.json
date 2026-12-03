@@ -1,0 +1,18 @@
+{
+  "backend": {
+    "passed": 818,
+    "skipped": 1,
+    "reason": "opt-in 65-second SSE previously verified in SL-009"
+  },
+  "frontend": {
+    "passed": 178
+  },
+  "postgresRetrievalToolsGrounding": {
+    "passed": 56,
+    "tls": true
+  },
+  "typecheck": "passed",
+  "frontendBuild": "passed",
+  "serverBuild": "passed",
+  "schemaVersion": 29
+}

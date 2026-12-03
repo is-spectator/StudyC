@@ -1,3 +1,6 @@
+import {MaterialRetrievalService} from '../services/material-retrieval.js';
+import {validRetrievedSnapshot,rawRetrievalResult,stableResult} from './retrieval-snapshot.js';
+import {validateGenerationOutput} from './provider.js';
 import {stageCommittedPreferences,requireCurrentMemoryContext} from '../letta/memory-records.js';
 import {requireVisibleSet} from '../services/set-visibility.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -89,10 +92,12 @@ export class GenerationStore {
   private readonly chatProviderConfig:LettaGenerationProviderConfig|null;
   private readonly now: () => Date;
   private readonly excerptSources: boolean;
+  private readonly retrievalEnabled:boolean;
   constructor(private readonly db: Db, private readonly policy: GenerationPolicy,
-    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
+    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
     this.now = options.now ?? (() => new Date());
     this.excerptSources = options.excerptSources === true;
+    this.retrievalEnabled=options.retrieval===true;
     if (Object.values(policy).some(value => !Number.isSafeInteger(value) || value < 1) || policy.maxAttempts > 3) throw new Error('Invalid generation policy');
     if (providerConfig) validateProviderConfig(providerConfig);
     if(options.chatProviderConfig)validateProviderConfig(options.chatProviderConfig);
@@ -126,6 +131,7 @@ export class GenerationStore {
   }
 
   private async snapshot(q: Queryable, user: string, set: string, input: GenerationInput): Promise<GenerationSnapshot> {
+    if(this.retrievalEnabled&&input.kind==='chat_answer'&&'question' in input.config){const result=await new MaterialRetrievalService(this.db).snapshot(q as Transaction,user,set,input.sources,input.config.question);return{schemaVersion:2,promptVersion:'chat-answer-v1',config:input.config,...result}}
     const sources: GenerationSnapshot['sources'] = [];
     let bytes = 0;
     for (const [index, wanted] of input.sources.entries()) {
@@ -425,6 +431,7 @@ export class GenerationStore {
 
   private matchesResult(job: JobRow, result: GenerationResult | null): boolean {
     if (!result || result.schemaVersion !== 1) return false;
+    if(job.input_snapshot.schemaVersion===2){try{if(!validRetrievedSnapshot(job.input_snapshot))return false;return stableResult(validateGenerationOutput(rawRetrievalResult(result),job.input_snapshot))===stableResult(result)}catch{return false}}
     const config = job.input_snapshot.config;
     if(job.kind==='read_article'){try{validateReadArticleResult(result,job.input_snapshot);return true;}catch{return false;}}
     if (job.kind === 'assignment_grade') {

@@ -50,3 +50,4 @@
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media(max-width: 900px) { .chat-layout { grid-template-columns: 1fr; } .chat-history { display: flex; gap: 6px; padding: 10px; overflow-x: auto; } .chat-history h2,.chat-history > p { display: none; } .chat-history > button { width: auto; flex-shrink: 0; max-width: 190px; } }
 @media(max-width: 540px) { .chat-turns { padding: 15px; } .chat-compose { padding: 13px; } .chat-question { margin-left: 20px; } .chat-page .cloud-page-heading { align-items: flex-start; } .chat-page .cloud-page-heading h1 { font-size: 25px; } .chat-source-dialog { padding: 18px; } }
+.chat-answer small.chat-range-note { display: block; margin: 6px 0; line-height: 1.7; }

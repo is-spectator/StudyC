@@ -9,7 +9,7 @@ import './chat.css';
 import './chat-pages.css';
 
 type Citation = { sourceId: string; materialId: string; version: number; quote: string; start: number; end: number; page: number | null };
-type SnapshotSource = { sourceId: string; materialId: string; version: number; title: string; body: string };
+type SnapshotSource = { sourceId: string; materialId: string; version: number; title: string; body: string;retrieval?:{strategy:string;segments:{originalStart:number;originalEnd:number;contextStart:number;contextEnd:number}[]} };
 type Job = {
   id: string; status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted'; errorCode: string | null;
   result: { answer: string; citations: Citation[]; insufficientEvidence: boolean } | null;
@@ -217,7 +217,7 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate,
             {turns.map(turn => <article key={turn.id} className="chat-turn">
               <div className="chat-question"><span>你</span><p>{turn.question}</p></div>
               <div className="chat-answer"><img src="/assets/studyc/xiaoc-avatar.svg" alt="小C" /><div>
-                {turn.job.status === 'succeeded' && turn.job.result ? <><p className="chat-answer-text">{turn.job.result.answer}</p>{turn.job.result.insufficientEvidence ? <small>资料不足 · 可以补充内容后再问</small> : null}<div className="chat-citations">{turn.job.result.citations.map((citation, index) => {
+                {turn.job.status === 'succeeded' && turn.job.result ? <><p className="chat-answer-text">{turn.job.result.answer}</p>{turn.job.result.insufficientEvidence ? <small>资料不足 · 可以补充内容后再问</small> : null}{turn.job.inputSnapshot?.sources.some(s=>s.retrieval)?<small className="chat-range-note">本轮使用检索出的部分原文片段</small>:null}<div className="chat-citations">{turn.job.result.citations.map((citation, index) => {
                   const snapshot = turn.job.inputSnapshot?.sources.find(item => item.sourceId === citation.sourceId);
                   const title = snapshot?.title ?? turn.job.sources.find(item => item.sourceId === citation.sourceId)?.title ?? '引用资料';
                   return <button key={`${citation.sourceId}:${citation.start}`} onClick={() => setSource({ citation, snapshot, title })}><FileText size={12} />{index + 1}. {title}{citation.page ? ` · 第 ${citation.page} 页` : ''} · v{citation.version}</button>;
@@ -230,6 +230,6 @@ export default function ChatPanel({ studySetId, threadId, materials, onNavigate,
         {composer}
       </section>
     </div>
-    {source ? <div className="chat-source-backdrop" onClick={() => setSource(null)}><section ref={sourceDialog} role="dialog" aria-modal="true" aria-labelledby="chat-source-title" className="chat-source-dialog" onClick={event => event.stopPropagation()}><header><div><small>生成时的资料快照 · v{source.citation.version}{source.citation.page ? ` · 第 ${source.citation.page} 页` : ''}</small><h2 id="chat-source-title">{source.title}</h2></div><button className="icon-button" aria-label="关闭引用" onClick={() => setSource(null)}><X /></button></header><blockquote>{source.citation.quote}</blockquote>{source.snapshot ? <pre>{source.snapshot.body.slice(0, source.citation.start)}<mark>{source.snapshot.body.slice(source.citation.start, source.citation.end)}</mark>{source.snapshot.body.slice(source.citation.end)}</pre> : null}<a className="btn" href={`/platform/studyset/${studySetId}/material/${source.citation.materialId}`}>查看当前资料</a></section></div> : null}
+    {source ? <div className="chat-source-backdrop" onClick={() => setSource(null)}><section ref={sourceDialog} role="dialog" aria-modal="true" aria-labelledby="chat-source-title" className="chat-source-dialog" onClick={event => event.stopPropagation()}><header><div><small>生成时的资料快照 · v{source.citation.version}{source.citation.page ? ` · 第 ${source.citation.page} 页` : ''}</small><h2 id="chat-source-title">{source.title}</h2></div><button className="icon-button" aria-label="关闭引用" onClick={() => setSource(null)}><X /></button></header><blockquote>{source.citation.quote}</blockquote>{source.snapshot?.retrieval?<><p className="cloud-field-hint">本轮使用部分原文片段，引用位置按原资料保留。</p><pre><mark>{source.citation.quote}</mark></pre></>:source.snapshot ? <pre>{source.snapshot.body.slice(0, source.citation.start)}<mark>{source.snapshot.body.slice(source.citation.start, source.citation.end)}</mark>{source.snapshot.body.slice(source.citation.end)}</pre> : null}<a className="btn" href={`/platform/studyset/${studySetId}/material/${source.citation.materialId}`}>查看当前资料</a></section></div> : null}
   </div>;
 }
