@@ -22,12 +22,18 @@ npm ci
 在仓库根目录启动：
 
 ```sh
-npm run slim -- --planplan-config /absolute/path/to/private/OpenRouter.env
+npm run slim -- --bailian-secrets /absolute/path/to/private/bailian.json
 ```
 
 前端：http://127.0.0.1:5190 ，后端：http://127.0.0.1:18791 。点击“进入验收账户 A”进入独立测试账户。
 
-继续使用既有 OpenRouter 服务和模型。配置只在服务端读取，不进入浏览器。不要把密钥写入仓库。
+百炼秘密文件仅包含 `DASHSCOPE_API_KEY`，放在仓库外的私有普通文件中（建议目录权限 0700、文件权限 0600），不接受符号链接、共享数据库秘密或混合供应商密钥。默认使用北京端点和固定模型 `qwen3.7-plus-2026-05-26`，严格 JSON 输出、关闭思考和联网搜索；聊天保留流式答案与用量。计划和聊天采用 `grounded-passages-v1` 协议：对本次已有资料快照标注连续原文片段，模型只选择证据标识，服务端还原原文后继续执行原有唯一匹配、版本、坐标与页码校验，避免模型在引用时改写文字。它仍是同一份受限资料输入，不是全文检索，不额外读取资料。可通过 `BAILIAN_BASE_URL` 显式配置北京业务空间的 `https://<workspace>.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，不接受其他地域或任意第三方地址。
+
+原 OpenRouter 启动方式仍可用：`npm run slim -- --planplan-config /absolute/path/to/private/OpenRouter.env`。不带参数启动时不启用模型。两种配置均只在服务端读取，不进入浏览器。不要把密钥写入仓库。
+
+生产服务端需显式设置 `STUDYC_AI_ENABLED=true`、`STUDYC_AI_PROVIDER=bailian`、`STUDYC_AI_SECRETS_FILE`；默认供应商仍保留为 OpenRouter，避免影响原环境。百炼配置保存独立的版本、执行方式、地域和模型身份；旧任务保留原配置，切换后不会用新模型重放旧任务，原配置不可用时明确失败。
+
+本次接入是百炼直接模型调用，尚未接入 Letta 或长期记忆。继续沿用现有 Token 配额、超时、取消与重试规则，每次 attempt 只有一次模型外发、不自动修复重试。百炼用量保存供应商报告的 Token；不会将人民币估算写入 OpenRouter 的 `costCredits` 字段。多轮 Agent 账本与人民币预算属于后续规划。
 
 本地数据保存于 `.local/slim/`，与完整版 `.local/acceptance/` 分开，Cookie 名称也独立；可以同时运行完整版与 Slim。启动器只监听本机地址。部署此分支时设置服务端 `STUDYC_SLIM=1` 以启用相同的长文片段策略；前端沿用同源认证代理。
 

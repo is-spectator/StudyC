@@ -40,6 +40,17 @@ function provider(response: () => Response | Promise<Response> = () => Response.
 }
 
 describe('Bailian direct provider', () => {
+  it('versions the refusal contract without rewriting the historical passage protocol', async () => {
+    for (const version of ['grounded-passages-v1','grounded-passages-v2'] as const) {
+      const cfg={...config,protocolVersion:version} as GenerationProviderConfig;
+      const {transport,service}=provider(()=>stream(answer),cfg);
+      const task=claim();task.providerConfig=cfg;task.snapshot.promptVersion='chat-answer-v1';task.snapshot.config={language:'zh-CN',question:'城市路面影响？',history:[]};
+      expect((await service.generate(task,new AbortController().signal)).status).toBe('succeeded');
+      const sent=JSON.parse(String(transport.mock.calls[0]![1]!.body));
+      expect(sent.messages[0].content.includes('A refusal or statement')).toBe(version==='grounded-passages-v2');
+      expect(sent.messages[0].content).toContain(version);
+    }
+  });
   it('pins the fixed model, Beijing endpoint, JSON contract and non-thinking mode without OpenRouter options', async () => {
     const { transport, service } = provider();
     const task = claim(), result = await service.generate(task, new AbortController().signal);

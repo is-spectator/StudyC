@@ -66,7 +66,7 @@ describe('isolated generation configuration', () => {
     write({ DASHSCOPE_API_KEY: key });
     const options = { ...env, STUDYC_AI_PROVIDER: 'bailian', OPENROUTER_MODEL: 'baidu/old-model', OPENROUTER_BASE_URL: 'https://invalid.test' };
     const result = generationProviderFromEnv(options);
-    expect(result?.config).toMatchObject({ schemaVersion: 2, execution: 'direct', protocolVersion: 'grounded-passages-v1',
+    expect(result?.config).toMatchObject({ schemaVersion: 2, execution: 'direct', protocolVersion: 'grounded-passages-v2',
       provider: 'bailian', region: 'cn-beijing', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
       model: 'qwen3.7-plus-2026-05-26', outputMode: 'strict', enableThinking: false, providerOnly: [] });
     expect(JSON.stringify(result)).not.toContain(key);

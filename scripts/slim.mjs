@@ -8,11 +8,11 @@ const args = process.argv.slice(2);
 if (
   args.length !== 0 &&
   (args.length !== 2 ||
-    args[0] !== "--planplan-config" ||
+    !["--planplan-config", "--bailian-secrets"].includes(args[0]) ||
     !args[1].startsWith("/"))
 ) {
   console.error(
-    "Usage: npm run local:acceptance -- [--planplan-config /absolute/private/OpenRouter.env]",
+    "Usage: npm run slim -- [--planplan-config /absolute/private/OpenRouter.env | --bailian-secrets /absolute/private/bailian.json]",
   );
   process.exit(2);
 }
