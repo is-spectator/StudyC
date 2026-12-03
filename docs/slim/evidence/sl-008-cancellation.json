@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "image": "sha256:6306578485d7e0a9ab21f15e813d14f403ec2baaff86c8a4bc4cc434cc2e4db4",
+  "passed": true,
+  "tests": [
+    "real_sdk_explicit_cancellation_confirms_container_stop_within_10s",
+    "cancelled_job_has_no_result",
+    "in_flight_unknown_usage_retains_reservation"
+  ],
+  "stages": [
+    "runtime_ready",
+    "intent_persisted",
+    "before_send",
+    "after_send"
+  ],
+  "cancelRequestedAt": 1796117435741,
+  "lastOutcome": {
+    "status": "cancelled",
+    "errorCode": "cancelled",
+    "usage": {
+      "state": "unknown",
+      "inputTokens": null,
+      "outputTokens": null,
+      "totalTokens": null,
+      "costCredits": null,
+      "providerRequestId": null
+    }
+  },
+  "cancellation": {
+    "elapsedMs": 1589,
+    "actualRuntimeStopped": true,
+    "submissionStatus": "stopped",
+    "jobStatus": "cancelled",
+    "usageStates": [
+      "unknown"
+    ],
+    "resultSaved": false
+  },
+  "first": {
+    "jobId": "5c0fb40d-2de4-4693-a6f5-dc020c3a6db6",
+    "usage": {
+      "state": "unknown",
+      "inputTokens": null,
+      "outputTokens": null,
+      "totalTokens": null,
+      "costCredits": null,
+      "providerRequestId": null
+    }
+  }
+}

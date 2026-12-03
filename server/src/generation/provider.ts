@@ -28,14 +28,22 @@ export function providerOnlyForModel(model: string): string[] {
 
 export function validateProviderConfig(config: GenerationProviderConfig): void {
   if (!record(config) || !['compact', 'strict'].includes(config.outputMode) || !integer(config.maxOutputTokens, 1, 16384)
-    || !integer(config.timeoutMs, 1, 60000) || !Array.isArray(config.providerOnly)) throw new Error('Invalid generation provider configuration');
+    || !integer(config.timeoutMs, 1, 90000) || !Array.isArray(config.providerOnly)) throw new Error('Invalid generation provider configuration');
   const common = ['provider', 'baseUrl', 'model', 'outputMode', 'maxOutputTokens', 'timeoutMs', 'providerOnly'];
-  if (config.provider === 'openrouter' && exactKeys(config, common) && config.baseUrl === OPENROUTER_BASE_URL
+  if (config.provider === 'openrouter' && config.timeoutMs <= 60000 && exactKeys(config, common) && config.baseUrl === OPENROUTER_BASE_URL
     && typeof config.model === 'string' && JSON.stringify(config.providerOnly) === JSON.stringify(providerOnlyForModel(config.model))) return;
   if (config.provider === 'bailian' && exactKeys(config, [...common, 'schemaVersion', 'execution', 'protocolVersion', 'region', 'enableThinking'])
-    && config.schemaVersion === 2 && config.execution === 'direct' && ['chat-completions-v1', 'grounded-passages-v1', 'grounded-passages-v2'].includes(config.protocolVersion)
+    && config.schemaVersion === 2 && config.execution === 'direct' && config.timeoutMs <= 60000 && ['chat-completions-v1', 'grounded-passages-v1', 'grounded-passages-v2'].includes(config.protocolVersion)
     && config.region === 'cn-beijing' && config.enableThinking === false && isBailianBaseUrl(config.baseUrl)
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0) return;
+  if (config.provider === 'bailian' && config.execution === 'letta'
+    && exactKeys(config,[...common,'schemaVersion','execution','protocolVersion','region','enableThinking','sdkVersion','appVersion','maxModelCalls','maxToolCalls','modelTimeoutMs','toolTimeoutMs','cancelTimeoutMs'])
+    && config.schemaVersion === 3 && config.protocolVersion === 'letta-scoped-passages-v1'
+    && config.region === 'cn-beijing' && config.enableThinking === false && isBailianBaseUrl(config.baseUrl)
+    && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0 && config.outputMode === 'strict'
+    && config.sdkVersion === '0.8.90' && config.appVersion === '0.34.77' && config.maxModelCalls === 6
+    && config.maxToolCalls === 4 && config.modelTimeoutMs === 45000 && config.toolTimeoutMs === 5000
+    && config.cancelTimeoutMs === 10000 && config.timeoutMs === 90000 && config.maxOutputTokens === 4096) return;
   throw new Error('Invalid generation provider configuration');
 }
 export function isBailianBaseUrl(value: unknown): value is string {
@@ -47,7 +55,7 @@ export function sameProviderConfig(left: GenerationProviderConfig, right: Genera
   return left.provider === right.provider && left.baseUrl === right.baseUrl && left.model === right.model
     && left.outputMode === right.outputMode && left.maxOutputTokens === right.maxOutputTokens && left.timeoutMs === right.timeoutMs
     && JSON.stringify(left.providerOnly) === JSON.stringify(right.providerOnly)
-    && (left.provider !== 'bailian' || right.provider === 'bailian' && left.protocolVersion === right.protocolVersion);
+    && (left.provider !== 'bailian' || right.provider === 'bailian' && left.execution === right.execution && left.protocolVersion === right.protocolVersion);
 }
 function validSnapshot(snapshot: GenerationSnapshot): boolean {
   if (!record(snapshot) || snapshot.schemaVersion !== 1 || !snapshotKind(snapshot)
@@ -97,6 +105,7 @@ function usageFrom(value: unknown, fallbackId: string | null): GenerationUsage {
   return { state: inputTokens !== null && outputTokens !== null && totalTokens !== null && inputTokens + outputTokens === totalTokens ? 'reported' : 'unknown',
     inputTokens, outputTokens, totalTokens, costCredits: cost(usage.cost), providerRequestId: requestId(value.id) ?? requestId(metadata?.generation_id) ?? fallbackId };
 }
+export { usageFrom as generationUsageFromResponse };
 function httpError(status: number): string {
   if (status === 401 || status === 403) return 'provider_auth';
   if (status === 429) return 'provider_rate_limited';
@@ -115,6 +124,9 @@ function outputSchema(pointCount: number) {
       },
     } },
   } };
+}
+export function generationResultSchema(snapshot:GenerationSnapshot) {
+  return 'pointCount' in snapshot.config ? outputSchema(snapshot.config.pointCount) : learningSchema(snapshot);
 }
 export function validateGenerationOutput(content: string, snapshot: GenerationSnapshot): GenerationResult {
   if (snapshot.promptVersion === 'read-article-v1') { try { return validateReadArticleOutput(content,snapshot); } catch { throw new SafeFailure('invalid_output'); } }
@@ -230,7 +242,7 @@ export function createOpenRouterGenerationProvider(options: { config: Generation
   return createChatCompletionsGenerationProvider(options);
 }
 export function createBailianGenerationProvider(options: { config: GenerationProviderConfig; apiKey: string; fetch?: typeof fetch }): GenerationProvider {
-  if (options.config.provider !== 'bailian') throw new Error('Bailian configuration required');
+  if (options.config.provider !== 'bailian' || options.config.execution !== 'direct') throw new Error('Direct Bailian configuration required');
   return createChatCompletionsGenerationProvider(options);
 }
 function createChatCompletionsGenerationProvider(options: { config: GenerationProviderConfig; apiKey: string; fetch?: typeof fetch }): GenerationProvider {

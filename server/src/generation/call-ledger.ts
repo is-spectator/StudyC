@@ -169,6 +169,16 @@ export class GenerationCallLedger {
       ],
     );
     if (!rows.length) throw conflict();
+    if(claim.providerConfig.provider==='bailian' && claim.providerConfig.execution==='letta') {
+      const active=await q.query(`SELECT s.id FROM study_letta_submissions s JOIN study_generation_attempts a ON a.id=s.attempt_id
+        JOIN study_memory_epochs e ON e.user_id=s.user_id AND e.epoch=s.epoch
+        JOIN study_letta_runtimes r ON r.id=s.runtime_id
+        JOIN study_letta_gateway_grants g ON g.runtime_id=s.runtime_id AND g.submission_id=s.id
+        WHERE s.attempt_id=$1 AND s.user_id=$2 AND s.status IN ('accepted','running')
+        AND e.state='active' AND r.status='ready' AND g.status='active' AND a.lease_expires_at>clock_timestamp()
+        AND NOT EXISTS(SELECT 1 FROM study_letta_events t WHERE t.submission_id=s.id AND t.kind='tool' AND t.checkpoint->>'name'='StructuredOutput')`,[claim.attemptId,claim.userId]);
+      if(!active.length)throw conflict();
+    }
   }
   async reserve(
     claim: ClaimedGeneration,
@@ -215,6 +225,10 @@ export class GenerationCallLedger {
             "同一次模型调用的输入已变化。",
           );
         return { call: old, replayed: true };
+      }
+      if(claim.providerConfig.provider==='bailian' && claim.providerConfig.execution==='letta') {
+        const [used]=await q.query<{n:string}>('SELECT count(*) AS n FROM study_ai_calls WHERE attempt_id=$1',[claim.attemptId]);
+        if(Number(used?.n??0)>=claim.providerConfig.maxModelCalls)throw quota();
       }
       const day = this.now().toISOString().slice(0, 10),
         tokens = input.inputLimit + input.outputLimit,

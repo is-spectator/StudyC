@@ -35,6 +35,7 @@ The private manager config (0600, absolute path) contains:
 Create `manager-key.json` privately with exactly one field `MANAGER_AUTH_KEY`, a
 cryptographically random 32-byte base64url value (43 characters), mode 0600.
 It is separate from the supplier credential. The API reads that same HMAC secret
+value from its own service-owned 0600 copy (do not widen the manager file mode)
 through `STUDYC_LETTA_MANAGER_SECRETS_FILE` only when
 `STUDYC_LETTA_ENABLED=true`; its manager URL defaults to
 `http://127.0.0.1:18982`. No browser route exposes the manager or capability tokens.
@@ -69,6 +70,15 @@ Docker resources. Retained stopped QA volumes contain synthetic state and can be
 removed individually after evidence has been retained.
 
 ## State, stop and recovery
+
+SL-008 adds the signed `POST /internal/runtimes/prepare` operation so the trusted
+controller can register the inference-token hash in StudyC before container
+bootstrap. Its response contains only a private internal inference capability,
+never a supplier key. Model POSTs additionally require an active, lease-bound
+submission grant. A recovery catalog grant permits bootstrap/metadata only.
+Real executor, explicit cancellation and five SIGKILL scenario commands are
+documented in `docs/slim/sl-008-executor.md`; application activation follows in
+SL-009.
 
 Host `stateRoot` contains the singleton lock, layout marker and each server UUID's
 descriptor/capability files. Complete App Server state is held in its one private

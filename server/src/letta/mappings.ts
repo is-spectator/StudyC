@@ -347,7 +347,7 @@ export class LettaMappings {
       );
       if (!context) throw conflict();
       const [lease] = await q.query(
-        `SELECT a.id FROM study_generation_attempts a JOIN study_generation_jobs j ON j.id=a.job_id WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3 AND a.lease_token=$4 AND a.status='running' AND j.status='running' AND j.current_attempt_id=a.id AND a.lease_expires_at>$5 AND j.provider_config=$6::jsonb AND j.input_snapshot=$7::jsonb`,
+        `SELECT a.id FROM study_generation_attempts a JOIN study_generation_jobs j ON j.id=a.job_id WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3 AND a.lease_token=$4 AND a.status='running' AND j.status='running' AND j.current_attempt_id=a.id AND a.lease_expires_at>$5 AND a.lease_expires_at>clock_timestamp() AND j.provider_config=$6::jsonb AND j.input_snapshot=$7::jsonb`,
         [
           claim.attemptId,
           claim.jobId,

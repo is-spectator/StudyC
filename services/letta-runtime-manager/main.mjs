@@ -42,9 +42,11 @@ export async function createManagerServer(manager, key, { port = 18982 } = {}) {
           if (
             req.headers.origin ||
             req.method !== "POST" ||
-            !["/internal/runtimes/ensure", "/internal/runtimes/stop"].includes(
-              req.url,
-            )
+            ![
+              "/internal/runtimes/prepare",
+              "/internal/runtimes/ensure",
+              "/internal/runtimes/stop",
+            ].includes(req.url)
           ) {
             reply(403, { error: { code: "internal_only" } });
             return;
@@ -66,9 +68,11 @@ export async function createManagerServer(manager, key, { port = 18982 } = {}) {
           }
           verified = true;
           const descriptor = JSON.parse(raw),
-            result = req.url.endsWith("/ensure")
-              ? await manager.ensure(descriptor)
-              : await manager.stop(descriptor, "requested");
+            result = req.url.endsWith("/prepare")
+              ? await manager.prepare(descriptor)
+              : req.url.endsWith("/ensure")
+                ? await manager.ensure(descriptor)
+                : await manager.stop(descriptor, "requested");
           reply(200, result);
         } catch (error) {
           reply(

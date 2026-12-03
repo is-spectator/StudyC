@@ -421,6 +421,21 @@ export class RuntimeManager {
       epoch: d.epoch,
     };
   }
+  async prepare(raw) {
+    const d = descriptor(raw);
+    return this.serial(d, async () => {
+      if (this.closed) throw new RuntimeError("manager_stopped");
+      const dir = await this.verifyState(d);
+      return {
+        runtimeId: d.id,
+        epoch: d.epoch,
+        status: "prepared",
+        inferenceToken: (
+          await readFile(join(dir, ".inference-token"), "utf8")
+        ).trim(),
+      };
+    });
+  }
   async ensure(raw) {
     const d = descriptor(raw);
     const run = this.capacityChain.then(() =>
