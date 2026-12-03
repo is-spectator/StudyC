@@ -1,0 +1,80 @@
+{
+  "passed": true,
+  "mode": "explicit_synthetic_supplier_transport_real_queue_and_ledger",
+  "database": "PostgreSQL_TLS_isolated_schema",
+  "actualSupplierCalls": 0,
+  "rows": [
+    {
+      "scenario": "success",
+      "transportFixtureRequests": 1,
+      "calls": [
+        {
+          "status": "reported",
+          "reportedTokens": "120",
+          "accountedEstimatedCnyMicros": 360
+        }
+      ]
+    },
+    {
+      "scenario": "supplier_429",
+      "transportFixtureRequests": 1,
+      "calls": [
+        {
+          "status": "unknown",
+          "reportedTokens": null,
+          "accountedEstimatedCnyMicros": 67106
+        }
+      ]
+    },
+    {
+      "scenario": "timeout",
+      "transportFixtureRequests": 1,
+      "calls": [
+        {
+          "status": "unknown",
+          "reportedTokens": null,
+          "accountedEstimatedCnyMicros": 67106
+        }
+      ]
+    },
+    {
+      "scenario": "cancel",
+      "transportFixtureRequests": 1,
+      "calls": [
+        {
+          "status": "unknown",
+          "reportedTokens": null,
+          "accountedEstimatedCnyMicros": 67106
+        }
+      ]
+    },
+    {
+      "scenario": "retry",
+      "transportFixtureRequests": 2,
+      "calls": [
+        {
+          "status": "unknown",
+          "reportedTokens": null,
+          "accountedEstimatedCnyMicros": 67106
+        },
+        {
+          "status": "reported",
+          "reportedTokens": "120",
+          "accountedEstimatedCnyMicros": 360
+        }
+      ]
+    },
+    {
+      "scenario": "recovery_unknown",
+      "transportFixtureRequests": 0,
+      "calls": [
+        {
+          "status": "unknown",
+          "reportedTokens": null,
+          "accountedEstimatedCnyMicros": 1000
+        }
+      ]
+    }
+  ],
+  "note": "Actual user success/cancel/retry/recovery/memory evidence is reported separately; 429 and timeout fixtures are not live supplier incidents."
+}

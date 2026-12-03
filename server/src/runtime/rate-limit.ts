@@ -7,7 +7,7 @@ export class SharedRateLimiter {
     if (secret.length < 32) throw new Error('Rate-limit HMAC key requires at least 32 bytes');
   }
 
-  async consume(scope: 'chat' | 'write', userId: string, perMinute: number): Promise<void> {
+  async consume(scope: 'chat' | 'write' | 'telemetry', userId: string, perMinute: number): Promise<void> {
     if (!Number.isInteger(perMinute) || perMinute < 1 || perMinute > 1000) throw new Error('Invalid request limit');
     const hash = createHmac('sha256', this.secret).update(`${scope}:${userId}`).digest('hex');
     await this.db.tx(async (q) => {

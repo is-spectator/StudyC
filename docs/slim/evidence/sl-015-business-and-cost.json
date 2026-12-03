@@ -1,0 +1,161 @@
+{
+  "kind": "studyc-slim-operations-report-v1",
+  "scope": "synthetic_local_data_not_commercial_conversion_evidence",
+  "generatedAt": "2026-12-01T12:49:21.265Z",
+  "metrics": {
+    "definitionVersion": "slim-business-metrics-v1",
+    "since": "2026-11-01T00:00:00Z",
+    "uploadSaveSuccess": {
+      "numerator": 4,
+      "denominator": 4,
+      "rate": 1
+    },
+    "materialToValidPlan": {
+      "numerator": 7,
+      "denominator": 23,
+      "rate": 0.30434782608695654
+    },
+    "planSave": {
+      "numerator": 7,
+      "denominator": 8,
+      "rate": 0.875
+    },
+    "firstTaskCompleted": {
+      "numerator": 5,
+      "denominator": 7,
+      "rate": 0.7142857142857143
+    },
+    "returningLearningUtcDays": {
+      "numerator": 0,
+      "denominator": 2,
+      "rate": 0
+    },
+    "chatFailure": {
+      "numerator": 1,
+      "denominator": 23,
+      "rate": 0.043478260869565216
+    },
+    "chatCancelled": 7,
+    "planCosts": {
+      "byProviderCurrency": [
+        {
+          "provider": "bailian",
+          "model": "qwen3.7-plus-2026-05-26",
+          "currency": "CNY",
+          "status": "reported",
+          "calls": 14,
+          "cny_micros": 58360,
+          "reported_openrouter_credits": "0"
+        },
+        {
+          "provider": "bailian",
+          "model": "qwen3.7-plus-2026-05-26",
+          "currency": "CNY",
+          "status": "unknown",
+          "calls": 2,
+          "cny_micros": 136696,
+          "reported_openrouter_credits": "0"
+        }
+      ],
+      "reportedUsageEstimatedCny": 0.05836,
+      "reservedUnknownCny": 0.136696,
+      "estimatedCnyPerValidPlan": 0.007295
+    },
+    "notes": [
+      "Upload is authenticated client-reported save-attempt telemetry; OCR validation is a separate stage.",
+      "Returned learning means visits on at least two distinct UTC dates.",
+      "Valid means succeeded and structurally/source-quote validated, not proven learning efficacy.",
+      "CNY values are frozen-price estimates, not supplier invoices; unknown reserves are separate."
+    ]
+  },
+  "generationStates": [
+    {
+      "status": "cancelled",
+      "jobs": 7
+    },
+    {
+      "status": "failed",
+      "jobs": 1
+    },
+    {
+      "status": "interrupted",
+      "jobs": 1
+    },
+    {
+      "status": "succeeded",
+      "jobs": 30
+    }
+  ],
+  "unresolvedExternalRuns": [],
+  "costs": [
+    {
+      "provider": "bailian",
+      "model": "qwen3.7-plus-2026-05-26",
+      "currency": "CNY",
+      "purpose": "answer",
+      "status": "reported",
+      "calls": 53,
+      "reported_tokens": "86439",
+      "accounted_cny_micros": "195240",
+      "reported_openrouter_credits": "0"
+    },
+    {
+      "provider": "bailian",
+      "model": "qwen3.7-plus-2026-05-26",
+      "currency": "CNY",
+      "purpose": "answer",
+      "status": "unknown",
+      "calls": 2,
+      "reported_tokens": "0",
+      "accounted_cny_micros": "136696",
+      "reported_openrouter_credits": "0"
+    },
+    {
+      "provider": "bailian",
+      "model": "qwen3.7-plus-2026-05-26",
+      "currency": "CNY",
+      "purpose": "chapter_summary",
+      "status": "reported",
+      "calls": 9,
+      "reported_tokens": "8423",
+      "accounted_cny_micros": "22072",
+      "reported_openrouter_credits": "0"
+    },
+    {
+      "provider": "bailian",
+      "model": "qwen3.7-plus-2026-05-26",
+      "currency": "CNY",
+      "purpose": "outline",
+      "status": "reported",
+      "calls": 3,
+      "reported_tokens": "12778",
+      "accounted_cny_micros": "29672",
+      "reported_openrouter_credits": "0"
+    }
+  ],
+  "unknownCalls": [
+    {
+      "id": "23c115ae-861d-4a82-94c3-60ed1ccde593",
+      "job_id": "6c3a42e9-4ecc-4d95-a913-c1967d40fe88",
+      "attempt_id": "2d91a6b4-1e93-41de-b4d9-4806d0f69c63",
+      "provider": "bailian",
+      "currency": "CNY",
+      "status": "unknown",
+      "reserved_tokens": 21886,
+      "reserved_cny_micros": 68348,
+      "accounted_cny_micros": 68348
+    },
+    {
+      "id": "95985c43-4884-431c-b63c-39b3ad7fe173",
+      "job_id": "6c3a42e9-4ecc-4d95-a913-c1967d40fe88",
+      "attempt_id": "32841420-807f-4d66-b02e-038f256c2c8a",
+      "provider": "bailian",
+      "currency": "CNY",
+      "status": "unknown",
+      "reserved_tokens": 21886,
+      "reserved_cny_micros": 68348,
+      "accounted_cny_micros": 68348
+    }
+  ],
+  "cnyAmountsAre": "frozen-price estimates, not supplier invoices; unknown amounts stay reserved, not zero"
+}

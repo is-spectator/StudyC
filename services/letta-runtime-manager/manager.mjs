@@ -69,6 +69,11 @@ export class RuntimeManager {
       config.gid < 1
     )
       throw new RuntimeError("invalid_configuration");
+    if (
+      config.namespace !== undefined &&
+      !/^restore-[a-f0-9]{8,16}$/.test(config.namespace)
+    )
+      throw new RuntimeError("invalid_configuration");
     this.config = {
       memoryMiB: 768,
       cpus: 0.75,
@@ -124,7 +129,11 @@ export class RuntimeManager {
     }
   }
   name(d) {
-    return "studyc-letta-" + d.runtime_key;
+    return (
+      "studyc-letta-" +
+      (this.config.namespace ? this.config.namespace + "-" : "") +
+      d.runtime_key
+    );
   }
   directory(d) {
     return join(this.config.stateRoot, "runtimes", d.runtime_key);
@@ -249,7 +258,11 @@ export class RuntimeManager {
     return dir;
   }
   volumeName(d) {
-    return "studyc-letta-state-" + d.runtime_key;
+    return (
+      "studyc-letta-state-" +
+      (this.config.namespace ? this.config.namespace + "-" : "") +
+      d.runtime_key
+    );
   }
   async prepareVolume(d, dir) {
     const name = this.volumeName(d);
@@ -260,6 +273,9 @@ export class RuntimeManager {
         "create",
         "--label",
         "ai.clyna.studyc.managed=1",
+        ...(this.config.namespace
+          ? ["--label", "ai.clyna.studyc.namespace=" + this.config.namespace]
+          : []),
         "--label",
         "ai.clyna.studyc.runtime_key=" + d.runtime_key,
         "--label",
@@ -277,6 +293,8 @@ export class RuntimeManager {
     )
       throw new RuntimeError("volume_driver_invalid");
     if (
+      (labels["ai.clyna.studyc.namespace"] ?? "") !==
+        (this.config.namespace ?? "") ||
       labels["ai.clyna.studyc.runtime_key"] !== d.runtime_key ||
       labels["ai.clyna.studyc.user_id"] !== d.user_id ||
       labels["ai.clyna.studyc.epoch"] !== String(d.epoch)
@@ -374,6 +392,8 @@ export class RuntimeManager {
     const labels = info?.Config?.Labels ?? {};
     if (
       info.Image !== this.config.image ||
+      (labels["ai.clyna.studyc.namespace"] ?? "") !==
+        (this.config.namespace ?? "") ||
       labels["ai.clyna.studyc.runtime_key"] !== d.runtime_key ||
       labels["ai.clyna.studyc.user_id"] !== d.user_id ||
       labels["ai.clyna.studyc.epoch"] !== String(d.epoch)
@@ -568,9 +588,18 @@ export class RuntimeManager {
         )
           .split("\n")
           .filter(Boolean);
-        if (active.length >= this.config.maxRunning)
+        if (
+          active.filter((n) =>
+            this.config.namespace
+              ? n.startsWith("studyc-letta-" + this.config.namespace + "-")
+              : !n.startsWith("studyc-letta-restore-"),
+          ).length >= this.config.maxRunning
+        )
           throw new RuntimeError("runtime_capacity");
-        const network = "studyc-letta-net-" + d.runtime_key;
+        const network =
+          "studyc-letta-net-" +
+          (this.config.namespace ? this.config.namespace + "-" : "") +
+          d.runtime_key;
         const net = await this.inspect(network);
         if (net) {
           if (
@@ -584,6 +613,12 @@ export class RuntimeManager {
             "create",
             "--label",
             "ai.clyna.studyc.managed=1",
+            ...(this.config.namespace
+              ? [
+                  "--label",
+                  "ai.clyna.studyc.namespace=" + this.config.namespace,
+                ]
+              : []),
             "--label",
             "ai.clyna.studyc.runtime_key=" + d.runtime_key,
             "--label",
@@ -597,6 +632,9 @@ export class RuntimeManager {
           name,
           "--label",
           "ai.clyna.studyc.managed=1",
+          ...(this.config.namespace
+            ? ["--label", "ai.clyna.studyc.namespace=" + this.config.namespace]
+            : []),
           "--label",
           "ai.clyna.studyc.runtime_key=" + d.runtime_key,
           "--label",
@@ -696,7 +734,9 @@ export class RuntimeManager {
       await this.docker([
         "network",
         "rm",
-        "studyc-letta-net-" + d.runtime_key,
+        "studyc-letta-net-" +
+          (this.config.namespace ? this.config.namespace + "-" : "") +
+          d.runtime_key,
       ]).catch(() => {});
       this.access.delete(name);
       return { runtimeId: d.id, status: "stopped", reason };

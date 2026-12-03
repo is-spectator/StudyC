@@ -1,0 +1,52 @@
+{
+  "backendFull": {
+    "passed": 833,
+    "skipped": 2,
+    "skips": [
+      "opt-in 65-second SSE (verified in SL-009)",
+      "PostgreSQL-only multi-backend competition (run separately)"
+    ]
+  },
+  "frontend": {
+    "passed": 178
+  },
+  "postgresTlsFinal": {
+    "passed": 39,
+    "actualDifferentBackendPids": 2,
+    "isolatedTestSchema": true
+  },
+  "postgresTlsMigrationOps": {
+    "passed": 37
+  },
+  "pythonBackupRetentionJournal": {
+    "passed": 9
+  },
+  "managerAuthentication": {
+    "passed": 4
+  },
+  "deploymentRenderer": {
+    "passed": 25,
+    "memoryAndTelemetryRoutesIncluded": true,
+    "productionActivated": false
+  },
+  "billingTransportFixtures": {
+    "scenarios": 6,
+    "supplierRequests": 0
+  },
+  "typecheck": "passed",
+  "frontendBuild": "passed",
+  "serverBuild": "passed",
+  "schemaVersion": 31,
+  "realNativeRestore": "passed, 78 tables and 3 volumes, latest reset journal replayed before traffic",
+  "originalDatabaseUnchangedAfterIsolatedRestore": true,
+  "additionalLiveModelCheckAfterDailyRollover": "passed on 2026-12-03, new B epoch3 conversation correctly says no time preference and cites 55",
+  "earlierStandalonePrFixes": {
+    "prs": [
+      22,
+      23
+    ],
+    "issue": "historical migration fixture omitted call guard cleanup and hardcoded v22 after v23",
+    "localTargetTestsPerBranch": 37,
+    "runtimeCodeChanged": false
+  }
+}

@@ -97,11 +97,12 @@ export class GenerationStore {
   private readonly excerptSources: boolean;
   private readonly retrievalEnabled:boolean;
   private readonly chapterPlansEnabled:boolean;
+  private readonly gates:{acceptNew:boolean;claimPaused:boolean;chatDisabled:boolean};
   constructor(private readonly db: Db, private readonly policy: GenerationPolicy,
-    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chapterPlans?:boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
+    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chapterPlans?:boolean;acceptNew?:boolean;claimPaused?:boolean;chatDisabled?:boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
     this.now = options.now ?? (() => new Date());
     this.excerptSources = options.excerptSources === true;
-    this.retrievalEnabled=options.retrieval===true;this.chapterPlansEnabled=options.chapterPlans===true;
+    this.retrievalEnabled=options.retrieval===true;this.chapterPlansEnabled=options.chapterPlans===true;this.gates={acceptNew:options.acceptNew!==false,claimPaused:options.claimPaused===true,chatDisabled:options.chatDisabled===true};
     if (Object.values(policy).some(value => !Number.isSafeInteger(value) || value < 1) || policy.maxAttempts > 3) throw new Error('Invalid generation policy');
     if (providerConfig) validateProviderConfig(providerConfig);
     if(options.chatProviderConfig)validateProviderConfig(options.chatProviderConfig);
@@ -224,6 +225,8 @@ export class GenerationStore {
       if (existing.request_digest !== payloadHash) throw new GenerationError('idempotency_conflict', '同一次生成请求的配置已变化，请重新发起。');
       return { job: await this.present(q, existing), replayed: true };
     }
+    if(!this.gates.acceptNew)throw new GenerationError('service_unavailable','新的 AI 生成暂时暂停，已保存内容仍可读取。');
+    if(input.kind==='chat_answer'&&this.gates.chatDisabled)throw new GenerationError('service_unavailable','AI 聊天暂时关闭，历史对话仍可读取。');
     const providerConfig=input.kind==='chat_answer'&&this.chatProviderConfig?this.chatProviderConfig:this.providerConfig;
     if (!providerConfig) throw unavailable();
     if ((await q.query('SELECT id FROM study_generation_attempts WHERE user_id=$1 AND client_request_id=$2', [user, input.clientRequestId])).length) {
@@ -290,6 +293,7 @@ export class GenerationStore {
       if (existing.job_id !== job.id || existing.request_kind !== 'retry') throw new GenerationError('idempotency_conflict', '该请求标识已用于其他生成操作。');
       return { job: await this.present(q, job), replayed: true };
     }
+    if(!this.gates.acceptNew||job.kind==='chat_answer'&&this.gates.chatDisabled)throw new GenerationError('service_unavailable','新的 AI 生成暂时暂停，已保存内容仍可读取。');
     if (job.kind === 'mini_app') {
       // The generic retry endpoint must not spend quota for an archived app.
       // Cancellation remains available to clean up an existing queued attempt.
@@ -393,7 +397,7 @@ export class GenerationStore {
   async recoverExpired(): Promise<number> { return this.db.tx(q => this.expire(q, this.now()), lock); }
 
   async claim(): Promise<ClaimedGeneration | null> {
-    if (!this.providerConfig&&!this.chatProviderConfig) return null;
+    if (this.gates.claimPaused||!this.providerConfig&&!this.chatProviderConfig) return null;
     return this.db.tx(async q => {
       const now = this.now();
       await this.expire(q, now);
@@ -445,6 +449,7 @@ export class GenerationStore {
     if (job.kind === 'assignment_grade') {
       try { validateAssignmentGradeResult(result, job.input_snapshot); return true; } catch { return false; }
     }
+
     if (job.kind === 'mini_app') {
       try {
         const document = validateMiniAppDocument(result);

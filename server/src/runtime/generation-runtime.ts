@@ -65,6 +65,9 @@ export async function createGenerationRuntime(
   env: NodeJS.ProcessEnv = process.env,
   options: { excerptSources?: boolean; startGateway?: boolean } = {},
 ) {
+  if(env.STUDYC_CHAT_EXECUTION!==undefined&&!['direct','letta'].includes(env.STUDYC_CHAT_EXECUTION))throw Error('Invalid chat execution switch');
+  const pauseNew=enabled(env.STUDYC_NEW_GENERATIONS_PAUSED),pauseWorker=enabled(env.STUDYC_WORKER_PAUSED);
+  if(pauseWorker&&!pauseNew)throw Error('Pausing the worker requires pausing new generations first');
   const manager = runtimeManagerFromEnv(env),
     embedded = enabled(env.STUDYC_LETTA_GATEWAY_EMBEDDED);
   if (manager && (!primary || primary.config.provider !== "bailian"))
@@ -87,7 +90,7 @@ export async function createGenerationRuntime(
   if(chapterPlans&&(!primary||primary.config.provider!=='bailian'||!['grounded-passages-v1','grounded-passages-v2'].includes(primary.config.protocolVersion)))throw Error('Chapter plans require explicit grounded Bailian configuration');
   const store = new GenerationStore(db, policy, primary?.config ?? null, {
     excerptSources: options.excerptSources,
-    retrieval,chapterPlans,
+    retrieval,chapterPlans,acceptNew:!pauseNew,claimPaused:pauseWorker,chatDisabled:env.STUDYC_LETTA_ENABLED==='false'&&env.STUDYC_CHAT_EXECUTION!=='direct',
     ...(manager
       ? {
           chatProviderConfig: lettaProviderConfig(
