@@ -12,7 +12,7 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/),
 export const retrievalSourceSchema = z
   .object({
     schemaVersion: z.literal(1),
-    strategy: z.literal("lexical-cjk-v1"),
+    strategy: z.enum(["lexical-cjk-v1","chapter-samples-v1"]),
     querySha256: hash,
     originalBodySha256: hash,
     originalCharacters: z.number().int().positive().max(1048576),
@@ -138,7 +138,7 @@ export function snapshotCitation(
 }
 export function validRetrievedSnapshot(snapshot: GenerationSnapshot) {
   if (
-    snapshot.schemaVersion !== 2 ||
+    snapshot.schemaVersion !== 2 || !!snapshot.chapterPlan ||
     !Array.isArray(snapshot.sources) ||
     snapshot.sources.length < 1 ||
     snapshot.sources.length > 5 ||

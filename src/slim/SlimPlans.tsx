@@ -122,6 +122,9 @@ export default function SlimPlans({
   }
   return (
     <>
+      {(build ?? selectedBuild)?.job.chapterCoverage ? (
+        <ChapterCoverage build={(build ?? selectedBuild)!} />
+      ) : null}
       {!job && error ? (
         <div className="cloud-error" role="alert">
           <p>{error}</p>
@@ -261,5 +264,48 @@ export default function SlimPlans({
         />
       ) : null}
     </>
+  );
+}
+
+function ChapterCoverage({ build }: { build: Build }) {
+  const c = build.job.chapterCoverage;
+  if (!c) return null;
+  return (
+    <details className="cloud-archive-note">
+      <summary>
+        资料覆盖 · 已整理 {c.processedChapters}/{c.totalChapters} 章节片段 ·
+        计划引用 {c.coveredChapters}/{c.totalChapters}
+      </summary>
+      <p>
+        概要只依据选取的原文片段，其余内容未纳入。已整理不代表全文已读，也不代表全部内容已安排进计划。
+      </p>
+      <ul>
+        {c.chapters.map((x) => (
+          <li key={x.key}>
+            {x.materialTitle} · {x.title}：
+            {{
+              succeeded: "概要完成",
+              cached: "复用已验证概要",
+              running: ["queued", "running"].includes(build.job.status)
+                ? "整理中"
+                : "整理中断",
+              failed: "概要失败",
+              cancelled: "已停止",
+              pending: ["queued", "running"].includes(build.job.status)
+                ? "等待整理"
+                : "尚未完成",
+              not_selected: "未处理",
+            }[x.status] ?? "未处理"}
+            {x.covered ? "；计划已引用" : ""}
+            {x.selected
+              ? `（选取原文 ${Math.min(x.usedCharacters, x.originalCharacters)}/${x.originalCharacters} 字符）`
+              : ""}
+          </li>
+        ))}
+      </ul>
+      {c.unlistedChapters ? (
+        <p>另有 {c.unlistedChapters} 章节未列入本次处理范围。</p>
+      ) : null}
+    </details>
   );
 }

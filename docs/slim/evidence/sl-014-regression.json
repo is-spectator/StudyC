@@ -1,0 +1,21 @@
+{
+  "backend": {
+    "passed": 827,
+    "skipped": 1
+  },
+  "frontend": {
+    "passed": 178
+  },
+  "newChapterTests": 9,
+  "postgres": {
+    "chapterLedgerWorker": 29,
+    "finalChapterMigration": 37,
+    "tls": true
+  },
+  "pgliteChapterMigration": 37,
+  "typecheck": "passed",
+  "frontendBuild": "passed",
+  "serverBuild": "passed",
+  "schemaVersion": 30,
+  "firstFullRun": "2 failures in legacy migration fixture cleanup; fixed the missing new-function drop and reran full suite successfully"
+}

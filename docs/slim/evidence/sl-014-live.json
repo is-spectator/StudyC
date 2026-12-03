@@ -1,0 +1,18 @@
+{
+  "passed": false,
+  "checks": [],
+  "errors": [],
+  "materials": [],
+  "builds": [
+    {
+      "id": "b1fc4fd3-4055-429f-b5cc-526abb77d8d3"
+    }
+  ],
+  "repeatGeneration": {
+    "passed": true,
+    "set": "90c51019-693a-4dac-8f39-46fe943138de",
+    "job": "b1fc4fd3-4055-429f-b5cc-526abb77d8d3",
+    "cachedChapters": 9,
+    "attempts": 1
+  }
+}

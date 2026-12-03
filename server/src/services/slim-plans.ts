@@ -122,6 +122,7 @@ export class SlimPlanService {
         enabled = this.options.personalization === true;
       return {
         enabled,
+        chapterPlansEnabled:this.store.chapterPlansAvailable,
         profileVersion: enabled ? p.version : 0,
         dailyMinutes: enabled ? (p.fields.dailyMinutes ?? 30) : 30,
         goal: enabled ? p.fields.goal : "",

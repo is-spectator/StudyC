@@ -82,6 +82,7 @@ export async function dropAdditionsAfter(db: Db, version: number): Promise<void>
     if(migration.version===24)await db.exec('DROP FUNCTION studyc_profile_history_immutable();');
     if(migration.version===25)await db.exec('DROP FUNCTION studyc_letta_guard();');
     if(migration.version===26)await db.exec('DROP FUNCTION studyc_letta_gateway_guard();');
+    if(migration.version===30)await db.exec('DROP FUNCTION studyc_chapter_guard();');
     if(migration.version===29)await db.exec('DROP FUNCTION studyc_material_index_guard(); DROP FUNCTION studyc_queue_material_index();');
     if(migration.version===28)await db.exec('DROP FUNCTION studyc_memory_reset_guard();');
     if(migration.version===27)await db.exec('DROP FUNCTION studyc_letta_chat_guard();');

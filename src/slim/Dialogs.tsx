@@ -459,6 +459,7 @@ export function GenerateDialog({
     [pending, setPending] = useState(false),
     [defaults, setDefaults] = useState<{
       enabled: boolean;
+      chapterPlansEnabled?: boolean;
       profileVersion: number;
       dailyMinutes: number;
       goal: string;
@@ -479,6 +480,7 @@ export function GenerateDialog({
     void auth
       .request<{
         enabled: boolean;
+        chapterPlansEnabled?: boolean;
         profileVersion: number;
         dailyMinutes: number;
         goal: string;
@@ -687,7 +689,9 @@ export function GenerateDialog({
       </form>
       <p className="cloud-field-hint slim-footnote">
         计划会保存到你的空间。AI
-        依据资料整理重点，你可以随时调整节奏。长资料首版读取前部片段，生成后会明确标注。
+        {defaults?.chapterPlansEnabled
+          ? "按章节选取原文片段整理概要，再安排每日目标；生成后会显示已处理和未覆盖内容。"
+          : "依据资料整理重点，你可以随时调整节奏。长资料读取前部片段，生成后会明确标注。"}
       </p>
     </Modal>
   );

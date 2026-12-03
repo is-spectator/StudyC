@@ -7,7 +7,7 @@ export const PROMPTS: Record<GenerationKind, GenerationSnapshot['promptVersion']
   study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1', mini_app: 'mini-app-v1', assignment_grade: 'assignment-grade-v1', read_article:'read-article-v1',
 };
 export const snapshotKind = (snapshot: GenerationSnapshot): GenerationKind | undefined =>
-  snapshot.promptVersion==='study-plan-profile-v2'?'study_outline':(Object.keys(PROMPTS) as GenerationKind[]).find(kind => PROMPTS[kind] === snapshot.promptVersion);
+  ['study-plan-profile-v2','chapter-summary-v1','chapter-plan-v1'].includes(snapshot.promptVersion)?'study_outline':(Object.keys(PROMPTS) as GenerationKind[]).find(kind => PROMPTS[kind] === snapshot.promptVersion);
 export function normalizeConfig(kind: GenerationKind, value: GenerationConfig): GenerationConfig {
   const invalid = () => new GenerationError('invalid_input', '生成配置无效。');
   if (!value || typeof value !== 'object' || !['zh-CN', 'en'].includes(value.language)) throw invalid();

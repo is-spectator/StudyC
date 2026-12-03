@@ -1,0 +1,30 @@
+{
+  "currency": "CNY",
+  "amounts": "estimated_from_frozen_price_not_supplier_invoice",
+  "calls": [
+    {
+      "job_id": "63936c70-4862-4392-b58d-4c231511ae52",
+      "purpose": "chapter_summary",
+      "status": "reported",
+      "calls": 9,
+      "reported_tokens": 8423,
+      "estimated_cny_micros": 22072
+    },
+    {
+      "job_id": "63936c70-4862-4392-b58d-4c231511ae52",
+      "purpose": "outline",
+      "status": "reported",
+      "calls": 1,
+      "reported_tokens": 6024,
+      "estimated_cny_micros": 13410
+    },
+    {
+      "job_id": "b1fc4fd3-4055-429f-b5cc-526abb77d8d3",
+      "purpose": "outline",
+      "status": "reported",
+      "calls": 1,
+      "reported_tokens": 6026,
+      "estimated_cny_micros": 13426
+    }
+  ]
+}

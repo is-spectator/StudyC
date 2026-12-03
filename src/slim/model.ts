@@ -31,6 +31,22 @@ export type Job = {
     points: { text: string; citations: Citation[] }[];
   } | null;
   inputSnapshot: { sources: Source[] };
+  chapterCoverage?: {
+    totalChapters: number;
+    unlistedChapters: number;
+    processedChapters: number;
+    coveredChapters: number;
+    chapters: {
+      key: string;
+      title: string;
+      materialTitle: string;
+      status: string;
+      selected: boolean;
+      covered: boolean;
+      originalCharacters: number;
+      usedCharacters: number;
+    }[];
+  };
 };
 export type Build = {
   id: string;
