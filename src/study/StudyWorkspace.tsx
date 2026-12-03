@@ -7,6 +7,7 @@ import WorkspaceAssistant from "./trial/WorkspaceAssistant";
 import FocusTimer from "./trial/FocusTimer";
 import ToolBoundary from "./trial/ToolBoundary";
 import {parseSlimRoute, isSlimPage} from '../slim/routes';
+import {lessonSelection} from '../slim/lesson-route';
 import {UploadDialog} from '../slim/Dialogs';
 import SlimPlans from '../slim/SlimPlans';
 import {
@@ -512,7 +513,9 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
     sets.reload();
     setLibraryRevision((v) => v + 1);
   };
-  const canShowAssistant = !!setId && ['set','materials','material','flashcards','quizzes','mistakes','notes','plans','experience'].includes(route.kind) && !(route.kind==='experience'&&(route.tool==='tutor'||route.tool==='app'&&['build','app'].includes(new URLSearchParams(path.split('?')[1]).get('view')??''))) && !!currentSet.data;
+  const classroomRoute = slim && route.kind === 'plans' ? lessonSelection(path, setId) : null;
+  const isLessonFocus = classroomRoute?.kind === 'session' && classroomRoute.view === 'classroom';
+  const canShowAssistant = !isLessonFocus && !!setId && ['set','materials','material','flashcards','quizzes','mistakes','notes','plans','experience'].includes(route.kind) && !(route.kind==='experience'&&(route.tool==='tutor'||route.tool==='app'&&['build','app'].includes(new URLSearchParams(path.split('?')[1]).get('view')??''))) && !!currentSet.data;
   const closeAssistant = useCallback(() => {
     if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(false);
     else setAssistantVisible(false);
@@ -521,9 +524,9 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
 
   return (
     <div
-      className={`app cloud-app five-page-workspace ${setId ? "has-study-context" : "is-global-workspace"} route-${route.kind}`}
+      className={`app cloud-app five-page-workspace ${setId ? "has-study-context" : "is-global-workspace"} route-${route.kind}${isLessonFocus ? " lesson-focus" : ""}`}
     >
-      <nav className="rail cloud-rail" aria-label="主导航" inert={mobile || assistantMobile}>
+      {!isLessonFocus ? <nav className="rail cloud-rail" aria-label="主导航" inert={mobile || assistantMobile}>
         <a
           className="rail-button studyc-brand-link"
           href="/platform"
@@ -558,17 +561,17 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           </a> : null}
           <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearnerCard={slim?()=>setLearnerCardOpen(true):undefined} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
         </div>
-      </nav>
+      </nav> : null}
       {slim&&learnerCardOpen?<Suspense fallback={<p role="status">正在打开孩子学习卡…</p>}><LearnerCardDialog key={auth.user?.id} onClose={()=>{setLearnerCardOpen(false);setLearnerCardRevision(value=>value+1);}}/></Suspense>:null}
       {slim&&learningProfileOpen?<Suspense fallback={<p role="status">正在打开账户学习偏好…</p>}><LearningProfileDialog key={auth.user?.id} onClose={()=>setLearningProfileOpen(false)}/></Suspense>:null}
-      {mobile ? (
+      {!isLessonFocus && mobile ? (
         <button
           className="cloud-nav-scrim"
           aria-label="关闭导航"
           onClick={() => setMobile(false)}
         />
       ) : null}
-      {((setId || route.kind === 'home') && !sidebarCollapsed) || mobile ? (
+      {!isLessonFocus && (((setId || route.kind === 'home') && !sidebarCollapsed) || mobile) ? (
         <aside
           className={`set-sidebar cloud-sidebar ${mobile ? "is-open" : ""}`}
           aria-label="学习空间导航"
@@ -718,9 +721,9 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           )}
         </aside>
       ) : null}
-      <div className="main-area cloud-main" inert={mobile}>
-        <div className="trial-center" inert={assistantMobile}>
-        <header className="topbar cloud-topbar">
+      <div className="main-area cloud-main" inert={!isLessonFocus && mobile}>
+        <div className="trial-center" inert={!isLessonFocus && assistantMobile}>
+        {!isLessonFocus ? <header className="topbar cloud-topbar">
           <div className="breadcrumb">
             <button
               className="icon-button cloud-mobile-menu"
@@ -767,7 +770,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
             ) : null}
           </div>
           <div className="trial-top-actions">{!slim ? <FocusTimer/> : null}{canShowAssistant ? <button className="icon-button trial-chat-toggle" aria-label="展开聊天" onClick={() => { if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(value => !value); else setAssistantVisible(value => !value); }}><PanelRightOpen size={18}/></button> : null}</div>
-        </header>
+        </header> : null}
         <main className="main-scroll cloud-main-scroll">
           <ToolBoundary path={path}><Suspense fallback={<Loading text="正在打开学习工具…"/>}>
           {route.kind === 'redirect' ? <Loading text="正在打开页面…"/> : null}
@@ -980,7 +983,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
         </main>
         </div>
         {canShowAssistant ? <WorkspaceAssistant key={`${auth.user?.id}:${setId}`} studySetId={setId!} threadId={lastChatThreads[setId!]} onThreadChange={threadId => setLastChatThreads(old => ({...old,[setId!]:threadId}))} materials={materials.items} materialsLoading={materials.loading} materialId={route.kind === 'material' ? route.materialId : undefined} collapsed={!assistantVisible && !assistantMobile} mobileOpen={assistantMobile} onClose={closeAssistant} onContinue={(question, materialIds, threadId) => { if (!setId) return; if (go(studySetPath(setId)+'/chat/'+(threadId ?? 'new'))) setAssistantDraft({setId,question,materialIds}); }}/> : null}
-        {assistantMobile ? <button className="trial-assistant-scrim" aria-label="关闭聊天侧栏" onClick={() => setAssistantMobile(false)}/> : null}
+        {!isLessonFocus && assistantMobile ? <button className="trial-assistant-scrim" aria-label="关闭聊天侧栏" onClick={() => setAssistantMobile(false)}/> : null}
       </div>
       {dialog ? (
         <SetDialog

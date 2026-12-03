@@ -14,6 +14,7 @@ import { AI_CALL_TABLES, AI_CALL_SQL, AI_CALL_GUARD } from './ai-call-schema.js'
 import { PROFILE_TABLES, PROFILE_SQL, PROFILE_IMMUTABLE } from './learning-profile-schema.js';
 import { LEARNER_TABLES, LEARNER_SQL, LEARNER_GUARD } from './learner-schema.js';
 import { COURSE_TABLES, COURSE_SQL, COURSE_GUARD } from './courses-schema.js';
+import { LESSON_TABLES, LESSON_SQL, LESSON_GUARD } from './lesson-sessions-schema.js';
 import { LETTA_TABLES, LETTA_SQL, LETTA_GUARD } from './letta-schema.js';
 import { LETTA_GATEWAY_TABLES, LETTA_GATEWAY_SQL, LETTA_GATEWAY_GUARD } from './letta-gateway-schema.js';
 import { LETTA_CHAT_TABLES, LETTA_CHAT_SQL, LETTA_CHAT_GUARD } from './letta-chat-schema.js';
@@ -284,11 +285,17 @@ export const LEARNING_MIGRATIONS = [
   {version:31,name:'studyc_slim_business_metrics',sql:METRICS_SQL,tables:METRICS_TABLES},
   {version:32,name:'studyc_single_learner_cards',sql:LEARNER_SQL,tables:LEARNER_TABLES},
   {version:33,name:'studyc_reviewed_course_versions',sql:COURSE_SQL,tables:COURSE_TABLES},
+  {version:34,name:'studyc_lesson_sessions_and_evidence',sql:LESSON_SQL,tables:LESSON_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
   for (const table of migration.tables){const shape=await tableShape(q,table);if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');tables[table]=shape;}
+  if (migration.version === 34) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_lesson_guard()')`);
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(LESSON_GUARD)) throw new Error('StudyC lesson function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
   if (migration.version === 33) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_course_guard()')`);
     if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(COURSE_GUARD)) throw new Error('StudyC course function drift');

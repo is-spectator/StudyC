@@ -1,0 +1,285 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db, Queryable } from "../db/db.js";
+import { GenerationError } from "../generation/types.js";
+import { requireVisibleSet } from "./set-visibility.js";
+import { courseContentHash, studentStep, validateReviewedCourse, type ReviewedCourseTemplate } from "../teaching/segment-course-template.js";
+import { createSegmentLessonPack, type QID, type SegmentLessonHelp } from "../teaching/segment-lesson-pack.js";
+import { assessLessonAnswer, lessonDraftSchema } from "../teaching/lesson-assessment.js";
+import type { LessonAction, LessonAttempt, LessonChecks, LessonDelivery, LessonDraft, LessonHelpSnapshot, LessonReceipt, LessonRecord, LessonSessionSummary, LessonSessionView } from "../teaching/lesson-session-contracts.js";
+
+const uuid = z.uuid().transform((v) => v.toLowerCase());
+const version = z.number().int().positive().max(2147483646);
+const base = z.object({ clientRequestId: uuid, expectedVersion: version, stepId: z.string().regex(/^(?:D0[1-4]|G0[1-6]|I0[1-4]|R0[12])$/) });
+const actionSchema = z.discriminatedUnion("action", [
+  base.extend({ action: z.literal("submit"), answer: lessonDraftSchema }).strict(),
+  base.extend({ action: z.literal("pause"), draft: lessonDraftSchema.nullable() }).strict(),
+  base.extend({ action: z.literal("skip"), draft: lessonDraftSchema.nullable() }).strict(),
+  ...["next", "resume", "request_help"].map((action) => base.extend({ action: z.literal(action) }).strict()),
+  base.extend({ action: z.literal("ack_help"), deliveryId: uuid }).strict(),
+]);
+const startSchema = z.object({ clientRequestId: uuid, expectedCourseVersion: version }).strict();
+const mainline: QID[] = ["D01", "D02", "G02", "G03", "G04", "I01", "I03"];
+type SessionRow = {
+  id: string; user_id: string; study_set_id: string; course_id: string; course_version: number;
+  learner_id: string; learner_card_version: number; version: number; status: "active" | "paused" | "completed";
+  step_index: number; mainline: QID[]; context_question_id: "I01" | "I02";
+  content_snapshot: ReviewedCourseTemplate; content_sha256: string;
+  pack_snapshot: ReturnType<typeof createSegmentLessonPack>; pack_sha256: string; draft: LessonDraft | null;
+  created_at: Date | string; updated_at: Date | string; completed_at: Date | string | null;
+};
+type DeliveryRow = { id: string; help_id: string; kind: "instruction" | "hint"; level: "P" | "E"; text: string; status: "issued" | "acknowledged" };
+type AttemptRow = { id: string; question_id: string; number: number; response: LessonDraft; help_snapshot: LessonHelpSnapshot; checks: LessonChecks; submitted_at: Date | string };
+type CommandRow = { session_id: string; client_request_id: string; action: LessonReceipt["action"]; request_digest: string; session_version: number; created_at: Date | string };
+type ExposureRow = { kind: string; exposure_level: "seen" | "P" | "E" | "unknown"; delivery_status?: string | null; delivery_level?: "P" | "E" | null };
+type StoredExposureRow = Omit<ExposureRow, "exposure_level"> & { exposure_level: ExposureRow["exposure_level"] | null; adult_help?: string | null };
+type ExposureSummary = { level: LessonHelpSnapshot["priorExposureLevel"]; uncertainUpperBound: "P" | "E" | null };
+const adultHelpLevel = (help: string | null | undefined) => help === "answer" ? "E" : help === "math_hint" ? "P" : help === "unknown" ? "unknown" : null;
+function normalizeExposure<T extends StoredExposureRow>(row: T): (T & ExposureRow) | null {
+  const level = row.exposure_level ?? adultHelpLevel(row.adult_help);
+  return level ? { ...row, exposure_level: level } : null;
+}
+/** Keep uncertainty's upper bound when combining different episodes/sources.
+ * Feedback and an unacknowledged strategy may be at most P; neither can erase a
+ * known P from another source. Adult unknown or a possible answer remains
+ * potentially E. A later none/access_only report never retracts either fact. */
+function exposureSummary(rows: ExposureRow[]): ExposureSummary {
+  const level = (row: ExposureRow) => row.kind === "help_issued" && row.delivery_status === "acknowledged" ? row.delivery_level! : row.exposure_level;
+  const uncertain = rows.filter((row) => level(row) === "unknown");
+  const couldExposeAnswer = uncertain.some((row) => row.kind !== "grading_feedback_issued" && !(row.kind === "help_issued" && row.delivery_level === "P"));
+  const uncertainUpperBound = uncertain.length ? couldExposeAnswer ? "E" : "P" : null;
+  const knownLevel = rows.some((row) => level(row) === "E") ? "E" : rows.some((row) => level(row) === "P") ? "P" : null;
+  return { level: knownLevel === "E" ? "E" : couldExposeAnswer ? "unknown" : knownLevel ?? (uncertain.length ? "unknown" : rows.length ? "seen" : "none"), uncertainUpperBound };
+}
+const missing = () => new GenerationError("not_found", "没有找到这次课堂或操作记录。");
+const conflict = () => new GenerationError("version_conflict", "课堂已在另一页面变化，请核对最新记录后继续。");
+const blocked = (message: string) => new GenerationError("job_conflict", message);
+const iso = (date: Date | string) => new Date(date).toISOString();
+const receipt = (r: CommandRow): LessonReceipt => ({ clientRequestId: r.client_request_id, action: r.action, sessionVersion: r.session_version, appliedAt: iso(r.created_at) });
+const summary = (r: SessionRow): LessonSessionSummary => ({ id: r.id, courseId: r.course_id, courseVersion: r.course_version, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version, version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.mainline.length, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null });
+const attemptView = (a: AttemptRow): LessonAttempt => ({ id: a.id, questionId: a.question_id, number: a.number, first: a.number === 1, response: a.response, helpSnapshot: a.help_snapshot, checks: a.checks, submittedAt: iso(a.submitted_at) });
+
+export class LessonSessionService {
+  constructor(private readonly db: Db) {}
+  private lock(user: string) { return `studyc:lessons:${user}`; }
+  private async row(q: Queryable, user: string, set: string, id: string): Promise<SessionRow> {
+    const [r] = await q.query<SessionRow>(`SELECT s.* FROM study_lesson_sessions s JOIN study_courses c ON c.id=s.course_id AND c.user_id=s.user_id AND c.study_set_id=s.study_set_id
+      JOIN study_learners l ON l.id=s.learner_id AND l.user_id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND c.status='confirmed'`, [id, user, set]);
+    if (!r) throw missing();
+    if (courseContentHash(r.content_snapshot) !== r.content_sha256 || courseContentHash(r.pack_snapshot) !== r.pack_sha256) throw blocked("课堂内容需要核对，请保留记录后重试。");
+    return r;
+  }
+  private current(r: SessionRow) {
+    const id = r.mainline[r.step_index];
+    return id ? { id, step: studentStep(r.content_snapshot, id)!, teaching: r.pack_snapshot[id] } : null;
+  }
+  private fingerprints(r: SessionRow) {
+    const current = this.current(r);
+    if (!current) return { question: courseContentHash({ completed: true }), graph: null };
+    const graph = current.step.usesPreviousGraph ? studentStep(r.content_snapshot, r.context_question_id)!.graph : current.step.graph;
+    // Labels and question IDs are deliberately excluded from geometry identity.
+    const graphHash = graph ? courseContentHash({ orientation: graph.orientation, offsets: graph.positions.map((p) => p.offset) }) : null;
+    return { question: courseContentHash({ prompt: current.step.prompt, responseKind: current.teaching.responseKind, graphHash }), graph: graphHash };
+  }
+  private async event(q: Queryable, r: SessionRow, kind: string, data: Record<string, unknown>, level: "seen" | "P" | "E" | "unknown" | null = null, deliveryId: string | null = null) {
+    const fp = this.fingerprints(r);
+    await q.query(`INSERT INTO study_lesson_events(id,user_id,study_set_id,session_id,learner_id,sequence,step_index,question_id,kind,data,question_fingerprint,graph_fingerprint,exposure_level,delivery_id)
+      VALUES($1,$2,$3,$4,$5,(SELECT coalesce(max(sequence),0)+1 FROM study_lesson_events WHERE session_id=$4),$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [randomUUID(), r.user_id, r.study_set_id, r.id, r.learner_id, r.step_index, this.current(r)?.id ?? null, kind, JSON.stringify(data), fp.question, fp.graph, level, deliveryId]);
+  }
+  private async issue(q: Queryable, r: SessionRow, help: SegmentLessonHelp, kind: "instruction" | "hint") {
+    const id = randomUUID();
+    await q.query("INSERT INTO study_lesson_deliveries(id,user_id,study_set_id,session_id,step_index,question_id,help_id,kind,level,text) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [id, r.user_id, r.study_set_id, r.id, r.step_index, this.current(r)!.id, help.id, kind, help.level, help.text]);
+    await this.event(q, r, "help_issued", { deliveryId: id, helpId: help.id, kind, level: help.level, text: help.text, delivery: "issued" }, "unknown", id);
+  }
+  private async reportAdultHelp(q: Queryable, r: SessionRow, draft: LessonDraft | null, action: "submit" | "pause" | "skip") {
+    if (!draft) return;
+    const level = adultHelpLevel(draft.adultHelp);
+    if (level) await this.event(q, r, "adult_help_reported", { adultHelp: draft.adultHelp, source: "parent_report", action }, level);
+  }
+  private async enter(q: Queryable, r: SessionRow) {
+    const current = this.current(r);
+    if (!current) { await this.event(q, r, "completed", { message: "本次记录已保存。" }); return; }
+    await this.event(q, r, "step_presented", { questionId: current.id }, "seen");
+    if (current.teaching.instruction) await this.issue(q, r, current.teaching.instruction, "instruction");
+  }
+  private deliveries(q: Queryable, r: SessionRow) {
+    return q.query<DeliveryRow>("SELECT id,help_id,kind,level,text,status FROM study_lesson_deliveries WHERE session_id=$1 AND user_id=$2 AND step_index=$3 ORDER BY created_at,id", [r.id, r.user_id, r.step_index]);
+  }
+  private attempts(q: Queryable, r: SessionRow, all = false) {
+    return q.query<AttemptRow>(`SELECT id,question_id,number,response,help_snapshot,checks,submitted_at FROM study_lesson_attempts WHERE session_id=$1 AND user_id=$2 ${all ? "" : "AND step_index=$3"} ORDER BY step_index,number`, all ? [r.id, r.user_id] : [r.id, r.user_id, r.step_index]);
+  }
+  private feedback(checks: LessonChecks) {
+    const needs = Object.values(checks).some((c) => ["incomplete", "repeated", "invalid", "incorrect"].includes(c));
+    return { text: needs ? "这次作答已保存。有些地方还可以再检查；你可以保留原来的想法，选择讲解，或先继续。" : "这次作答和想法已保存。你可以继续，或选择讲解再看一遍。", checks };
+  }
+  private async view(q: Queryable, r: SessionRow): Promise<LessonSessionView> {
+    const current = this.current(r), attempts = await this.attempts(q, r), deliveries = await this.deliveries(q, r);
+    const [last] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE session_id=$1 AND user_id=$2 ORDER BY created_at DESC,client_request_id DESC LIMIT 1", [r.id, r.user_id]);
+    const delivery = deliveries.at(-1);
+    let context = null;
+    if (current?.step.usesPreviousGraph) {
+      const [prior] = await q.query<{ response: LessonDraft }>("SELECT response FROM study_lesson_attempts WHERE session_id=$1 AND user_id=$2 AND question_id=$3 ORDER BY number DESC LIMIT 1", [r.id, r.user_id, r.context_question_id]);
+      context = { questionId: r.context_question_id, step: studentStep(r.content_snapshot, r.context_question_id)!, answer: prior?.response ?? null };
+    }
+    const pending = deliveries.some((d) => d.status === "issued");
+    const instructionReady = !current?.teaching.instruction || deliveries.some((d) => d.kind === "instruction" && d.status === "acknowledged");
+    const active = r.status === "active";
+    return { ...summary(r), currentStep: current ? { ...current.step, responseKind: current.teaching.responseKind, context } : null,
+      draft: r.draft, attempts: attempts.map(attemptView), feedback: attempts.length ? this.feedback(attempts.at(-1)!.checks) : null,
+      delivery: delivery ? { deliveryId: delivery.id, helpId: delivery.help_id, kind: delivery.kind, level: delivery.level, text: delivery.text, status: delivery.status } : null,
+      capabilities: { canSubmit: active && instructionReady, canNext: active && !pending && (attempts.length > 0 || !!current?.teaching.instruction && instructionReady), canSkip: active, canPause: active, canResume: r.status === "paused", canRequestHelp: active && !pending && !!current?.teaching.hints.some((h) => !deliveries.some((d) => d.help_id === h.id)) },
+      lastOperation: last ? receipt(last) : null,
+    };
+  }
+  private async command(q: Queryable, user: string, key: string, hash: string): Promise<CommandRow | null> {
+    const [r] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE user_id=$1 AND client_request_id=$2", [user, key]);
+    if (r && r.request_digest !== hash) throw new GenerationError("idempotency_conflict", "同一次课堂操作的内容已变化，请核对原请求。");
+    return r ?? null;
+  }
+  private async saveCommand(q: Queryable, r: SessionRow, key: string, action: LessonReceipt["action"], hash: string) {
+    const [c] = await q.query<CommandRow>("INSERT INTO study_lesson_commands(user_id,client_request_id,study_set_id,session_id,action,request_digest,session_version) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *", [r.user_id, key, r.study_set_id, r.id, action, hash, r.version]);
+    return receipt(c!);
+  }
+  private async outbox(q: Queryable, r: SessionRow) {
+    const [seq] = await q.query<{ n: number }>("SELECT coalesce(max(sequence),0)::integer AS n FROM study_lesson_events WHERE session_id=$1", [r.id]);
+    await q.query("INSERT INTO study_lesson_outbox(id,user_id,study_set_id,session_id,learner_id,session_version,topic,payload) VALUES($1,$2,$3,$4,$5,$6,'rebuild_learning_evidence.v1',$7)", [randomUUID(), r.user_id, r.study_set_id, r.id, r.learner_id, r.version, JSON.stringify({ schemaVersion: 1, learnerId: r.learner_id, sessionId: r.id, sessionVersion: r.version, throughSequence: seq!.n })]);
+  }
+  private async helpSnapshot(q: Queryable, r: SessionRow, answer: LessonDraft): Promise<LessonHelpSnapshot> {
+    const fp = this.fingerprints(r), deliveries = await this.deliveries(q, r);
+    const storedPrior = await q.query<StoredExposureRow & { graph_fingerprint: string | null; question_fingerprint: string }>(
+      `SELECT e.kind,e.exposure_level,e.graph_fingerprint,e.question_fingerprint,d.status AS delivery_status,d.level AS delivery_level,
+       CASE WHEN e.kind IN('paused','step_skipped') THEN e.data->'draft'->>'adultHelp' ELSE e.data->>'adultHelp' END AS adult_help
+       FROM study_lesson_events e LEFT JOIN study_lesson_deliveries d ON d.id=e.delivery_id AND d.user_id=e.user_id
+       WHERE e.user_id=$1 AND e.learner_id=$2 AND NOT(e.session_id=$3 AND e.step_index=$4)
+       AND (e.exposure_level IS NOT NULL OR e.kind IN('answer_submitted','paused','step_skipped'))
+       AND (e.question_fingerprint=$5 OR ($6::text IS NOT NULL AND e.graph_fingerprint=$6))`, [r.user_id, r.learner_id, r.id, r.step_index, fp.question, fp.graph]);
+    // Read existing v34 trial records too; do not rewrite immutable old events.
+    const prior = storedPrior.flatMap((row) => { const normalized = normalizeExposure(row); return normalized ? [normalized] : []; });
+    const priorExposure = exposureSummary(prior), priorLevel = priorExposure.level;
+    const currentAdultReports = await q.query<StoredExposureRow>(`SELECT kind,exposure_level,
+      CASE WHEN kind IN('paused','step_skipped') THEN data->'draft'->>'adultHelp' ELSE data->>'adultHelp' END AS adult_help
+      FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND step_index=$3 AND kind IN('adult_help_reported','answer_submitted','paused','step_skipped')`, [r.id, r.user_id, r.step_index]);
+    const currentAdultExposure = exposureSummary(currentAdultReports.flatMap((row) => { const normalized = normalizeExposure(row); return normalized ? [normalized] : []; }));
+    const currentAdultLevel = currentAdultExposure.level;
+    const acknowledgedLevel = deliveries.some((d) => d.status === "acknowledged" && d.level === "E") ? "E" : deliveries.some((d) => d.status === "acknowledged" && d.level === "P") || this.current(r)?.teaching.intrinsicHelp === "P" ? "P" : "I";
+    const pending = deliveries.filter((d) => d.status === "issued");
+    const [feedback] = await q.query("SELECT id FROM study_lesson_events WHERE session_id=$1 AND step_index=$2 AND kind='grading_feedback_issued' LIMIT 1", [r.id, r.step_index]);
+    const knownE = acknowledgedLevel === "E" || answer.adultHelp === "answer" || priorLevel === "E" || currentAdultLevel === "E";
+    const knownP = acknowledgedLevel === "P" || answer.adultHelp === "math_hint" || priorLevel === "P" || currentAdultLevel === "P";
+    const uncertainE = answer.adultHelp === "unknown" || pending.some((d) => d.level === "E") || priorExposure.uncertainUpperBound === "E" || currentAdultExposure.uncertainUpperBound === "E";
+    const independence = knownE ? "E" : uncertainE ? "unknown" : knownP ? "P" : pending.length || feedback || priorLevel === "unknown" || currentAdultLevel === "unknown" ? "unknown" : "I";
+    return { adultHelp: answer.adultHelp, acknowledgedLevel, pendingDelivery: pending.length > 0, priorQuestionSeen: prior.some((e) => e.question_fingerprint === fp.question), priorGraphSeen: fp.graph !== null && prior.some((e) => e.graph_fingerprint === fp.graph), priorExposureLevel: priorLevel, independence };
+  }
+  async start(user: string, set: string, courseId: string, raw: unknown) {
+    const input = startSchema.parse(raw); set = uuid.parse(set); courseId = uuid.parse(courseId);
+    const hash = courseContentHash({ action: "start", set, courseId, expectedCourseVersion: input.expectedCourseVersion });
+    return this.db.tx(async (q) => {
+      await requireVisibleSet(q, user, set);
+      const old = await this.command(q, user, input.clientRequestId, hash);
+      if (old) return { session: await this.view(q, await this.row(q, user, set, old.session_id)), receipt: receipt(old), replayed: true };
+      const [course] = await q.query<{ learner_id: string; learner_card_version: number; version: number; status: string; content_snapshot: ReviewedCourseTemplate; content_sha256: string }>("SELECT c.*,v.content_snapshot,v.content_sha256 FROM study_courses c JOIN study_course_versions v ON v.course_id=c.id AND v.version=c.version AND v.user_id=c.user_id AND v.study_set_id=c.study_set_id WHERE c.id=$1 AND c.user_id=$2 AND c.study_set_id=$3", [courseId, user, set]);
+      if (!course) throw missing();
+      if (course.version !== input.expectedCourseVersion) throw conflict();
+      if (course.status !== "confirmed") throw blocked("请先由家长确认课程，再开始课堂。");
+      const [open] = await q.query<{ id: string }>("SELECT id FROM study_lesson_sessions WHERE user_id=$1 AND course_id=$2 AND status IN('active','paused')", [user, courseId]);
+      if (open) {
+        const r = await this.row(q, user, set, open.id);
+        const saved = await this.saveCommand(q, r, input.clientRequestId, "start", hash);
+        return { session: await this.view(q, r), receipt: saved, replayed: true };
+      }
+      if (courseContentHash(course.content_snapshot) !== course.content_sha256) throw blocked("课程内容需要核对。");
+      validateReviewedCourse(course.content_snapshot);
+      const pack = createSegmentLessonPack("I01"), id = randomUUID();
+      await q.query(`INSERT INTO study_lesson_sessions(id,user_id,study_set_id,course_id,course_version,learner_id,learner_card_version,version,status,step_index,mainline,context_question_id,content_snapshot,content_sha256,pack_snapshot,pack_sha256)
+        VALUES($1,$2,$3,$4,$5,$6,$7,1,'active',0,$8,'I01',$9,$10,$11,$12)`, [id, user, set, courseId, course.version, course.learner_id, course.learner_card_version, JSON.stringify(mainline), JSON.stringify(course.content_snapshot), course.content_sha256, JSON.stringify(pack), courseContentHash(pack)]);
+      const r = await this.row(q, user, set, id);
+      await this.event(q, r, "started", { courseVersion: r.course_version, learnerCardVersion: r.learner_card_version });
+      await this.enter(q, r);
+      const saved = await this.saveCommand(q, r, input.clientRequestId, "start", hash);
+      await this.outbox(q, r);
+      return { session: await this.view(q, r), receipt: saved, replayed: false };
+    }, this.lock(user));
+  }
+  async get(user: string, set: string, id: string) {
+    uuid.parse(set); uuid.parse(id);
+    return this.db.tx(async (q) => { await requireVisibleSet(q, user, set); return this.view(q, await this.row(q, user, set, id)); });
+  }
+  async operation(user: string, set: string, id: string, key: string) {
+    uuid.parse(set); uuid.parse(id); key = uuid.parse(key);
+    return this.db.tx(async (q) => {
+      await requireVisibleSet(q, user, set); const r = await this.row(q, user, set, id);
+      const [op] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE user_id=$1 AND session_id=$2 AND client_request_id=$3", [user, id, key]);
+      if (!op) throw missing();
+      return { session: await this.view(q, r), receipt: receipt(op) };
+    });
+  }
+  async record(user: string, set: string, id: string): Promise<LessonRecord> {
+    uuid.parse(set); uuid.parse(id);
+    return this.db.tx(async (q) => {
+      await requireVisibleSet(q, user, set); const r = await this.row(q, user, set, id);
+      const events = await q.query<{ id: string; sequence: number; kind: string; question_id: string | null; created_at: Date | string; data: Record<string, unknown> }>("SELECT id,sequence,kind,question_id,created_at,data FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 ORDER BY sequence", [id, user]);
+      return { session: summary(r), attempts: (await this.attempts(q, r, true)).map(attemptView), events: events.map((e) => ({ id: e.id, sequence: e.sequence, kind: e.kind, questionId: e.question_id, createdAt: iso(e.created_at), data: e.data })) };
+    });
+  }
+  async act(user: string, set: string, id: string, raw: unknown) {
+    const input = actionSchema.parse(raw) as LessonAction; set = uuid.parse(set); id = uuid.parse(id);
+    const hash = courseContentHash({ session: id, set, input });
+    return this.db.tx(async (q) => {
+      await requireVisibleSet(q, user, set); let r = await this.row(q, user, set, id);
+      const old = await this.command(q, user, input.clientRequestId, hash);
+      if (old) return { session: await this.view(q, r), receipt: receipt(old), replayed: true };
+      if (r.version !== input.expectedVersion || this.current(r)?.id !== input.stepId) throw conflict();
+      if (r.status === "completed" || input.action === "resume" && r.status !== "paused" || input.action !== "resume" && r.status !== "active") throw blocked("课堂状态已变化，请先恢复或核对记录。");
+      const current = this.current(r)!, before = r.version;
+      let status: SessionRow["status"] = r.status;
+      let index = r.step_index, draft = r.draft;
+      if (input.action === "submit") {
+        const view = await this.view(q, r);
+        if (!view.capabilities.canSubmit) throw blocked("请先查看并确认当前教学讲解，再提交。");
+        const list = await this.attempts(q, r);
+        if (list.length >= 100) throw new GenerationError("quota_exceeded", "本题记录已很多，请保存后换个时段继续。");
+        const graph = current.step.usesPreviousGraph ? studentStep(r.content_snapshot, r.context_question_id)!.graph : current.step.graph;
+        const response = input.answer, evaluated = assessLessonAnswer(current.id, current.teaching.responseKind, graph, response);
+        await this.reportAdultHelp(q, r, response, "submit");
+        const help = await this.helpSnapshot(q, r, response), aid = randomUUID(), fp = this.fingerprints(r);
+        await q.query("INSERT INTO study_lesson_attempts(id,user_id,study_set_id,session_id,step_index,question_id,number,response,help_snapshot,checks,analysis,question_fingerprint,graph_fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)", [aid, user, set, id, r.step_index, current.id, list.length + 1, JSON.stringify(response), JSON.stringify(help), JSON.stringify(evaluated.checks), evaluated.analysis === null ? null : JSON.stringify(evaluated.analysis), fp.question, fp.graph]);
+        await this.event(q, r, "answer_submitted", { attemptId: aid, number: list.length + 1, first: list.length === 0, adultHelp: response.adultHelp });
+        // Feedback can be returned after the first answer. Its delivery is not
+        // asserted without an acknowledgement; future episodes stay conservative.
+        await this.event(q, r, "grading_feedback_issued", { checks: evaluated.checks, delivery: "unconfirmed" }, "unknown");
+        draft = response;
+      } else if (input.action === "request_help") {
+        const deliveries = await this.deliveries(q, r);
+        if (deliveries.some((d) => d.status === "issued")) throw blocked("已有讲解等待确认显示，请先核对当前内容。");
+        const help = current.teaching.hints.find((h) => !deliveries.some((d) => d.help_id === h.id));
+        if (!help) throw blocked("本题讲解已经提供；可以保留记录、继续或暂停。");
+        await this.issue(q, r, help, "hint");
+      } else if (input.action === "ack_help") {
+        const d = (await this.deliveries(q, r)).find((d) => d.id === input.deliveryId);
+        if (!d || d.status !== "issued") throw blocked("这条讲解不属于当前待确认内容，请重新读取课堂。");
+        await q.query("UPDATE study_lesson_deliveries SET status='acknowledged',acknowledged_at=clock_timestamp() WHERE id=$1 AND user_id=$2 AND status='issued'", [d.id, user]);
+        await this.event(q, r, "help_acknowledged", { deliveryId: d.id, helpId: d.help_id, kind: d.kind, level: d.level, delivery: "acknowledged" }, d.level, d.id);
+      } else if (input.action === "pause") {
+        status = "paused"; draft = input.draft;
+        await this.reportAdultHelp(q, r, input.draft, "pause");
+        await this.event(q, r, "paused", { draft: input.draft });
+      } else if (input.action === "resume") {
+        status = "active"; await this.event(q, r, "resumed", {});
+      } else {
+        if (input.action === "next" && !(await this.view(q, r)).capabilities.canNext) throw blocked("请先提交作答、确认教学，或明确跳过当前任务。");
+        if (input.action === "skip") await this.reportAdultHelp(q, r, input.draft, "skip");
+        await this.event(q, r, input.action === "skip" ? "step_skipped" : "step_advanced", input.action === "skip" ? { draft: input.draft } : {});
+        index += 1; draft = null;
+        if (index === r.mainline.length) status = "completed";
+      }
+      const changed = await q.query("UPDATE study_lesson_sessions SET version=version+1,status=$4,step_index=$5,draft=$6,updated_at=clock_timestamp(),completed_at=CASE WHEN $4='completed' THEN clock_timestamp() ELSE NULL END WHERE id=$1 AND user_id=$2 AND version=$3 RETURNING id", [id, user, before, status, index, draft === null ? null : JSON.stringify(draft)]);
+      if (!changed.length) throw conflict();
+      r = await this.row(q, user, set, id);
+      if (index !== r.mainline.indexOf(current.id)) await this.enter(q, r);
+      const saved = await this.saveCommand(q, r, input.clientRequestId, input.action, hash);
+      await this.outbox(q, r);
+      return { session: await this.view(q, r), receipt: saved, replayed: false };
+    }, this.lock(user));
+  }
+}

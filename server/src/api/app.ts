@@ -41,6 +41,7 @@ import type { GenerationCallLedger } from '../generation/call-ledger.js';
 import { registerLearningProfileRoutes } from './learning-profile.js';
 import { registerLearnerRoutes } from './learner.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerLessonSessionRoutes } from './lesson-sessions.js';
 
 export interface AppOptions {
   memoryController?:MemoryController;
@@ -216,6 +217,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerLearningProfileRoutes(app,db,limits);
   registerLearnerRoutes(app,db,limits);
   registerCourseRoutes(app,db,limits);
+  registerLessonSessionRoutes(app,db,limits);
   registerMemoryRoutes(app,options.memoryController,limits);
   registerSlimMetricRoutes(app,db,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits,{personalization:options.planPersonalizationEnabled});

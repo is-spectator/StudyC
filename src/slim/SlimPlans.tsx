@@ -7,7 +7,10 @@ import type { MaterialSummary } from "../study/api";
 import { GenerateDialog } from "./Dialogs";
 import { errorText, jobError, type Build } from "./model";
 import { reviewedCourseSelection } from "./reviewed-course-route";
+import { lessonSelection } from "./lesson-route";
 const ReviewedCourses = lazy(() => import("./ReviewedCourses"));
+const LessonClassroom = lazy(() => import("./LessonClassroom"));
+const LessonRecordPanel = lazy(() => import("./LessonRecordPanel"));
 
 type Props = {
   studySetId: string;
@@ -19,6 +22,9 @@ type Props = {
 };
 
 export default function SlimPlans(props: Props) {
+  const lesson = lessonSelection(props.path, props.studySetId);
+  if (lesson.kind === "invalid") return <div className="cloud-error" role="alert"><p>课堂链接无效，请从已确认课程重新打开。</p><button className="btn" onClick={() => props.onNavigate(`/platform/studyset/${props.studySetId}/study-plan`)}>返回学习计划</button></div>;
+  if (lesson.kind === "session") return <Suspense fallback={<p role="status">正在打开课堂…</p>}>{lesson.view === "record" ? <LessonRecordPanel key={lesson.sessionId} studySetId={props.studySetId} sessionId={lesson.sessionId} onNavigate={props.onNavigate} /> : <LessonClassroom key={lesson.sessionId} studySetId={props.studySetId} sessionId={lesson.sessionId} onNavigate={props.onNavigate} />}</Suspense>;
   const selection = reviewedCourseSelection(props.path, props.studySetId);
   const dailyJob = new URLSearchParams(props.path.split("?")[1]).has("slimJob");
   return <>

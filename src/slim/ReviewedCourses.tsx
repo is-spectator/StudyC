@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CheckCircle2, LoaderCircle, RefreshCw } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { AuthApiError } from "../auth/api";
@@ -7,6 +7,7 @@ import { createReviewedCourseApi, type CourseSummary, type ParentCourseStep, typ
 import { clearCourseIntent, readCourseIntent, writeCourseIntent, type CourseIntent } from "./reviewed-course-intent";
 import { reviewedCoursePath, reviewedCourseSelection } from "./reviewed-course-route";
 import SegmentDiagram from "./SegmentDiagram";
+const LessonStartButton = lazy(() => import("./LessonStartButton"));
 
 type Props = {
   studySetId: string;
@@ -129,7 +130,7 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
       setItems((previous) => previous.map((item) => item.id === value.id ? value : item));
       if (selectedRef.current === value.id) {
         setCourse(value); setPendingConfirm(null);
-        setNotice("课程已确认。课堂播放器将在下一阶段接入，本次不会开始授课。");
+        setNotice("课程已确认，可以进入这门标准课的专注课堂。");
       }
     } catch (cause) {
       if (signal?.aborted || selectedRef.current !== course.id) return;
@@ -157,7 +158,7 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
       <section className="reviewed-course-section"><h2>参考主线 · 可拆开完成</h2><ol className="reviewed-course-steps">{course.preview.recommendedQuestionIds.map((questionId) => <CourseStep key={questionId} step={course.preview.steps.find((step) => step.questionId === questionId)!} steps={course.preview.steps} />)}</ol></section>
       {([ ["support", "按需补救与分项核查"], ["alternative", "替换活动"], ["followup", "下次复查"] ] as const).map(([usage, label]) => <details className="reviewed-course-group" key={usage}><summary>{label} · {course.preview.steps.filter((step) => step.usage === usage).length} 项</summary><ol className="reviewed-course-steps">{course.preview.steps.filter((step) => step.usage === usage).map((step) => <CourseStep key={step.id} step={step} steps={course.preview.steps} />)}</ol></details>)}
       <section className="reviewed-course-confirm" aria-label="家长确认课程">
-        {course.status === "confirmed" ? <><h2><CheckCircle2 size={20} />课程已确认</h2><p>已保存这份审核课程的内容版本。课堂播放器尚未接入，本次还不能开始上课。</p><p className="cloud-field-hint">确认时间：{course.confirmedAt ? date(course.confirmedAt) : ""} · 内容版本 v{course.version}</p></> : <><h2>确认这份课程</h2><label><input type="checkbox" checked={parentReviewed} disabled={confirming} onChange={(event) => setParentReviewed(event.target.checked)} />我已看过本课目标、参考步骤与家长参与方式，确认保留这份课程。</label><p className="cloud-field-hint">数学内容由样板审核流程负责，不需要家长逐题计算质检。确认后只保存状态，课堂会在下一阶段接入。</p><button className="btn btn-black" disabled={!parentReviewed || confirming || confirmNeedsReview} onClick={() => void confirm()}>{confirming ? "正在确认…" : pendingConfirm ? "按原请求重试确认" : "确认课程"}</button></>}
+        {course.status === "confirmed" ? <><h2><CheckCircle2 size={20} />课程已确认</h2><p>已保存这份审核课程的内容版本。课堂按标准主线进行，可以分次完成。</p><p className="cloud-field-hint">确认时间：{course.confirmedAt ? date(course.confirmedAt) : ""} · 内容版本 v{course.version}</p><Suspense fallback={<p role="status">正在准备课堂入口…</p>}><LessonStartButton key={course.id} studySetId={studySetId} courseId={course.id} onNavigate={onNavigate} /></Suspense></> : <><h2>确认这份课程</h2><label><input type="checkbox" checked={parentReviewed} disabled={confirming} onChange={(event) => setParentReviewed(event.target.checked)} />我已看过本课目标、参考步骤与家长参与方式，确认保留这份课程。</label><p className="cloud-field-hint">数学内容由样板审核流程负责，不需要家长逐题计算质检。确认后可以进入标准课堂，实际作答与帮助会分别记录。</p><button className="btn btn-black" disabled={!parentReviewed || confirming || confirmNeedsReview} onClick={() => void confirm()}>{confirming ? "正在确认…" : pendingConfirm ? "按原请求重试确认" : "确认课程"}</button></>}
         {confirmError ? <div className="cloud-error" role="alert"><p>{confirmError}</p>{confirmNeedsReview ? <button className="btn" onClick={reloadCourse}>重新读取课程后再核对</button> : <p>结果尚未核对时，可按原请求重试；刷新也会保留待核对请求。</p>}</div> : null}
       </section>
     </> : null}
@@ -177,7 +178,7 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
     {listLoading ? <p role="status">正在读取课程列表…</p> : null}
     {listError ? <div className="cloud-error" role="alert"><p>{listError}</p><button className="btn" onClick={() => setRevision((value) => value + 1)}>重新读取课程列表</button></div> : null}
     {!listLoading && !listError && items.length === 0 ? <p className="cloud-field-hint">还没有样板课程。创建草稿后会出现在这里。</p> : null}
-    <ul className="reviewed-course-cards">{items.map((item) => <li key={item.id}><div><strong>{item.title}</strong><p className="cloud-field-hint">{item.status === "confirmed" ? "已确认 · 课堂尚未接入" : "草稿 · 待家长预览确认"} · 学习卡 v{item.learnerCardVersion} · {date(item.createdAt)}</p></div><button className="btn" onClick={() => onNavigate(reviewedCoursePath(studySetId, item.id))}>查看课程预览</button></li>)}</ul>
+    <ul className="reviewed-course-cards">{items.map((item) => <li key={item.id}><div><strong>{item.title}</strong><p className="cloud-field-hint">{item.status === "confirmed" ? "已确认 · 可进入标准课堂" : "草稿 · 待家长预览确认"} · 学习卡 v{item.learnerCardVersion} · {date(item.createdAt)}</p></div><button className="btn" onClick={() => onNavigate(reviewedCoursePath(studySetId, item.id))}>查看课程预览</button></li>)}</ul>
   </section>;
 }
 

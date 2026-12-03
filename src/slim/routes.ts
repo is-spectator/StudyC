@@ -41,6 +41,7 @@ export function parseSlimRoute(path: string): StudyRoute {
     if (url.pathname === "/plan" && course.length) {
       for (const value of course) query.append("reviewedCourse", value);
     }
+    if (url.pathname === "/plan") for (const key of ["lessonSession", "lessonView"]) for (const value of url.searchParams.getAll(key)) query.append(key, value);
     const suffix =
       url.pathname === "/materials"
         ? "/materials"
