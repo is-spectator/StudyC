@@ -24,7 +24,7 @@ process.umask(0o077);
 if (process.env.NODE_ENV !== 'development' || process.env.STUDYC_LOCAL_ACCEPTANCE !== '1') throw new Error('Explicit development environment required');
 const args = process.argv.slice(2);
 if (args.length !== 0 && (args.length !== 2 || !['--planplan-config', '--bailian-secrets','--letta-config'].includes(args[0]!) || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
-const slim=process.env.STUDYC_SLIM==='1',cookieName=slim?'studyc-slim-session':'studyc-local-session';
+const slim=process.env.STUDYC_SLIM==='1';
 function localPort(name: string, fallback: number): number {
   const value = process.env[name];
   if (value === undefined) return fallback;
@@ -37,6 +37,9 @@ const localOrigin = `http://127.0.0.1:${webPort}`;
 const allowedHosts = new Set([`127.0.0.1:${webPort}`, `127.0.0.1:${apiPort}`]);
 const profile = process.env.STUDYC_LOCAL_PROFILE ?? (slim?'slim':'acceptance');
 if (!['acceptance', 'automated-qa','slim','teaching-qa'].includes(profile)) throw new Error('Invalid local profile');
+// Loopback cookies are shared across ports. Isolate the teaching acceptance profile.
+const cookieName = profile === 'teaching-qa' ? 'studyc-teaching-learner-session'
+  : slim ? 'studyc-slim-session' : 'studyc-local-session';
 const root = resolve(import.meta.dirname, '../../.local', profile);
 await mkdir(root, { recursive: true, mode: 0o700 }); await chmod(root, 0o700);
 const marker = resolve(root, 'local-only.json');
