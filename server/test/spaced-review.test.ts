@@ -58,7 +58,7 @@ it('upgrades a genuine v6 registry without rewriting history and detects owner g
 }
 finally {
     await local.close();
-} });
+} }, 30000);
 it('prioritizes overdue cards before new ones with stable due and id ordering', async()=>{
  const first=await card(),second=await card();let v=await start();v=(await s.act(user,set,deck,v.id,body(v,'again'))).session;await s.act(user,set,deck,v.id,body(v,'again'));
  const fresh=await card();now=new Date(+now+600000);

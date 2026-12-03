@@ -72,6 +72,20 @@ describe("classroom teaching request, guarded delivery and parent-only reasons",
     expect(await f.db.query("SELECT id FROM study_lesson_deliveries")).toHaveLength(0);
   });
 
+  it.each(["math_hint", "answer"] as const)("keeps an adult %s report distinct from a system delivery when requesting later help", async (adultHelp) => {
+    const f = await setup();
+    let session = (await f.lessons.act(f.user, f.set, f.lesson.id, { clientRequestId: randomUUID(), expectedVersion: 1, stepId: "D01", action: "pause", draft: { ...structuredClone(EMPTY_LESSON_DRAFT), adultHelp } })).session;
+    session = (await f.lessons.act(f.user, f.set, session.id, { clientRequestId: randomUUID(), expectedVersion: session.version, stepId: "D01", action: "resume" })).session;
+    const { root, request } = http(f), response = await request(root, "POST", input(session.version));
+    expect(response.status).toBe(201);
+    const { turn } = await response.json();
+    const [frozen] = await f.db.query<{ context_snapshot: { evidence: { helpEvents: { kind: string; adultHelp: string; level: string | null; helpId: string | null }[] } } }>("SELECT context_snapshot FROM study_lesson_agent_turns WHERE id=$1", [turn.id]);
+    expect(frozen!.context_snapshot.evidence.helpEvents.find(event => event.kind === "adult_help_reported")).toMatchObject({ adultHelp, level: null, helpId: null });
+    const [stored] = await f.db.query<{ exposure_level: string }>("SELECT exposure_level FROM study_lesson_events WHERE session_id=$1 AND kind='adult_help_reported'", [session.id]);
+    expect(stored!.exposure_level).toBe(adultHelp === "answer" ? "E" : "P");
+    expect((await f.lessons.get(f.user, f.set, session.id)).delivery).toBeNull();
+  });
+
   it("applies one successful approved help atomically under duplicate POSTs and exposes no model prose to the student", async () => {
     const f = await setup(); await succeed(f); const { root, request } = http(f), path = root + "/" + f.turn.id + "/apply", body = input();
     const responses = await Promise.all([request(path, "POST", body), request(path, "POST", body)]);
