@@ -1,6 +1,7 @@
 import type { GenerationStore } from './store.js';
+import { sameProviderConfig } from './provider.js';
 import {
-  type ClaimedGeneration, type GenerationOutcome, type GenerationProvider, type GenerationProviderConfig,
+  type ClaimedGeneration, type GenerationOutcome, type GenerationProvider,
   UNKNOWN_USAGE, NOT_SENT_USAGE,
 } from './types.js';
 
@@ -15,11 +16,6 @@ export interface GenerationWorkerOptions {
 }
 type AbortReason = 'cancelled' | 'worker_stopped' | 'provider_timeout' | 'state_check_failed';
 type Active = { controller: AbortController; done: Promise<void>; abort(reason: AbortReason): void };
-
-const identity = (config: GenerationProviderConfig) => JSON.stringify([
-  config.provider, config.baseUrl, config.model, config.outputMode, config.maxOutputTokens,
-  config.timeoutMs, config.providerOnly,
-]);
 
 /** Each process is bounded too; the store's lease transaction enforces the global/per-user limits. */
 export function startGenerationWorker(store: GenerationWorkerStore, provider: GenerationProvider, options: GenerationWorkerOptions = {}) {
@@ -63,7 +59,7 @@ export function startGenerationWorker(store: GenerationWorkerStore, provider: Ge
         if (stopped) abort('worker_stopped');
         if (!reason && await store.shouldCancel(claim)) abort('cancelled');
         if (reason) outcome = abortedOutcome();
-        else if (identity(provider.config) !== identity(claim.providerConfig)) {
+        else if (!(provider.supports ? provider.supports(claim.providerConfig) : sameProviderConfig(provider.config, claim.providerConfig))) {
           outcome = { status: 'failed', result: null, errorCode: 'config_changed', usage: { ...NOT_SENT_USAGE } };
         } else {
           cancelTimer = setInterval(() => {

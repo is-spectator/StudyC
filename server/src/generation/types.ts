@@ -49,15 +49,28 @@ export interface GenerationSnapshot {
   config: GenerationInput['config'];
 }
 /** Persisted routing identity, never credentials. Retry uses the original config. */
-export interface GenerationProviderConfig {
-  provider: 'openrouter';
-  baseUrl: 'https://openrouter.ai/api/v1';
+interface GenerationProviderSettings {
   model: string;
   outputMode: 'compact' | 'strict';
   maxOutputTokens: number;
   timeoutMs: number;
   providerOnly: string[];
 }
+/** Historical OpenRouter identities keep their exact persisted shape. */
+export interface OpenRouterGenerationProviderConfig extends GenerationProviderSettings {
+  provider: 'openrouter';
+  baseUrl: 'https://openrouter.ai/api/v1';
+}
+export interface BailianGenerationProviderConfig extends GenerationProviderSettings {
+  schemaVersion: 2;
+  execution: 'direct';
+  protocolVersion: 'chat-completions-v1' | 'grounded-passages-v1';
+  provider: 'bailian';
+  baseUrl: string;
+  region: 'cn-beijing';
+  enableThinking: false;
+}
+export type GenerationProviderConfig = OpenRouterGenerationProviderConfig | BailianGenerationProviderConfig;
 export interface GenerationPolicy {
   userDailyRequests: number;
   globalDailyRequests: number;
@@ -115,6 +128,8 @@ export interface ClaimedGeneration {
 }
 export interface GenerationProvider {
   readonly config: GenerationProviderConfig;
+  /** Explicitly configured historical adapters; never an automatic model fallback. */
+  supports?(config: GenerationProviderConfig): boolean;
   generate(claim: ClaimedGeneration, signal: AbortSignal, onProgress?: (text: string) => Promise<void>): Promise<GenerationOutcome>;
 }
 export type GenerationErrorCode = 'invalid_input' | 'not_found' | 'version_conflict' | 'idempotency_conflict' | 'quota_exceeded' | 'job_conflict' | 'service_unavailable';

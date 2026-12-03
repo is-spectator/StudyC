@@ -4,7 +4,7 @@ import type { Db } from '../src/db/db.js';
 import { GenerationStore } from '../src/generation/store.js';
 import { startGenerationWorker, type GenerationWorkerStore } from '../src/generation/worker.js';
 import { DEFAULT_GENERATION_POLICY, UNKNOWN_USAGE, type ClaimedGeneration, type GenerationOutcome, type GenerationProvider,
-  type GenerationProviderConfig } from '../src/generation/types.js';
+  type GenerationProviderConfig, type OpenRouterGenerationProviderConfig } from '../src/generation/types.js';
 import { createStudySet, createTextMaterial } from '../src/services/study-data.js';
 import { openTestDb } from './database.js';
 
@@ -18,7 +18,7 @@ const outcome = (claim: ClaimedGeneration): GenerationOutcome => {
     result: { schemaVersion: 1, title: '资料提纲', points: [{ text: '资料中的知识点', citations: [{ sourceId: source.sourceId, materialId: source.materialId,
       version: source.version, quote: source.body, start: 0, end: source.body.length, page: null }] }] } };
 };
-const provider = (generate: GenerationProvider['generate'], override: Partial<GenerationProviderConfig> = {}): GenerationProvider => ({ config: { ...config, ...override }, generate });
+const provider = (generate: GenerationProvider['generate'], override: Partial<OpenRouterGenerationProviderConfig> = {}): GenerationProvider => ({ config: { ...config, ...override }, generate });
 async function eventually(check: () => boolean | Promise<boolean>, timeout = 3000): Promise<void> {
   const end = Date.now() + timeout;
   while (Date.now() < end) { if (await check()) return; await new Promise(resolve => setTimeout(resolve, 10)); }
