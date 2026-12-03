@@ -14,6 +14,8 @@ import { normalizeConfig, PROMPTS } from './kinds.js';
 import { rawFromMiniAppDocument, validateMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
 import { validateAssignmentGradeResult } from './assignment-grade.js';
 import { validateReadArticleResult } from './read-article.js';
+import { TeachingMappings, type TeachingTurnWithJob } from '../letta/teaching-mappings.js';
+import { validateTeachingOutput } from '../teaching/agent-contracts.js';
 import { GenerationError, MAX_SOURCES, MAX_SOURCE_BYTES, NOT_SENT_USAGE, UNKNOWN_USAGE,
   type ClaimedGeneration, type GenerationInput, type GenerationOutcome, type GenerationPolicy,
   type GenerationProviderConfig, type GenerationSnapshot, type GenerationStatus, type GenerationUsage, type GenerationKind, type GenerationResult, type LettaGenerationProviderConfig } from './types.js';
@@ -59,6 +61,12 @@ export interface GenerationDailyUsage {
   day: string; requests: number; tokens: number; reservedTokens: number; reportedTokens: number; unknownTokens: number;
   limits: { requests: number; tokens: number }; activeJobs: number; running: number;
 }
+/** No model prose, private learner fields, teaching snapshot or approved answer. */
+export interface LessonAgentTurnView {
+  id:string;jobId:string;sessionId:string;sessionVersion:number;stepId:string;status:GenerationStatus;
+  disposition:'active'|'discarded'|'delivered';suggestsPause:boolean;deliveryId:string|null;deliveredSessionVersion:number|null;
+  errorCode:string|null;createdAt:string;updatedAt:string;
+}
 
 function normalized(input: GenerationInput): GenerationInput {
   if (!input || typeof input.clientRequestId !== 'string' || !uuid.test(input.clientRequestId) || !Object.hasOwn(PROMPTS, input.kind)
@@ -93,13 +101,14 @@ function validUsage(usage: GenerationUsage): GenerationUsage {
 
 export class GenerationStore {
   private readonly chatProviderConfig:LettaGenerationProviderConfig|null;
+  private readonly lessonProviderConfig:LettaGenerationProviderConfig|null;
   private readonly now: () => Date;
   private readonly excerptSources: boolean;
   private readonly retrievalEnabled:boolean;
   private readonly chapterPlansEnabled:boolean;
   private readonly gates:{acceptNew:boolean;claimPaused:boolean;chatDisabled:boolean};
   constructor(private readonly db: Db, private readonly policy: GenerationPolicy,
-    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chapterPlans?:boolean;acceptNew?:boolean;claimPaused?:boolean;chatDisabled?:boolean;chatProviderConfig?:LettaGenerationProviderConfig } = {}) {
+    private readonly providerConfig: GenerationProviderConfig | null | undefined, options: { now?: () => Date; excerptSources?: boolean;retrieval?:boolean;chapterPlans?:boolean;acceptNew?:boolean;claimPaused?:boolean;chatDisabled?:boolean;chatProviderConfig?:LettaGenerationProviderConfig;lessonProviderConfig?:LettaGenerationProviderConfig } = {}) {
     this.now = options.now ?? (() => new Date());
     this.excerptSources = options.excerptSources === true;
     this.retrievalEnabled=options.retrieval===true;this.chapterPlansEnabled=options.chapterPlans===true;this.gates={acceptNew:options.acceptNew!==false,claimPaused:options.claimPaused===true,chatDisabled:options.chatDisabled===true};
@@ -107,10 +116,13 @@ export class GenerationStore {
     if (providerConfig) validateProviderConfig(providerConfig);
     if(options.chatProviderConfig)validateProviderConfig(options.chatProviderConfig);
     this.chatProviderConfig=options.chatProviderConfig?structuredClone(options.chatProviderConfig):null;
+    if(options.lessonProviderConfig){validateProviderConfig(options.lessonProviderConfig);if(options.lessonProviderConfig.protocolVersion!=='letta-teaching-v1')throw new Error('Invalid teaching protocol');}
+    this.lessonProviderConfig=options.lessonProviderConfig?structuredClone(options.lessonProviderConfig):null;
     this.policy = { ...policy };
     this.providerConfig = providerConfig ? structuredClone(providerConfig) : null;
   }
   usesLettaChat(){return !!this.chatProviderConfig || this.providerConfig?.provider==='bailian' && this.providerConfig.execution==='letta'}
+  usesLettaTeaching(){return !!this.lessonProviderConfig}
 
   get chapterPlansAvailable(){return this.chapterPlansEnabled}
 
@@ -129,8 +141,8 @@ export class GenerationStore {
     return { id: job.id, studySetId: job.study_set_id, kind: job.kind, status: job.status,
       ...(execution?{execution}:{}),...(coverage?{chapterCoverage:coverage}:{}),
       config: job.input_snapshot.config, promptVersion: job.input_snapshot.promptVersion, providerConfig: job.provider_config,
-      ...(detail ? { inputSnapshot: job.input_snapshot } : {}),
-      sources: job.input_snapshot.sources.map(({ body: _body, ...source }) => source), result: job.result, errorCode: job.error_code,
+      ...(detail && job.kind!=='lesson_turn' ? { inputSnapshot: job.input_snapshot } : {}),
+      sources: job.input_snapshot.sources.map(({ body: _body, ...source }) => source), result: job.kind==='lesson_turn'?null:job.result, errorCode: job.error_code,
       attemptCount: attempts.length, createdAt: iso(job.created_at), updatedAt: iso(job.updated_at),
       attempts: attempts.map(attempt => ({ id: attempt.id, number: attempt.number, status: attempt.status,
         reservedTokens: attempt.reserved_tokens, usage: usageOf(attempt), errorCode: attempt.error_code,
@@ -247,7 +259,8 @@ export class GenerationStore {
 
   async getInTransaction(q: Transaction, user: string, set: string, jobId: string): Promise<GenerationJob> {
     await this.scope(q, user, set);
-    return this.present(q, await this.row(q, user, set, jobId));
+    const job=await this.row(q,user,set,jobId);if(job.kind==='lesson_turn')throw missing();
+    return this.present(q, job);
   }
 
   async list(user: string, set: string, options: { limit: number; cursor?: string }): Promise<{ items: GenerationJob[]; nextCursor: string | null }> {
@@ -268,7 +281,7 @@ export class GenerationStore {
     return this.db.tx(async q => {
       await this.scope(q, user, set);
       const rows = await q.query<JobRow>(`SELECT *,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
-        FROM study_generation_jobs WHERE user_id=$1 AND study_set_id=$2 ${cursor ? 'AND (created_at,id)<($4::timestamptz,$5::uuid)' : ''}
+        FROM study_generation_jobs WHERE user_id=$1 AND study_set_id=$2 AND kind<>'lesson_turn' ${cursor ? 'AND (created_at,id)<($4::timestamptz,$5::uuid)' : ''}
         ORDER BY created_at DESC,id DESC LIMIT $3`, [user, set, options.limit + 1, ...(cursor ? [cursor.at, cursor.id] : [])]);
       const visible = rows.slice(0, options.limit), last = visible.at(-1);
       const items: GenerationJob[] = [];
@@ -283,10 +296,11 @@ export class GenerationStore {
   }
 
   /** Caller holds the same global lock as createInTransaction. */
-  async retryInTransaction(q: Transaction, user: string, set: string, jobId: string, input: { clientRequestId: string }): Promise<{ job: GenerationJob; replayed: boolean }> {
+  async retryInTransaction(q: Transaction, user: string, set: string, jobId: string, input: { clientRequestId: string },lessonScoped=false): Promise<{ job: GenerationJob; replayed: boolean }> {
     if (!input || typeof input.clientRequestId !== 'string' || !uuid.test(input.clientRequestId)) throw invalid();
     await this.scope(q, user, set);
     const job = await this.row(q, user, set, jobId);
+    if(job.kind==='lesson_turn'&&!lessonScoped)throw missing();
     await requireCurrentMemoryContext(q,user,job.id);
     const [existing] = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE user_id=$1 AND client_request_id=$2', [user, input.clientRequestId]);
     if (existing) {
@@ -307,7 +321,10 @@ export class GenerationStore {
       if (!assignment) throw missing();
     }
     if(job.kind==='read_article') { const [build]=await q.query('SELECT job_id FROM study_reading_builds WHERE job_id=$1 AND user_id=$2 AND study_set_id=$3',[job.id,user,set]);if(!build)throw missing(); }
-    if (!this.providerConfig) throw unavailable();
+    if(job.kind==='lesson_turn') {
+      if(!this.lessonProviderConfig)throw unavailable();
+      await this.assertLessonRetry(q,user,set,job);
+    } else if (!this.providerConfig) throw unavailable();
     const attempts = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE job_id=$1 ORDER BY number', [job.id]);
     if (!['failed', 'cancelled', 'interrupted'].includes(job.status) || attempts.some(attempt => ['queued', 'running'].includes(attempt.status))
       || attempts.length >= this.policy.maxAttempts) throw conflict();
@@ -325,7 +342,7 @@ export class GenerationStore {
   }
 
   async cancelMemoryInTransaction(q:Transaction,user:string,toEpoch:number){
-    const jobs=await q.query<JobRow>(`SELECT j.* FROM study_generation_jobs j JOIN study_letta_job_contexts c ON c.job_id=j.id WHERE j.user_id=$1 AND c.epoch<$2 AND j.status IN ('queued','running')`,[user,toEpoch]);
+    const jobs=await q.query<JobRow>(`SELECT j.* FROM study_generation_jobs j LEFT JOIN study_letta_job_contexts c ON c.job_id=j.id LEFT JOIN study_lesson_agent_turns t ON t.job_id=j.id WHERE j.user_id=$1 AND (c.epoch<$2 OR t.epoch<$2) AND j.status IN ('queued','running')`,[user,toEpoch]);
     for(const job of jobs){
       const [a]=await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE id=$1',[job.current_attempt_id]);
       if(a?.status==='queued'){await this.applyUsage(q,a,{...NOT_SENT_USAGE});await q.query("UPDATE study_generation_attempts SET status='cancelled',error_code='memory_reset',finished_at=now() WHERE id=$1",[a.id])}
@@ -333,9 +350,12 @@ export class GenerationStore {
     }
   }
   async cancel(user: string, set: string, jobId: string): Promise<GenerationJob> {
-    return this.db.tx(async q => {
+    return this.db.tx(q=>this.cancelInTransaction(q,user,set,jobId),lock);
+  }
+  private async cancelInTransaction(q:Transaction,user:string,set:string,jobId:string,lessonScoped=false):Promise<GenerationJob>{
       await this.scope(q, user, set);
       const job = await this.row(q, user, set, jobId);
+      if(job.kind==='lesson_turn'&&!lessonScoped)throw missing();
       if (job.status === 'cancelled') return this.present(q, job);
       if (!['queued', 'running'].includes(job.status)) throw conflict();
       const [attempt] = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE id=$1', [job.current_attempt_id]);
@@ -346,7 +366,62 @@ export class GenerationStore {
       }
       await q.query("UPDATE study_generation_jobs SET status='cancelled',result=NULL,error_code='cancelled',updated_at=$2 WHERE id=$1", [job.id, now]);
       return this.present(q, await this.row(q, user, set, job.id));
-    }, lock);
+  }
+
+  private turnView(t:TeachingTurnWithJob):LessonAgentTurnView {
+    return{id:t.id,jobId:t.job_id,sessionId:t.session_id,sessionVersion:t.session_version,stepId:t.question_id,status:t.job_status,disposition:t.disposition,
+      suggestsPause:t.disposition==='active'&&t.job_status==='succeeded'&&t.result?.action?.type==='offer_pause',deliveryId:t.delivery_id,deliveredSessionVersion:t.delivered_session_version,errorCode:t.error_code,createdAt:iso(t.created_at),updatedAt:iso(t.updated_at)};
+  }
+  private async lessonScope(q:Queryable,user:string,set:string,sessionId:string){
+    if(!uuid.test(set)||!uuid.test(sessionId))throw invalid();await this.scope(q,user,set);
+    if(!(await q.query('SELECT id FROM study_lesson_sessions WHERE id=$1 AND user_id=$2 AND study_set_id=$3',[sessionId,user,set])).length)throw missing();
+  }
+  async enqueueLessonTurn(user:string,set:string,sessionId:string,raw:unknown):Promise<{turn:LessonAgentTurnView;replayed:boolean}>{
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw invalid();const input=raw as {clientRequestId:string;expectedSessionVersion:number};
+    if(!input||Object.keys(input).sort().join(',')!=='clientRequestId,expectedSessionVersion'||!uuid.test(input.clientRequestId)||!Number.isInteger(input.expectedSessionVersion)||input.expectedSessionVersion<1||input.expectedSessionVersion>2147483646)throw invalid();
+    return this.db.tx(async q=>{
+      await this.lessonScope(q,user,set,sessionId);
+      const mappings=new TeachingMappings(this.db),key=input.clientRequestId.toLowerCase();
+      const requestHash=digest(JSON.stringify({kind:'lesson_turn',studySetId:set.toLowerCase(),sessionId:sessionId.toLowerCase(),expectedSessionVersion:input.expectedSessionVersion}));
+      const [old]=await q.query<JobRow>('SELECT * FROM study_generation_jobs WHERE user_id=$1 AND client_request_id=$2',[user,key]);
+      if(old){
+        if(old.kind!=='lesson_turn'||old.request_digest!==requestHash)throw new GenerationError('idempotency_conflict','同一次教学请求的课堂版本已变化，请核对原请求。');
+        const [t]=await q.query<{id:string}>('SELECT id FROM study_lesson_agent_turns WHERE job_id=$1 AND user_id=$2',[old.id,user]);
+        if(!t)throw missing();return{turn:this.turnView(await mappings.getTurnInTransaction(q,user,set,sessionId,t.id)),replayed:true};
+      }
+      if(!this.gates.acceptNew||!this.lessonProviderConfig)throw unavailable();
+      if((await q.query('SELECT id FROM study_generation_attempts WHERE user_id=$1 AND client_request_id=$2',[user,key])).length)throw new GenerationError('idempotency_conflict','该请求标识已用于其他生成操作。');
+      const context=await mappings.buildContextInTransaction(q,user,set,sessionId,input.expectedSessionVersion);
+      if((await q.query(`SELECT t.id FROM study_lesson_agent_turns t JOIN study_generation_jobs j ON j.id=t.job_id WHERE t.session_id=$1 AND t.user_id=$2 AND t.session_version=$3 AND t.disposition='active' AND j.status IN('queued','running','succeeded') LIMIT 1`,[sessionId,user,input.expectedSessionVersion])).length)throw conflict();
+      const snapshot:GenerationSnapshot={schemaVersion:4,promptVersion:'lesson-turn-v1',sources:[],config:{language:context.learnerCard.fields.language??'zh-CN'},teaching:context},now=this.now();
+      const [job]=await q.query<JobRow>(`INSERT INTO study_generation_jobs(user_id,study_set_id,kind,client_request_id,request_digest,input_snapshot,provider_config,status,created_at,updated_at) VALUES($1,$2,'lesson_turn',$3,$4,$5,$6,'queued',$7,$7) RETURNING *`,[user,set,key,requestHash,JSON.stringify(snapshot),JSON.stringify(this.lessonProviderConfig),now.toISOString()]);
+      await this.newAttempt(q,job!,key,'create',1,now);
+      const t=await mappings.freezeTurnInTransaction(q,user,set,job!.id,context);
+      return{turn:this.turnView(await mappings.getTurnInTransaction(q,user,set,sessionId,t.id)),replayed:false};
+    },lock);
+  }
+  async getLessonTurn(user:string,set:string,sessionId:string,turnId:string):Promise<{turn:LessonAgentTurnView}>{
+    if(!uuid.test(turnId))throw invalid();return this.db.tx(async q=>{await this.lessonScope(q,user,set,sessionId);return{turn:this.turnView(await new TeachingMappings(this.db).getTurnInTransaction(q,user,set,sessionId,turnId))}},lock);
+  }
+  async listLessonTurns(user:string,set:string,sessionId:string):Promise<{items:LessonAgentTurnView[]}>{
+    return this.db.tx(async q=>{
+      await this.lessonScope(q,user,set,sessionId);
+      const rows=await q.query<TeachingTurnWithJob>(`SELECT t.*,j.status AS job_status,j.result,j.current_attempt_id,j.error_code FROM study_lesson_agent_turns t JOIN study_generation_jobs j ON j.id=t.job_id WHERE t.user_id=$1 AND t.study_set_id=$2 AND t.session_id=$3 ORDER BY t.created_at DESC,t.id DESC LIMIT 100`,[user,set,sessionId]);
+      return{items:rows.map(t=>this.turnView(t))};
+    },lock);
+  }
+  private async assertLessonRetry(q:Queryable,user:string,set:string,job:JobRow,requireClosedExternal=true){
+    const [live]=await q.query(`SELECT t.id FROM study_lesson_agent_turns t JOIN study_memory_epochs e ON e.user_id=t.user_id AND e.epoch=t.epoch JOIN study_lesson_sessions s ON s.id=t.session_id JOIN study_learners k ON k.id=t.learner_id AND k.user_id=t.user_id WHERE t.job_id=$1 AND t.user_id=$2 AND t.study_set_id=$3 AND e.state='active' AND t.disposition='active' AND s.status='active' AND s.version=t.session_version AND s.step_index=t.step_index AND s.mainline->>s.step_index=t.question_id AND k.version=t.learner_card_version`,[job.id,user,set]);
+    if(!live)throw conflict();
+    if(requireClosedExternal&&(await q.query("SELECT id FROM study_letta_submissions WHERE job_id=$1 AND status IN('intent','accepted','running','unknown','cancel_requested','quarantined') LIMIT 1",[job.id])).length)throw conflict();
+  }
+  async retryLessonTurn(user:string,set:string,sessionId:string,turnId:string,raw:unknown):Promise<{turn:LessonAgentTurnView;replayed:boolean}>{
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw invalid();const input=raw as {clientRequestId:string};
+    if(!uuid.test(turnId)||!input||Object.keys(input).join(',')!=='clientRequestId')throw invalid();
+    return this.db.tx(async q=>{await this.lessonScope(q,user,set,sessionId);const mappings=new TeachingMappings(this.db),t=await mappings.getTurnInTransaction(q,user,set,sessionId,turnId);const result=await this.retryInTransaction(q,user,set,t.job_id,input,true);return{turn:this.turnView(await mappings.getTurnInTransaction(q,user,set,sessionId,turnId)),replayed:result.replayed}},lock);
+  }
+  async cancelLessonTurn(user:string,set:string,sessionId:string,turnId:string):Promise<{turn:LessonAgentTurnView}>{
+    if(!uuid.test(turnId))throw invalid();return this.db.tx(async q=>{await this.lessonScope(q,user,set,sessionId);const mappings=new TeachingMappings(this.db),t=await mappings.getTurnInTransaction(q,user,set,sessionId,turnId);await this.cancelInTransaction(q,user,set,t.job_id,true);return{turn:this.turnView(await mappings.getTurnInTransaction(q,user,set,sessionId,turnId))}},lock);
   }
 
   async usage(user: string): Promise<GenerationDailyUsage> {
@@ -397,7 +472,7 @@ export class GenerationStore {
   async recoverExpired(): Promise<number> { return this.db.tx(q => this.expire(q, this.now()), lock); }
 
   async claim(): Promise<ClaimedGeneration | null> {
-    if (this.gates.claimPaused||!this.providerConfig&&!this.chatProviderConfig) return null;
+    if (this.gates.claimPaused||!this.providerConfig&&!this.chatProviderConfig&&!this.lessonProviderConfig) return null;
     return this.db.tx(async q => {
       const now = this.now();
       await this.expire(q, now);
@@ -412,6 +487,12 @@ export class GenerationStore {
           ORDER BY a.created_at,a.id LIMIT 1`, [this.policy.userConcurrency]);
         if (!candidate) return null;
         const [job] = await q.query<JobRow>('SELECT * FROM study_generation_jobs WHERE id=$1', [candidate.job_id]);
+        if(job!.kind==='lesson_turn'){
+          try{await this.assertLessonRetry(q,job!.user_id,job!.study_set_id,job!)}catch{
+            await this.finishQueued(q,candidate,'failed','lesson_context_stale',now);
+            await q.query("UPDATE study_lesson_agent_turns SET disposition='discarded',updated_at=now() WHERE job_id=$1 AND disposition='active'",[job!.id]);continue;
+          }
+        }
         if (job!.provider_config.provider === 'bailian' && job!.provider_config.execution === 'letta') {
           // A lease expiring does not prove that its external runtime stopped.
           // Unresolved external work retains the single rollout execution slot.
@@ -443,6 +524,7 @@ export class GenerationStore {
 
   private matchesResult(job: JobRow, result: GenerationResult | null): boolean {
     if (!result || result.schemaVersion !== 1) return false;
+    if(job.kind==='lesson_turn'){try{return stableResult(validateTeachingOutput(result,job.input_snapshot.teaching!))===stableResult(result)}catch{return false}}
     if([2,3].includes(job.input_snapshot.schemaVersion)){try{if(job.input_snapshot.schemaVersion===3?!validChapterSnapshot(job.input_snapshot):!validRetrievedSnapshot(job.input_snapshot))return false;return stableResult(validateGenerationOutput(rawRetrievalResult(result),job.input_snapshot))===stableResult(result)}catch{return false}}
     const config = job.input_snapshot.config;
     if(job.kind==='read_article'){try{validateReadArticleResult(result,job.input_snapshot);return true;}catch{return false;}}
@@ -483,6 +565,7 @@ export class GenerationStore {
     return this.db.tx(async q => {
       await this.scope(q, user, set);
       const job = await this.row(q, user, set, jobId);
+      if(job.kind==='lesson_turn')throw missing();
       const [progress] = await q.query<{ attemptId: string; seq: number; text: string }>(
         'SELECT attempt_id AS "attemptId",sequence AS seq,text FROM study_generation_progress WHERE attempt_id=$1 AND user_id=$2', [job.current_attempt_id, user]);
       return progress ?? null;
@@ -494,8 +577,14 @@ export class GenerationStore {
       `SELECT a.status,a.lease_token,a.lease_expires_at,j.status AS job_status,j.current_attempt_id,u.deleted_at
        FROM study_generation_attempts a JOIN study_generation_jobs j ON j.id=a.job_id JOIN users u ON u.id=a.user_id
        WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3`, [claim.attemptId, claim.jobId, claim.userId]);
-    return !row || row.status !== 'running' || row.job_status !== 'running' || row.current_attempt_id !== claim.attemptId
+    const cancelled=!row || row.status !== 'running' || row.job_status !== 'running' || row.current_attempt_id !== claim.attemptId
       || row.lease_token !== claim.leaseToken || !row.lease_expires_at || row.lease_expires_at.getTime() <= this.now().getTime() || row.deleted_at !== null;
+    if(cancelled)return true;
+    if(claim.snapshot.promptVersion==='lesson-turn-v1'){
+      const [job]=await this.db.query<JobRow>('SELECT * FROM study_generation_jobs WHERE id=$1 AND user_id=$2',[claim.jobId,claim.userId]);
+      if(!job)return true;try{await this.assertLessonRetry(this.db,claim.userId,claim.studySetId,job,false)}catch{return true}
+    }
+    return false;
   }
 
   /** Letta heartbeats never extend the original total-turn deadline. */
@@ -509,7 +598,7 @@ export class GenerationStore {
         AND j.id=a.job_id AND j.current_attempt_id=a.id AND j.status='running' AND j.provider_config=$7::jsonb AND j.input_snapshot=$8::jsonb
         AND u.id=a.user_id AND u.deleted_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.user_id=a.user_id AND l.study_set_id=j.study_set_id AND l.deleted_at IS NOT NULL)
-        AND EXISTS(SELECT 1 FROM study_letta_job_contexts c JOIN study_memory_epochs e ON e.user_id=c.user_id AND e.epoch=c.epoch WHERE c.job_id=j.id AND e.state='active') RETURNING a.id`,
+        AND (EXISTS(SELECT 1 FROM study_letta_job_contexts c JOIN study_memory_epochs e ON e.user_id=c.user_id AND e.epoch=c.epoch WHERE c.job_id=j.id AND e.state='active') OR EXISTS(SELECT 1 FROM study_lesson_agent_turns t JOIN study_memory_epochs e ON e.user_id=t.user_id AND e.epoch=t.epoch JOIN study_lesson_sessions s ON s.id=t.session_id JOIN study_learners k ON k.id=t.learner_id AND k.user_id=t.user_id WHERE t.job_id=j.id AND e.state='active' AND t.disposition='active' AND s.status='active' AND s.version=t.session_version AND s.step_index=t.step_index AND k.version=t.learner_card_version)) RETURNING a.id`,
         [claim.attemptId,claim.jobId,claim.userId,claim.leaseToken,now.toISOString(),new Date(now.getTime()+15000).toISOString(),JSON.stringify(claim.providerConfig),JSON.stringify(claim.snapshot)]);
       return rows.length===1;
     },lock);
@@ -534,6 +623,7 @@ export class GenerationStore {
       let errorCode = status === 'cancelled' ? 'cancelled' : expired ? 'lease_expired' : outcome.errorCode;
       if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(status)) { status = 'failed'; errorCode = 'invalid_outcome'; }
       if(status==='succeeded'&&(await q.query(`SELECT c.job_id FROM study_letta_job_contexts c JOIN study_memory_epochs e ON e.user_id=c.user_id AND e.epoch=c.epoch WHERE c.job_id=$1 AND e.state<>'active'`,[job.id])).length){status='interrupted';errorCode='memory_context_revoked'}
+      if(status==='succeeded'&&job.kind==='lesson_turn'){try{await this.assertLessonRetry(q,claim.userId,claim.studySetId,job)}catch{status='interrupted';errorCode='lesson_context_revoked'}}
       if(status==='succeeded' && job.provider_config.provider==='bailian' && job.provider_config.execution==='letta') {
         const allowed=await q.query(`SELECT s.id FROM study_letta_submissions s JOIN study_generation_attempts a ON a.id=s.attempt_id JOIN study_generation_jobs j ON j.id=s.job_id JOIN study_memory_epochs e ON e.user_id=s.user_id AND e.epoch=s.epoch
           JOIN study_letta_runtimes r ON r.id=s.runtime_id WHERE s.attempt_id=$1 AND s.job_id=$2 AND s.user_id=$3 AND s.status='succeeded'
@@ -549,7 +639,7 @@ export class GenerationStore {
       await q.query(`UPDATE study_generation_jobs SET status=$2,result=$3::jsonb,error_code=$4,updated_at=$5
         WHERE id=$1 AND current_attempt_id=$6 AND status='running'`,
       [job.id, status, status === 'succeeded' ? JSON.stringify(outcome.result) : null, safeCode, now.toISOString(), attempt.id]);
-      if(status==='succeeded')await stageCommittedPreferences(q,claim.userId,job.id,attempt.id);
+      if(status==='succeeded'&&job.kind!=='lesson_turn')await stageCommittedPreferences(q,claim.userId,job.id,attempt.id);
     }, lock);
   }
 }

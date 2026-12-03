@@ -674,6 +674,17 @@
 .lesson-delivery {
   font-size: 17px;
 }
+.lesson-teaching-panel {
+  padding: 20px;
+  margin: 24px 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+}
+.lesson-teaching-panel h3 { margin-top: 0; font-size: 17px; }
+.lesson-teaching-panel p { line-height: 1.7; }
+.lesson-teaching-panel .btn { margin: 4px 8px 4px 0; }
+.lesson-teaching-recovery { padding-top: 8px; border-top: 1px solid var(--line); }
 .lesson-delivery h3,
 .lesson-own-answer h3 {
   font-size: 17px;

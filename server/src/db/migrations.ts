@@ -15,6 +15,7 @@ import { PROFILE_TABLES, PROFILE_SQL, PROFILE_IMMUTABLE } from './learning-profi
 import { LEARNER_TABLES, LEARNER_SQL, LEARNER_GUARD } from './learner-schema.js';
 import { COURSE_TABLES, COURSE_SQL, COURSE_GUARD } from './courses-schema.js';
 import { LESSON_TABLES, LESSON_SQL, LESSON_GUARD } from './lesson-sessions-schema.js';
+import { TEACHING_TABLES, TEACHING_SQL, TEACHING_GUARD, TEACHING_LETTA_GUARD } from './teaching-agent-schema.js';
 import { LETTA_TABLES, LETTA_SQL, LETTA_GUARD } from './letta-schema.js';
 import { LETTA_GATEWAY_TABLES, LETTA_GATEWAY_SQL, LETTA_GATEWAY_GUARD } from './letta-gateway-schema.js';
 import { LETTA_CHAT_TABLES, LETTA_CHAT_SQL, LETTA_CHAT_GUARD } from './letta-chat-schema.js';
@@ -200,6 +201,10 @@ async function generationShape(q: Queryable, legacy = false, learningV4 = false,
   if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger'
     || whitespace(fn.body) !== whitespace(GENERATION_IMMUTABLE_BODY)) throw new Error('StudyC generation immutable function drift');
   const jobs = await tableShape(q, 'study_generation_jobs');
+  // v35 owns the added kind. Preserve every older stored fingerprint.
+  if (await exists(q,'study_lesson_agent_turns')) for (const item of jobs.constraints) {
+    if(item.contype==='c' && /\bkind\b/.test(item.definition)) item.definition=item.definition.replace(/, 'lesson_turn'::text/g,'');
+  }
   // v4 only widens the kind constraint. Historical v3 fingerprints remain unchanged;
   // v4 separately fingerprints the full current definition, so this projection cannot hide drift.
   if (legacy) for (const item of jobs.constraints) {
@@ -286,11 +291,40 @@ export const LEARNING_MIGRATIONS = [
   {version:32,name:'studyc_single_learner_cards',sql:LEARNER_SQL,tables:LEARNER_TABLES},
   {version:33,name:'studyc_reviewed_course_versions',sql:COURSE_SQL,tables:COURSE_TABLES},
   {version:34,name:'studyc_lesson_sessions_and_evidence',sql:LESSON_SQL,tables:LESSON_TABLES},
+  {version:35,name:'studyc_scoped_teaching_agent_turns',sql:TEACHING_SQL,tables:TEACHING_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
-  for (const table of migration.tables){const shape=await tableShape(q,table);if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');tables[table]=shape;}
+  for (const table of migration.tables){
+    const shape=await tableShape(q,table);
+    if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');
+    if(migration.version===25 && await exists(q,'study_lesson_agent_turns')) {
+      if(table==='study_letta_runtimes') {
+        shape.constraints.push({contype:'c',condeferrable:false,condeferred:false,convalidated:true,definition:"CHECK (status <> 'ready'::text OR external_agent_id IS NOT NULL)"});
+        shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+      }
+      if(table==='study_letta_submissions') {
+        shape.columns=shape.columns.filter(c=>!['execution_kind','teaching_conversation_id','teaching_context_sha256'].includes(c.name)).map(c=>['conversation_id','source_scope_sha256'].includes(c.name)?{...c,required:true}:c);
+        shape.constraints=shape.constraints.filter(c=>!/(?:execution_kind|teaching_conversation_id|teaching_context_sha256)/.test(c.definition));
+        // PostgreSQL 18 exposes NOT NULL as catalog constraints too.
+        if(shape.constraints.some(c=>c.contype==='n')) {
+          for(const column of ['conversation_id','source_scope_sha256'])shape.constraints.push({contype:'n',condeferrable:false,condeferred:false,convalidated:true,definition:`NOT NULL ${column}`});
+          shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+        }
+      }
+    }
+    tables[table]=shape;
+  }
+  if(migration.version===35) {
+    const functions=[];
+    for(const [name,body] of [['studyc_teaching_guard',TEACHING_GUARD],['studyc_letta_guard',TEACHING_LETTA_GUARD]]) {
+      const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`,[name+'()']);
+      if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(body!))throw Error('StudyC teaching function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return {tables,functions,runtime:await tableShape(q,'study_letta_runtimes'),submissions:await tableShape(q,'study_letta_submissions'),jobs:await tableShape(q,'study_generation_jobs')};
+  }
   if (migration.version === 34) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_lesson_guard()')`);
     if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(LESSON_GUARD)) throw new Error('StudyC lesson function drift');
@@ -333,8 +367,9 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
   }
   if (migration.version === 25) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_letta_guard()')`);
-    if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(LETTA_GUARD)) throw new Error('StudyC Letta function drift');
-    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+    const expected=await exists(q,'study_lesson_agent_turns')?TEACHING_LETTA_GUARD:LETTA_GUARD;
+    if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(expected)) throw new Error('StudyC Letta function drift');
+    return {tables,guard:{...fn,body:whitespace(LETTA_GUARD)}};
   }
   if (migration.version === 24) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_profile_history_immutable()')`);
@@ -485,6 +520,6 @@ export async function checkMigrations(db: Db): Promise<void> {
   }
   for (const migration of LEARNING_MIGRATIONS) {
     const row = requireVersion(history[migration.version - 1], migration.version, migration.name, additionChecksum(migration));
-    if (hash(await additionShape(db, migration)) !== row.schema_fingerprint) throw new Error('StudyC learning schema drift detected');
+    if (hash(await additionShape(db, migration)) !== row.schema_fingerprint) throw new Error(`StudyC learning schema drift detected (v${migration.version})`);
   }
 }

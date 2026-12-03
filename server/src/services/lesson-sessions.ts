@@ -7,6 +7,8 @@ import { courseContentHash, studentStep, validateReviewedCourse, type ReviewedCo
 import { createSegmentLessonPack, type QID, type SegmentLessonHelp } from "../teaching/segment-lesson-pack.js";
 import { assessLessonAnswer, lessonDraftSchema } from "../teaching/lesson-assessment.js";
 import type { LessonAction, LessonAttempt, LessonChecks, LessonDelivery, LessonDraft, LessonHelpSnapshot, LessonReceipt, LessonRecord, LessonSessionSummary, LessonSessionView } from "../teaching/lesson-session-contracts.js";
+import { TeachingMappings } from "../letta/teaching-mappings.js";
+import { TEACHING_PROTOCOL_VERSION, validateTeachingOutput, validateTeachingSnapshot } from "../teaching/agent-contracts.js";
 
 const uuid = z.uuid().transform((v) => v.toLowerCase());
 const version = z.number().int().positive().max(2147483646);
@@ -87,10 +89,11 @@ export class LessonSessionService {
       VALUES($1,$2,$3,$4,$5,(SELECT coalesce(max(sequence),0)+1 FROM study_lesson_events WHERE session_id=$4),$6,$7,$8,$9,$10,$11,$12,$13)`,
     [randomUUID(), r.user_id, r.study_set_id, r.id, r.learner_id, r.step_index, this.current(r)?.id ?? null, kind, JSON.stringify(data), fp.question, fp.graph, level, deliveryId]);
   }
-  private async issue(q: Queryable, r: SessionRow, help: SegmentLessonHelp, kind: "instruction" | "hint") {
+  private async issue(q: Queryable, r: SessionRow, help: SegmentLessonHelp, kind: "instruction" | "hint", provenance: { teachingTurnId: string; protocolVersion: string } | null = null) {
     const id = randomUUID();
     await q.query("INSERT INTO study_lesson_deliveries(id,user_id,study_set_id,session_id,step_index,question_id,help_id,kind,level,text) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [id, r.user_id, r.study_set_id, r.id, r.step_index, this.current(r)!.id, help.id, kind, help.level, help.text]);
-    await this.event(q, r, "help_issued", { deliveryId: id, helpId: help.id, kind, level: help.level, text: help.text, delivery: "issued" }, "unknown", id);
+    await this.event(q, r, "help_issued", { deliveryId: id, helpId: help.id, kind, level: help.level, text: help.text, delivery: "issued", ...(provenance ? { source: "teaching_agent", ...provenance } : {}) }, "unknown", id);
+    return id;
   }
   private async reportAdultHelp(q: Queryable, r: SessionRow, draft: LessonDraft | null, action: "submit" | "pause" | "skip") {
     if (!draft) return;
@@ -221,6 +224,62 @@ export class LessonSessionService {
       const events = await q.query<{ id: string; sequence: number; kind: string; question_id: string | null; created_at: Date | string; data: Record<string, unknown> }>("SELECT id,sequence,kind,question_id,created_at,data FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 ORDER BY sequence", [id, user]);
       return { session: summary(r), attempts: (await this.attempts(q, r, true)).map(attemptView), events: events.map((e) => ({ id: e.id, sequence: e.sequence, kind: e.kind, questionId: e.question_id, createdAt: iso(e.created_at), data: e.data })) };
     });
+  }
+  /** A model chooses an allowed action. Only this transaction can deliver its
+   * reviewed text, under the frozen lesson/card/epoch and normal exposure log. */
+  async acceptAgentTurn(user: string, set: string, id: string, turnId: string, raw: unknown) {
+    const input = z.object({ clientRequestId: uuid, expectedSessionVersion: version }).strict().parse(raw);
+    set = uuid.parse(set); id = uuid.parse(id); turnId = uuid.parse(turnId);
+    const hash = courseContentHash({ action: "accept_agent_turn", set, session: id, turnId, input });
+    return this.db.tx(async (q) => {
+      await requireVisibleSet(q, user, set);
+      let r = await this.row(q, user, set, id);
+      const turn = await new TeachingMappings(this.db).getTurnInTransaction(q, user, set, id, turnId);
+      const [epoch] = await q.query("SELECT epoch FROM study_memory_epochs WHERE user_id=$1 AND epoch=$2 AND state='active' FOR SHARE", [user, turn.epoch]);
+      const [binding] = await q.query("SELECT id FROM study_teaching_agent_bindings WHERE id=$1 AND user_id=$2 AND learner_id=$3 AND epoch=$4 AND status='ready' FOR SHARE", [turn.agent_binding_id, user, r.learner_id, turn.epoch]);
+      const stale = async () => {
+        await q.query("UPDATE study_lesson_agent_turns SET disposition='discarded',updated_at=now() WHERE id=$1 AND user_id=$2 AND disposition='active'", [turnId, user]);
+        return { status: "stale" as const, session: await this.view(q, r) };
+      };
+      // Reset/deletion wins even over a previously successful POST key.
+      if (!epoch || turn.disposition === "discarded" || turn.disposition === "delivered" && !binding) return stale();
+      const old = await this.command(q, user, input.clientRequestId, hash);
+      if (old) return { status: "applied" as const, session: await this.view(q, r), receipt: receipt(old), replayed: true };
+      if (turn.disposition === "delivered") {
+        const [original] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE session_id=$1 AND user_id=$2 AND session_version=$3 AND action='request_help' ORDER BY created_at LIMIT 1", [id, user, turn.delivered_session_version]);
+        if (!original) throw blocked("这段帮助的保存记录需要核对，当前作答仍然保留。");
+        return { status: "applied" as const, session: await this.view(q, r), receipt: receipt(original), replayed: true };
+      }
+      if (turn.job_status !== "succeeded" || !turn.result) throw blocked("这次帮助尚未准备好，请稍后核对或继续使用标准讲解。");
+      if (!binding) return stale();
+      if (input.expectedSessionVersion !== r.version) throw conflict();
+      const current = this.current(r);
+      const [learner] = await q.query<{ version: number }>("SELECT version FROM study_learners WHERE id=$1 AND user_id=$2 FOR SHARE", [r.learner_id, user]);
+      const snapshot = validateTeachingSnapshot(turn.context_snapshot, { userId: user, studySetId: set, sessionId: id, learnerId: r.learner_id, epoch: turn.epoch, bindingId: turn.agent_binding_id });
+      if (r.status !== "active" || !current || snapshot.scope.sessionVersion !== r.version || snapshot.scope.questionId !== current.id
+        || snapshot.scope.courseId !== r.course_id || snapshot.scope.courseVersion !== r.course_version
+        || snapshot.scope.learnerCardVersion !== learner?.version || snapshot.snapshotSha256 !== turn.context_sha256) return stale();
+      const result = validateTeachingOutput(turn.result, snapshot);
+      let deliveryId: string | null = null;
+      if (result.action.type === "show_approved_help") {
+        const selectedHelpId = result.action.helpId;
+        const chosen = snapshot.allowedHelp.find((help) => help.id === selectedHelpId)!;
+        const deliveries = await this.deliveries(q, r);
+        const next = current.teaching.hints.find((help) => !deliveries.some((delivery) => delivery.help_id === help.id));
+        if (deliveries.some((delivery) => delivery.status === "issued") || !next || next.id !== chosen.id || next.level !== chosen.level || next.text !== chosen.text) return stale();
+        deliveryId = await this.issue(q, r, next, "hint", { teachingTurnId: turnId, protocolVersion: TEACHING_PROTOCOL_VERSION });
+      }
+      // The reason is a parent-only tentative proposal. It never enters the
+      // student view, learner facts, or a mathematical delivery body.
+      await this.event(q, r, "teaching_agent_decision", { teachingTurnId: turnId, protocolVersion: TEACHING_PROTOCOL_VERSION, action: result.action, parentReason: result.parentReason, source: "model_proposal" });
+      const updated = await q.query("UPDATE study_lesson_sessions SET version=version+1,updated_at=clock_timestamp() WHERE id=$1 AND user_id=$2 AND version=$3 RETURNING id", [id, user, r.version]);
+      if (!updated.length) throw conflict();
+      r = await this.row(q, user, set, id);
+      await q.query("UPDATE study_lesson_agent_turns SET disposition='delivered',delivery_id=$3,delivered_session_version=$4,updated_at=now() WHERE id=$1 AND user_id=$2 AND disposition='active'", [turnId, user, deliveryId, r.version]);
+      const saved = await this.saveCommand(q, r, input.clientRequestId, "request_help", hash);
+      await this.outbox(q, r);
+      return { status: "applied" as const, session: await this.view(q, r), receipt: saved, replayed: false };
+    }, this.lock(user));
   }
   async act(user: string, set: string, id: string, raw: unknown) {
     const input = actionSchema.parse(raw) as LessonAction; set = uuid.parse(set); id = uuid.parse(id);

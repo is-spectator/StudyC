@@ -11,6 +11,10 @@ export function registerLessonSessionRoutes(app: Hono<StudyEnv>, db: Db, limits:
   const start = "/v1/study/sets/:setId/courses/:courseId/sessions";
   const root = "/v1/study/sets/:setId/lesson-sessions/:sessionId";
   const guard: MiddlewareHandler<StudyEnv> = async (c, next) => {
+    // The nested teaching API owns its own exact method/body contract.
+    if (/^\/v1\/study\/sets\/[^/]+\/lesson-sessions\/[^/]+\/teaching-turns(?:\/[0-9a-f-]{36}(?:\/(?:cancel|retry|apply))?)?$/i.test(c.req.path)) {
+      await next(); return;
+    }
     const writes = c.req.path.endsWith("/sessions") || c.req.path.endsWith("/actions");
     if (c.req.method !== (writes ? "POST" : "GET")) return c.json({ error: { code: "method_not_allowed", message: "请求方法不支持。" } }, 405);
     if (Object.keys(c.req.query()).length) throw new GenerationError("invalid_input", "这个请求不接受查询参数。");

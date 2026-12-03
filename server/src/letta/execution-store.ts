@@ -7,12 +7,9 @@ import {
   type GenerationOutcome,
   type GenerationUsage,
 } from "../generation/types.js";
-import {
-  LettaMappings,
-  type RuntimeMapping,
-  type SubmissionMapping,
-} from "./mappings.js";
-import { authorizeLettaExecution } from "./tools.js";
+import type { RuntimeMapping } from "./mappings.js";
+import { authorizeScopedExecution as authorizeLettaExecution, isTeachingSubmission, type ScopedSubmissionMapping } from "./scoped-execution.js";
+import { isTeachingClaim, authorizeTeachingExecution } from "./teaching-tools.js";
 const lock = "studyc:generations";
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export class LettaExecutionError extends Error {
@@ -85,8 +82,9 @@ export class LettaExecutionStore {
       if (!rows.length) throw conflict();
     }, lock);
   }
-  async activate(claim: ClaimedGeneration, submission: SubmissionMapping) {
+  async activate(claim: ClaimedGeneration, submission: ScopedSubmissionMapping) {
     return this.db.tx(async (q) => {
+      if (isTeachingClaim(claim)) await authorizeTeachingExecution(q, claim, submission.id, this.now());
       const [s] = await q.query<{ id: string; started_at: Date | string }>(
         `SELECT s.id,a.started_at FROM study_letta_submissions s JOIN study_generation_attempts a ON a.id=s.attempt_id JOIN study_generation_jobs j ON j.id=a.job_id
         JOIN study_memory_epochs e ON e.user_id=s.user_id AND e.epoch=s.epoch
@@ -126,6 +124,7 @@ export class LettaExecutionStore {
   }
   async beforeSend(claim: ClaimedGeneration, id: string) {
     return this.db.tx(async (q) => {
+      if (isTeachingClaim(claim)) await authorizeTeachingExecution(q, claim, id, this.now());
       const rows = await q.query(
         `UPDATE study_letta_submissions s SET submitted_at=$5,checkpoint=checkpoint||'{"phase":"sending"}'::jsonb,updated_at=$5
         FROM study_generation_attempts a,study_generation_jobs j WHERE s.id=$1 AND s.attempt_id=$2 AND s.user_id=$3 AND s.status='intent'
@@ -167,10 +166,10 @@ export class LettaExecutionStore {
   async claimForToken(
     token: string,
     options: { allowClosed?: boolean } = {},
-  ): Promise<{ claim: ClaimedGeneration; submission: SubmissionMapping }> {
+  ): Promise<{ claim: ClaimedGeneration; submission: ScopedSubmissionMapping }> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw conflict();
     return this.db.tx(async (q) => {
-      const [s] = await q.query<SubmissionMapping>(
+      const [s] = await q.query<ScopedSubmissionMapping>(
         `SELECT s.* FROM study_letta_gateway_grants g JOIN study_letta_submissions s ON s.id=g.submission_id
         WHERE g.token_sha256=$1 AND g.status='active' AND g.runtime_id=s.runtime_id AND g.user_id=s.user_id AND g.epoch=s.epoch AND s.status IN ('intent','accepted','running')`,
         [digest(token)],
@@ -301,7 +300,7 @@ export class LettaExecutionStore {
     }, lock);
   }
   async stopped(
-    submission: SubmissionMapping,
+    submission: ScopedSubmissionMapping,
     confirmed: boolean,
     reason: string,
     details: Record<string, boolean | string> = {},
@@ -333,10 +332,11 @@ export class LettaExecutionStore {
             submission.epoch,
           ],
         );
-        await q.query(
-          "UPDATE study_letta_conversations SET active=false,status='retired',updated_at=now() WHERE id=$1 AND user_id=$2",
-          [submission.conversation_id, submission.user_id],
-        );
+        if (isTeachingSubmission(submission)) {
+          await q.query("UPDATE study_teaching_conversations SET active=false,status='retired',updated_at=now() WHERE id=$1 AND user_id=$2", [submission.teaching_conversation_id, submission.user_id]);
+        } else {
+          await q.query("UPDATE study_letta_conversations SET active=false,status='retired',updated_at=now() WHERE id=$1 AND user_id=$2", [submission.conversation_id, submission.user_id]);
+        }
       }
       await q.query(
         "UPDATE study_letta_gateway_grants SET status='revoked',updated_at=now() WHERE submission_id=$1",
@@ -367,7 +367,7 @@ export class LettaExecutionStore {
     };
   }
   async stale() {
-    return this.db.query<SubmissionMapping & { runtime: RuntimeMapping }>(
+    return this.db.query<ScopedSubmissionMapping & { runtime: RuntimeMapping }>(
       `SELECT s.*,row_to_json(r) AS runtime FROM study_letta_submissions s JOIN study_letta_runtimes r ON r.id=s.runtime_id
       JOIN study_generation_attempts a ON a.id=s.attempt_id JOIN study_generation_jobs j ON j.id=s.job_id
       WHERE s.status IN ('intent','accepted','running','unknown','cancel_requested','quarantined')

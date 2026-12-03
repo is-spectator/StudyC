@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { AuthApiError } from "../auth/api";
@@ -11,6 +11,9 @@ import { reviewedCoursePath } from "./reviewed-course-route";
 import LessonAnswerEditor, { adultHelpLabels } from "./LessonAnswerEditor";
 import SegmentDiagram from "./SegmentDiagram";
 import { lessonBodyVisible, lessonDeliveryStatus, sameStepResumeDraft, staleDraftReceiptNeedsReview } from "./lesson-presentation";
+import { readTeachingOperation, type PendingTeachingOperation } from "./lesson-teaching-local";
+
+const LessonTeachingPanel = lazy(() => import("./LessonTeachingPanel"));
 
 const message = (cause: unknown) => cause instanceof Error ? cause.message : "暂时没有完成，请先核对课堂状态。";
 const actionLabels: Record<LessonActionName, string> = { submit: "保存作答", next: "进入下一步", skip: "暂放本步", pause: "暂停保存", resume: "恢复课堂", request_help: "请求帮助", ack_help: "记录帮助已显示" };
@@ -24,16 +27,20 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
   const [selectedEndpoint, setSelectedEndpoint] = useState<string | null>(null);
   const [pending, setPending] = useState<LessonAction | null>(() => readPendingLessonAction(sessionId));
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [conflict, setConflict] = useState(false);
+  const [agentEnabled, setAgentEnabled] = useState(false), [agentBusy, setAgentBusy] = useState(false);
+  const [agentPending, setAgentPending] = useState<PendingTeachingOperation["kind"] | null>(() => readTeachingOperation(sessionId)?.kind ?? null);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [storageWarning, setStorageWarning] = useState(false);
   const [preserved, setPreserved] = useState(() => readPreservedLessonDrafts(sessionId));
   const [unsubmitted, setUnsubmitted] = useState<LocalLessonDraft[]>([]);
   const scope = useRef<AbortController | null>(null), lock = useRef(false), helpElement = useRef<HTMLParagraphElement>(null);
   const taskHeading = useRef<HTMLHeadingElement>(null), pauseHeading = useRef<HTMLHeadingElement>(null), finishHeading = useRef<HTMLHeadingElement>(null);
   const automaticInstruction = useRef(new Set<string>()), acknowledged = useRef(new Set<string>());
+  const requestedDeliveryFocus = useRef<string | null>(null);
   const dirty = !sameLessonDraft(draft, baseline) || selectedEndpoint !== null;
-  const leaveSaved = useDraftGuard(dirty || pending !== null);
+  const leaveSaved = useDraftGuard(dirty || pending !== null || agentPending !== null);
   const step = session?.currentStep ?? null;
-  const frozen = busy || pending !== null || conflict || session?.status !== "active";
+  const agentBlocks = agentBusy || agentPending === "apply";
+  const frozen = busy || agentBlocks || pending !== null || conflict || session?.status !== "active";
 
   function persist(value: LessonDraft, endpoint: string | null, current = session, currentBaseline = baseline) {
     if (!current?.currentStep) return;
@@ -115,7 +122,7 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
   }
 
   function perform(kind: LessonActionName) {
-    if (!session?.currentStep || pending || busy || conflict) return Promise.resolve(null);
+    if (!session?.currentStep || pending || busy || agentBlocks || conflict) return Promise.resolve(null);
     const base = { clientRequestId: crypto.randomUUID(), expectedVersion: session.version, stepId: session.currentStep.id };
     const action: LessonAction = kind === "submit" ? { ...base, action: kind, answer: structuredClone(draft) }
       : kind === "pause" || kind === "skip" ? { ...base, action: kind, draft: structuredClone(draft) }
@@ -152,7 +159,7 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
     finally { lock.current = false; if (!signal?.aborted) { setBusy(false); setLoading(false); } }
   }
   function adoptLatest(keep: boolean) {
-    if (!latest || busy) return;
+    if (!latest || busy || agentBusy) return;
     const sameStep = latest.currentStep?.id === session?.currentStep?.id;
     const needsBackup = session?.currentStep && (!sameStep || !keep) && (!sameLessonDraft(draft, initialLessonDraft(latest)) || selectedEndpoint !== null || !sameStep);
     if (needsBackup && session?.currentStep) {
@@ -185,13 +192,24 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
   }, [focusKey]);
 
   useEffect(() => {
-    if (!session || session.status !== "active" || !step || !["G01", "G02", "G04"].includes(step.id) || session.delivery || !session.capabilities.canRequestHelp || busy || pending || conflict || automaticInstruction.current.has(step.id)) return;
+    const delivery = session?.delivery;
+    if (!delivery || requestedDeliveryFocus.current !== delivery.deliveryId) return;
+    requestedDeliveryFocus.current = null;
+    const frame = requestAnimationFrame(() => {
+      helpElement.current?.focus({ preventScroll: true });
+      helpElement.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [session?.delivery?.deliveryId]);
+
+  useEffect(() => {
+    if (!session || session.status !== "active" || !step || !["G01", "G02", "G04"].includes(step.id) || session.delivery || !session.capabilities.canRequestHelp || busy || agentBlocks || pending || conflict || automaticInstruction.current.has(step.id)) return;
     automaticInstruction.current.add(step.id); void perform("request_help");
-  }, [session?.version, session?.status, step?.id, session?.delivery, busy, pending, conflict]);
+  }, [session?.version, session?.status, step?.id, session?.delivery, busy, agentBlocks, pending, conflict]);
 
   useEffect(() => {
     const delivery = session?.delivery, element = helpElement.current;
-    if (!delivery || delivery.status !== "issued" || !element || session?.status !== "active" || busy || pending || conflict || acknowledged.current.has(delivery.deliveryId)) return;
+    if (!delivery || delivery.status !== "issued" || !element || session?.status !== "active" || busy || agentBlocks || pending || conflict || acknowledged.current.has(delivery.deliveryId)) return;
     let frame = 0;
     const bodyIsVisible = () => {
       let hidden = !!element.closest('[hidden], [inert], [aria-hidden="true"]');
@@ -217,7 +235,7 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
     document.addEventListener("visibilitychange", visible);
     document.addEventListener("scroll", visible, { capture: true, passive: true });
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", visible); document.removeEventListener("scroll", visible, true); cancelAnimationFrame(frame); };
-  }, [session?.delivery?.deliveryId, session?.delivery?.status, session?.status, session?.version, busy, pending, conflict]);
+  }, [session?.delivery?.deliveryId, session?.delivery?.status, session?.status, session?.version, busy, agentBlocks, pending, conflict]);
 
   async function parentPreview() {
     if (!session) return;
@@ -230,7 +248,7 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
 
   if (loading) return <div className="lesson-classroom"><p role="status">正在恢复课堂…</p></div>;
   return <div className="lesson-classroom">
-    <header className="lesson-header"><div><span className="cloud-field-hint">StudyC · 标准审核课件</span><h1>线段计数课堂</h1></div><div className="lesson-action-row">{session ? <button className="btn" disabled={busy || !!pending || conflict} onClick={() => void parentPreview()}>{session.status === "active" ? "保存并返回家长预览" : "返回家长预览"}</button> : <button className="btn" onClick={() => onNavigate(`/platform/studyset/${studySetId}/study-plan`)}>返回学习计划</button>}</div></header>
+    <header className="lesson-header"><div><span className="cloud-field-hint">StudyC · 标准审核课件</span><h1>线段计数课堂</h1></div><div className="lesson-action-row">{session ? <button className="btn" disabled={busy || agentBlocks || !!pending || conflict} onClick={() => void parentPreview()}>{session.status === "active" ? "保存并返回家长预览" : "返回家长预览"}</button> : <button className="btn" onClick={() => onNavigate(`/platform/studyset/${studySetId}/study-plan`)}>返回学习计划</button>}</div></header>
     {error ? <div className="cloud-error" role="alert"><p>{error}</p>{!session ? <button className="btn" disabled={busy} onClick={() => void readLatest()}>重新读取课堂</button> : null}</div> : null}
     {notice ? <p className="lesson-notice" role="status">{notice}</p> : null}
     {storageWarning ? <p className="lesson-notice" role="alert">浏览器未能保留本机草稿。请先用“暂停并保存”保存到服务端，再关闭页面。</p> : null}
@@ -240,14 +258,24 @@ export default function LessonClassroom({ studySetId, sessionId, onNavigate }: {
     {session?.status === "paused" ? <section className="lesson-paused"><h2 ref={pauseHeading} tabIndex={-1}>课堂已暂停</h2><p>草稿与进度已经保存，会从同一步继续。</p>{selectedEndpoint ? <p className="cloud-field-hint">尚未配成线段的单个位置选择保留在本机。</p> : null}<button className="btn btn-black" disabled={busy || !!pending || conflict || !session.capabilities.canResume} onClick={() => void perform("resume")}>继续这一节课</button></section> : null}
     {step && session ? <>
       <section className="lesson-task"><p className="cloud-field-hint">第 {session.stepIndex + 1} 步 / {session.stepCount} 步 · 可以分次完成</p><h2 ref={taskHeading} tabIndex={-1}>{step.title}</h2><p className="lesson-prompt">{step.prompt}</p>
-        {session.delivery ? <div className="lesson-delivery" aria-label={session.delivery.kind === "instruction" ? "本步讲解" : "本步帮助"}><h3>{session.delivery.kind === "instruction" ? "一起看这一步" : "这一步的帮助"}</h3>{session.delivery.kind === "instruction" && step.graph ? <SegmentDiagram graph={step.graph} caption="这一步的图" /> : null}<p ref={helpElement} className="lesson-prewrap">{session.delivery.text}</p><p className="cloud-field-hint">{lessonDeliveryStatus(session.delivery.status)}</p></div> : null}
+        {session.delivery ? <div className="lesson-delivery" aria-label={session.delivery.kind === "instruction" ? "本步讲解" : "本步帮助"}><h3>{session.delivery.kind === "instruction" ? "一起看这一步" : "这一步的帮助"}</h3>{session.delivery.kind === "instruction" && step.graph ? <SegmentDiagram graph={step.graph} caption="这一步的图" /> : null}<p ref={helpElement} tabIndex={-1} className="lesson-prewrap">{session.delivery.text}</p><p className="cloud-field-hint">{lessonDeliveryStatus(session.delivery.status)}</p></div> : null}
         <LessonAnswerEditor key={step.id} step={step} draft={draft} onChange={edit} selectedEndpoint={selectedEndpoint} onSelectedEndpoint={selectEndpoint} disabled={frozen} graphAlreadyShown={session.delivery?.kind === "instruction" && !!step.graph} />
-        <div className="lesson-action-row"><button className="btn btn-black" disabled={frozen || !session.capabilities.canSubmit} onClick={() => void perform("submit")}>{session.attempts.some((attempt) => attempt.questionId === step.questionId) ? "保存这次订正" : "提交这次记录"}</button><button className="btn" disabled={frozen || !session.capabilities.canRequestHelp} onClick={() => void perform("request_help")}>我需要一点帮助</button></div>
+        <div className="lesson-action-row"><button className="btn btn-black" disabled={frozen || !session.capabilities.canSubmit} onClick={() => void perform("submit")}>{session.attempts.some((attempt) => attempt.questionId === step.questionId) ? "保存这次订正" : "提交这次记录"}</button><button className="btn" disabled={frozen || !session.capabilities.canRequestHelp} onClick={() => void perform("request_help")}>{agentEnabled ? "直接看标准提示" : "我需要一点帮助"}</button></div>
       </section>
       {session.feedback ? <section className="lesson-feedback" aria-label="本次提交反馈"><h2>本次记录</h2><p>{session.feedback.text}</p><ul>{Object.entries(session.feedback.checks).map(([key, value]) => <li key={key}>{checkLabels[key] ?? key}：{statuses[value] ?? value}</li>)}</ul><p className="cloud-field-hint">订正会另存一条，第一次回答仍然保留。</p></section> : null}
       {session.attempts.filter((attempt) => attempt.questionId === step.questionId).length ? <details className="lesson-attempts"><summary>查看本步首次回答与订正</summary>{session.attempts.filter((attempt) => attempt.questionId === step.questionId).map((attempt) => <article key={attempt.id}><h3>{attempt.first ? "第一次回答" : `第 ${attempt.number} 次记录`}</h3><p>端点对：{attempt.response.pairs.map((pair) => `${pair.from}${pair.to}`).join("、") || "未留下"}；总数：{attempt.response.total ?? "未填写"}</p>{attempt.response.text ? <p className="lesson-prewrap">{attempt.response.text}</p> : null}<p>成人帮助：{adultHelpLabels[attempt.helpSnapshot.adultHelp]}</p></article>)}</details> : null}
       <footer className="lesson-footer"><div className="lesson-action-row"><button className="btn" disabled={frozen || !session.capabilities.canPause} onClick={() => void perform("pause")}><Pause size={16} />暂停并保存</button>{session.capabilities.canSkip ? <button className="btn" disabled={frozen} onClick={() => void perform("skip")}>这一步先放下</button> : null}<button className="btn btn-black" disabled={frozen || dirty || !session.capabilities.canNext} onClick={() => void perform("next")}>{session.stepIndex === session.stepCount - 1 ? "保存并结束本次课堂" : session.delivery?.kind === "instruction" && !session.attempts.length ? "看过讲解，下一步" : "下一步"}</button></div>{dirty ? <p className="cloud-field-hint">这份修改还未提交；可以提交记录，或暂停保存草稿。</p> : null}</footer>
     </> : null}
+    {session ? <Suspense fallback={null}><LessonTeachingPanel studySetId={studySetId} session={session} disabled={busy || agentBusy || !!pending || conflict}
+      onEnabled={setAgentEnabled} onPending={setAgentPending}
+      acquire={() => { if (lock.current || pending) return false; lock.current = true; setAgentBusy(true); return true; }}
+      release={() => { lock.current = false; setAgentBusy(false); }}
+      onConflict={() => { setConflict(true); setNotice("小C请求遇到课堂版本变化。作答草稿保留，请读取最新课堂后选择怎样继续。"); }}
+      onAccepted={(result, operation) => {
+        if (result.session.version < session.version) { setNotice("原应用已核对，当前课堂更新，继续保留眼前的草稿。"); return; }
+        if (result.status === "stale") { setLatest(result.session); setConflict(true); setNotice("课堂已变化，这次没有再次应用旧建议。原有帮助记录和作答草稿仍保留，请核对最新课堂。"); return; }
+        if (apply(result.session, { action: "request_help", stepId: operation.stepId, expectedVersion: operation.expectedSessionVersion, clientRequestId: operation.clientRequestId }, result.receipt.sessionVersion) && result.turn.deliveryId && result.session.delivery?.status === "issued" && result.session.delivery.deliveryId === result.turn.deliveryId) requestedDeliveryFocus.current = result.turn.deliveryId;
+      }} /></Suspense> : null}
     {unsubmitted.length ? <section aria-label="本机旧步骤草稿"><details className="lesson-attempts"><summary>查看本机旧步骤草稿（未确认提交，{unsubmitted.length} 份）</summary><p>这些是此前步骤留在本机、尚未核对为正式提交的草稿，不会自动写入当前题目。请结合操作回执或家长原始记录核对。</p>{unsubmitted.map((cached) => <article key={cached.stepId}><h3>{cached.stepId} 本机旧草稿 · 原课堂版本 {cached.baseVersion}</h3><p className="cloud-field-hint">仅在此账户的本机浏览器保留；未确认为正式提交。</p><LocalDraftSummary draft={cached.draft} selectedEndpoint={cached.selectedEndpoint} /></article>)}</details></section> : null}
     {preserved.length ? <details className="lesson-attempts"><summary>查看保留的旧步骤草稿（{preserved.length} 份）</summary>{preserved.map((archive) => <article key={archive.archiveId}><h3>{archive.stepId} 旧草稿 · 原课堂版本 {archive.baseVersion}</h3><p className="cloud-field-hint">另存于 {new Date(archive.preservedAt).toLocaleString("zh-CN")}，仅在此账户的本机浏览器保留。</p><LocalDraftSummary draft={archive.draft} selectedEndpoint={archive.selectedEndpoint} /></article>)}</details> : null}
   </div>;

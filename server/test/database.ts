@@ -62,6 +62,15 @@ export async function openTestDb(options: { migrate?: boolean } = {}): Promise<D
 export async function dropAdditionsAfter(db: Db, version: number): Promise<void> {
   const {LEARNING_MIGRATIONS}=await import('../src/db/migrations.js');
   for(const migration of [...LEARNING_MIGRATIONS].reverse().filter(m=>m.version>version)){
+    if(migration.version===35){
+      const {LETTA_GUARD}=await import('../src/db/letta-schema.js');
+      await db.exec(`ALTER TABLE study_letta_submissions DROP COLUMN execution_kind, DROP COLUMN teaching_conversation_id, DROP COLUMN teaching_context_sha256;
+        ALTER TABLE study_letta_submissions ALTER COLUMN conversation_id SET NOT NULL, ALTER COLUMN source_scope_sha256 SET NOT NULL;
+        ALTER TABLE study_letta_runtimes ADD CONSTRAINT study_letta_runtimes_check CHECK(status<>'ready' OR external_agent_id IS NOT NULL);
+        ALTER TABLE study_generation_jobs DROP CONSTRAINT study_generation_jobs_kind_check;
+        ALTER TABLE study_generation_jobs ADD CONSTRAINT study_generation_jobs_kind_check CHECK(kind IN('study_outline','chat_answer','flashcards','quiz','study_note','mini_app','assignment_grade','read_article'));
+        CREATE OR REPLACE FUNCTION studyc_letta_guard() RETURNS trigger AS $$${LETTA_GUARD}$$ LANGUAGE plpgsql;`);
+    }
     if(migration.version===33)await db.exec('ALTER TABLE study_courses DROP CONSTRAINT study_course_current_version;');
     if(migration.version===29)await db.exec('DROP TRIGGER studyc_material_index_queue ON study_material_versions;');
     if (migration.version === 18) await db.exec('ALTER TABLE study_mini_app_builds DROP CONSTRAINT mini_app_build_base;');
@@ -87,6 +96,7 @@ export async function dropAdditionsAfter(db: Db, version: number): Promise<void>
     if(migration.version===32)await db.exec('DROP FUNCTION studyc_learner_guard();');
     if(migration.version===33)await db.exec('DROP FUNCTION studyc_course_guard();');
     if(migration.version===34)await db.exec('DROP FUNCTION studyc_lesson_guard();');
+    if(migration.version===35)await db.exec('DROP FUNCTION studyc_teaching_guard();');
     if(migration.version===30)await db.exec('DROP FUNCTION studyc_chapter_guard();');
     if(migration.version===29)await db.exec('DROP FUNCTION studyc_material_index_guard(); DROP FUNCTION studyc_queue_material_index();');
     if(migration.version===28)await db.exec('DROP FUNCTION studyc_memory_reset_guard();');

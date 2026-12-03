@@ -55,8 +55,9 @@ export async function startConfiguredLettaGateway(
     { port },
   );
 }
-/** Chat uses the explicit Letta identity under the server switch. Other kinds
- * retain the primary direct adapter until their own integration PR. */
+/** QA and teaching use distinct persisted Letta protocol identities. The
+ * teaching switch admits new requests; historical adapters remain available
+ * for existing work and reconciliation under the shared queue and budget. */
 export async function createGenerationRuntime(
   db: Db,
   primary: GenerationProvider | null,
@@ -70,6 +71,9 @@ export async function createGenerationRuntime(
   if(pauseWorker&&!pauseNew)throw Error('Pausing the worker requires pausing new generations first');
   const manager = runtimeManagerFromEnv(env),
     embedded = enabled(env.STUDYC_LETTA_GATEWAY_EMBEDDED);
+  const teachingEnabled = enabled(env.STUDYC_TEACHING_ENABLED);
+  if (teachingEnabled && !manager)
+    throw Error("Teaching requires an explicitly configured Letta runtime");
   if (manager && (!primary || primary.config.provider !== "bailian"))
     throw Error("Letta requires an explicitly configured Bailian adapter");
   if (embedded && !manager)
@@ -96,6 +100,9 @@ export async function createGenerationRuntime(
           chatProviderConfig: lettaProviderConfig(
             retrieval ? "letta-retrieval-v3" : "letta-scoped-passages-v2",
           ),
+          ...(teachingEnabled
+            ? { lessonProviderConfig: lettaProviderConfig("letta-teaching-v1") }
+            : {}),
         }
       : {}),
   });
@@ -114,6 +121,12 @@ export async function createGenerationRuntime(
           store,
           manager,
           config: lettaProviderConfig("letta-scoped-passages-v1"),
+        }),
+        createLettaGenerationProvider({
+          db,
+          store,
+          manager,
+          config: lettaProviderConfig("letta-teaching-v1"),
         }),
       ])
     : direct;
@@ -153,6 +166,7 @@ export async function createGenerationRuntime(
   return {
     store,
     memory,
+    teachingEnabled,
     planPersonalizationEnabled:
       memoryEnabled && env.STUDYC_PLAN_PERSONALIZATION !== "false",
     provider,

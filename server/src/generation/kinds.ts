@@ -4,7 +4,7 @@ import { validateAssignmentGradeConfig } from './assignment-grade.js';
 import { validateReadArticleConfig } from './read-article.js';
 import { GenerationError, type GenerationConfig, type GenerationKind, type GenerationSnapshot } from './types.js';
 export const PROMPTS: Record<GenerationKind, GenerationSnapshot['promptVersion']> = {
-  study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1', mini_app: 'mini-app-v1', assignment_grade: 'assignment-grade-v1', read_article:'read-article-v1',
+  study_outline: 'study-outline-v1', chat_answer: 'chat-answer-v1', flashcards: 'flashcards-v1', quiz: 'quiz-v1', study_note: 'study-note-v1', mini_app: 'mini-app-v1', assignment_grade: 'assignment-grade-v1', read_article:'read-article-v1',lesson_turn:'lesson-turn-v1',
 };
 export const snapshotKind = (snapshot: GenerationSnapshot): GenerationKind | undefined =>
   ['study-plan-profile-v2','chapter-summary-v1','chapter-plan-v1'].includes(snapshot.promptVersion)?'study_outline':(Object.keys(PROMPTS) as GenerationKind[]).find(kind => PROMPTS[kind] === snapshot.promptVersion);
@@ -13,6 +13,7 @@ export function normalizeConfig(kind: GenerationKind, value: GenerationConfig): 
   if (!value || typeof value !== 'object' || !['zh-CN', 'en'].includes(value.language)) throw invalid();
   const int = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && Number(v) >= min && Number(v) <= max;
   const keys = (...expected: string[]) => Object.keys(value).sort().join(',') === ['language', ...expected].sort().join(',');
+  if(kind==='lesson_turn')throw invalid(); // Only the lesson-specific server builder may create teaching work.
   if (kind === 'assignment_grade') {
     try { return validateAssignmentGradeConfig(value); } catch { throw invalid(); }
   }

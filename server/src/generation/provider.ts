@@ -1,4 +1,5 @@
 import {validChapterSnapshot} from './chapter-snapshot.js';
+import { validateTeachingSnapshot, teachingResultJsonSchema, validateTeachingOutput } from '../teaching/agent-contracts.js';
 import {validRetrievedSnapshot,snapshotCitation} from './retrieval-snapshot.js';
 import {planProfileInstructions,planProfileData} from './plan-profile.js';
 import { createHash } from 'node:crypto';
@@ -41,7 +42,7 @@ export function validateProviderConfig(config: GenerationProviderConfig): void {
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0) return;
   if (config.provider === 'bailian' && config.execution === 'letta'
     && exactKeys(config,[...common,'schemaVersion','execution','protocolVersion','region','enableThinking','sdkVersion','appVersion','maxModelCalls','maxToolCalls','modelTimeoutMs','toolTimeoutMs','cancelTimeoutMs'])
-    && config.schemaVersion === 3 && ['letta-scoped-passages-v1','letta-scoped-passages-v2','letta-retrieval-v3'].includes(config.protocolVersion)
+    && config.schemaVersion === 3 && ['letta-scoped-passages-v1','letta-scoped-passages-v2','letta-retrieval-v3','letta-teaching-v1'].includes(config.protocolVersion)
     && config.region === 'cn-beijing' && config.enableThinking === false && isBailianBaseUrl(config.baseUrl)
     && config.model === DEFAULT_BAILIAN_MODEL && config.providerOnly.length === 0 && config.outputMode === 'strict'
     && config.sdkVersion === '0.8.90' && config.appVersion === '0.34.77' && config.maxModelCalls === 6
@@ -61,6 +62,14 @@ export function sameProviderConfig(left: GenerationProviderConfig, right: Genera
     && (left.provider !== 'bailian' || right.provider === 'bailian' && left.execution === right.execution && left.protocolVersion === right.protocolVersion);
 }
 export function validSnapshot(snapshot: GenerationSnapshot): boolean {
+  if (record(snapshot) && snapshot.promptVersion === 'lesson-turn-v1') {
+    if (!exactKeys(snapshot, ['schemaVersion', 'promptVersion', 'sources', 'config', 'teaching'])
+      || snapshot.schemaVersion !== 4 || !Array.isArray(snapshot.sources) || snapshot.sources.length !== 0
+      || !record(snapshot.config) || !exactKeys(snapshot.config, ['language']) || !['zh-CN', 'en'].includes(snapshot.config.language)
+      || snapshot.chapterPlan || snapshot.retrieval) return false;
+    try { validateTeachingSnapshot(snapshot.teaching); return true; } catch { return false; }
+  }
+  if (record(snapshot) && snapshot.teaching !== undefined) return false;
   if (!record(snapshot) || ![1,2,3].includes(snapshot.schemaVersion) || !snapshotKind(snapshot)
     || !record(snapshot.config) || !['zh-CN', 'en'].includes(snapshot.config.language)
     || !Array.isArray(snapshot.sources)
@@ -131,9 +140,13 @@ function outputSchema(pointCount: number) {
   } };
 }
 export function generationResultSchema(snapshot:GenerationSnapshot) {
+  if (snapshot.promptVersion === 'lesson-turn-v1') return teachingResultJsonSchema(validateTeachingSnapshot(snapshot.teaching));
   return 'pointCount' in snapshot.config ? outputSchema(snapshot.config.pointCount) : learningSchema(snapshot);
 }
 export function validateGenerationOutput(content: string, snapshot: GenerationSnapshot): GenerationResult {
+  if (snapshot.promptVersion === 'lesson-turn-v1') {
+    try { return validateTeachingOutput(content, validateTeachingSnapshot(snapshot.teaching)); } catch { throw new SafeFailure('invalid_output'); }
+  }
   if (snapshot.promptVersion === 'read-article-v1') { try { return validateReadArticleOutput(content,snapshot); } catch { throw new SafeFailure('invalid_output'); } }
   if (snapshot.promptVersion === 'assignment-grade-v1') {
     try { return validateAssignmentGradeOutput(content, snapshot); } catch { throw new SafeFailure('invalid_output'); }

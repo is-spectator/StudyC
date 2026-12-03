@@ -224,6 +224,18 @@ export class MemoryController {
       "UPDATE study_letta_conversations SET active=false,status='retired',updated_at=now() WHERE user_id=$1 AND epoch<$2",
       [r.userId, r.toEpoch],
     );
+    await q.query(
+      "UPDATE study_teaching_conversations SET active=false,status='retired',updated_at=now() WHERE user_id=$1 AND epoch<$2",
+      [r.userId, r.toEpoch],
+    );
+    await q.query(
+      "UPDATE study_teaching_agent_bindings SET status='retired',updated_at=now() WHERE user_id=$1 AND epoch<$2",
+      [r.userId, r.toEpoch],
+    );
+    await q.query(
+      "UPDATE study_lesson_agent_turns SET disposition='discarded',updated_at=now() WHERE user_id=$1 AND epoch<$2 AND disposition='active'",
+      [r.userId, r.toEpoch],
+    );
     await this.store.cancelMemoryInTransaction(q, r.userId, r.toEpoch);
     const [p] = await q.query<{ version: number }>(
         "SELECT version FROM study_learning_profiles WHERE user_id=$1",

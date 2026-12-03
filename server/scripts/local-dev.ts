@@ -42,6 +42,10 @@ const cookieName = profile === 'teaching-course-qa' ? 'studyc-teaching-course-se
   : profile === 'teaching-qa' ? 'studyc-teaching-learner-session'
   : slim ? 'studyc-slim-session' : 'studyc-local-session';
 const root = resolve(import.meta.dirname, '../../.local', profile);
+// The teaching previews use separate fixture databases with the same A/B UUIDs.
+// Replaying another profile's reset journal would revoke unrelated test state.
+const memoryJournal = resolve(root, '..', profile === 'teaching-qa' || profile === 'teaching-course-qa'
+  ? `${profile}-memory-reset-journal` : 'memory-reset-journal');
 await mkdir(root, { recursive: true, mode: 0o700 }); await chmod(root, 0o700);
 const marker = resolve(root, 'local-only.json');
 try { if (JSON.parse(await readFile(marker, 'utf8')).kind !== 'studyc-local-acceptance-v1') throw new Error('Wrong local directory'); }
@@ -79,7 +83,7 @@ if(args[0]==='--letta-config'){
     try{const stat=fstatSync(fd);if(!stat.isFile()||stat.size>16384||(stat.mode&0o077)!==0)throw Error();config=JSON.parse(readFileSync(fd,'utf8'))}finally{closeSync(fd)}
     if(![config.bailianSecretsFile,config.managerKeyFile].every(p=>typeof p==='string'&&p.startsWith('/'))||![config.port,config.inferencePort].every(p=>Number.isInteger(p)&&p>=1024&&p<=65535))throw Error();
   }catch{throw Error('Invalid private local Letta configuration')}
-  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_MEMORY_ENABLED:'true',STUDYC_RETRIEVAL_ENABLED:'true',STUDYC_CHAPTER_PLANS_ENABLED:'true',STUDYC_MEMORY_JOURNAL_DIR:resolve(root,'..','memory-reset-journal'),STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
+  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_MEMORY_ENABLED:'true',STUDYC_RETRIEVAL_ENABLED:'true',STUDYC_CHAPTER_PLANS_ENABLED:'true',STUDYC_MEMORY_JOURNAL_DIR:memoryJournal,STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
   provider=generationProviderFromEnv(runtimeEnv);
 }else if (args[0] === '--bailian-secrets') {
   provider = generationProviderFromEnv({ ...process.env, STUDYC_AI_ENABLED: 'true', STUDYC_AI_PROVIDER: 'bailian', STUDYC_AI_SECRETS_FILE: args[1] });

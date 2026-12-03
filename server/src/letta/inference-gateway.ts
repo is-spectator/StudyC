@@ -3,12 +3,10 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/db.js";
 import { GenerationCallLedger } from "../generation/call-ledger.js";
 import {
-  generationResultSchema,
   generationUsageFromResponse,
   MAX_PROVIDER_RESPONSE_BYTES,
   validateProviderConfig,
 } from "../generation/provider.js";
-import { createPassageGrounding } from "../generation/passage-grounding.js";
 import {
   GenerationError,
   UNKNOWN_USAGE,
@@ -17,11 +15,11 @@ import {
 } from "../generation/types.js";
 import { LettaExecutionStore, LettaExecutionError } from "./execution-store.js";
 import { lettaOutputContract } from "./output-contract.js";
+import { authorizeScopedExecution as authorizeLettaExecution, scopedToolGateway, parseScopedToolArguments } from "./scoped-execution.js";
+import { isTeachingClaim } from "./teaching-tools.js";
+import { teachingToolData, validateTeachingSnapshot } from "../teaching/agent-contracts.js";
 import {
-  authorizeLettaExecution,
   LETTA_TOOL_LIMITS,
-  LettaToolGateway,
-  parseLettaToolArguments,
 } from "./tools.js";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const record = (x: unknown): x is Record<string, any> =>
@@ -204,7 +202,8 @@ export class LettaInferenceGateway {
         try {
           args = JSON.parse(call.arguments);
           if (call.name !== "StructuredOutput") {
-            args = parseLettaToolArguments(call.name, args);
+            args = parseScopedToolArguments(claim, call.name, args);
+            if (isTeachingClaim(claim)) teachingToolData(validateTeachingSnapshot(claim.snapshot.teaching), call.name, args);
             if (
               call.name === "study_material" &&
               (args as { sourceIds: string[] }).sourceIds.some(
@@ -212,14 +211,12 @@ export class LettaInferenceGateway {
               )
             )
               throw Error();
-          }
+          } else if (isTeachingClaim(claim)) lettaOutputContract(claim).resolve(JSON.stringify(args));
         } catch {
           throw fail("letta_tool_rejected");
         }
         if (
-          !["study_material", "study_profile", "StructuredOutput"].includes(
-            call.name,
-          )
+          ![...scopedToolGateway(this.db, claim, submission).definitions().map((definition) => definition.name), "StructuredOutput"].includes(call.name)
         )
           throw fail("letta_tool_rejected");
         if (
@@ -263,14 +260,14 @@ export class LettaInferenceGateway {
     )
       throw fail();
     const grounding = lettaOutputContract(claim);
-    const definitions = new LettaToolGateway(
+    const definitions = scopedToolGateway(
       this.db,
       claim,
       randomUUID(),
     ).definitions();
     if (
       raw.tools !== undefined &&
-      (!Array.isArray(raw.tools) || raw.tools.length > 3)
+      (!Array.isArray(raw.tools) || raw.tools.length > (isTeachingClaim(claim) ? 4 : 3))
     )
       throw fail();
     const names = new Set<string>();
@@ -293,6 +290,8 @@ export class LettaInferenceGateway {
       )
         throw fail("letta_tool_schema_rejected");
     }
+    if (isTeachingClaim(claim) && (names.size !== definitions.length + 1
+      || !names.has("StructuredOutput") || definitions.some((definition) => !names.has(definition.name)))) throw fail("letta_tool_schema_rejected");
     // Copy only supported transport fields. Model/endpoint, search, thinking and
     // output bounds are fixed by StudyC, never accepted from the runtime.
     return {
