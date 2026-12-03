@@ -1,0 +1,36 @@
+{
+  "localOnly": true,
+  "databaseVersion": 28,
+  "realBrowser": {
+    "passed": true,
+    "checks": [
+      "explicit_profile_saved_and_private_projection_synced",
+      "successful_turn_candidates_require_two_explicit_confirmations",
+      "new_conversation_reads_confirmed_preferences_and_current_cited_material",
+      "source_without_organic_fact_correctly_returned_insufficient",
+      "a_confirmed_profile_and_projection_survive_full_service_restart",
+      "b_reads_own_preferences_without_a_preferences_or_facts",
+      "original_modal_clear_preserves_history_and_revokes_old_retry_mobile390",
+      "reopening_old_thread_uses_new_epoch_without_old_preferences_and_a_unchanged"
+    ],
+    "javascriptErrors": [],
+    "retainedInsufficientResult": true,
+    "desktopAnd390": true
+  },
+  "nativeManagerEvidence": "sl-010-native-memory.json",
+  "regression": {
+    "fullBackendPassedBeforeFinalTargetedChanges": 768,
+    "defaultOptInSkipped": 1,
+    "postgresqlMigrationProfileMappingMemoryPassed": 53,
+    "finalPgliteMemoryToolsRuntimePassed": 30,
+    "finalPgliteMemoryChatPassed": 23,
+    "finalPostgresqlMemoryToolsRuntimePassed": 30,
+    "frontendPassed": 178,
+    "frontendAndBackendBuild": true,
+    "finalPostgresqlMemoryChatPassed": 23
+  },
+  "projectionMode": "controlled_runtime_copy_outside_autonomous_memfs_frozen_database_tool_authority",
+  "autonomousMemoryWrites": false,
+  "physicalBackupErasureClaimed": false,
+  "productionDeployed": false
+}

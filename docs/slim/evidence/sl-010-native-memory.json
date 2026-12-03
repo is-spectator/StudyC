@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": [
+    "hmac_signed_private_two_user_native_volume_projection",
+    "late_old_version_cannot_overwrite_newer_copy",
+    "same_version_hash_replay_is_idempotent",
+    "copies_survive_manager_restart",
+    "retirement_tombstone_blocks_stale_bootstrap_and_projection_without_touching_b",
+    "retirement_fence_survives_manager_restart"
+  ],
+  "modelCalls": 0
+}

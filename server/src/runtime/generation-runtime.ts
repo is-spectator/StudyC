@@ -1,3 +1,5 @@
+import { MemoryController } from "../letta/memory.js";
+import { FileResetJournal } from "../letta/reset-journal.js";
 import type { Db } from "../db/db.js";
 import type {
   GenerationPolicy,
@@ -84,14 +86,43 @@ export async function createGenerationRuntime(
         }),
       ])
     : direct;
+  const memoryEnabled = enabled(env.STUDYC_MEMORY_ENABLED);
+  if (memoryEnabled && !manager)
+    throw Error("Controlled memory requires Letta enabled");
+  const memory = memoryEnabled
+    ? new MemoryController(
+        db,
+        store,
+        manager!,
+        new FileResetJournal(env.STUDYC_MEMORY_JOURNAL_DIR ?? ""),
+      )
+    : undefined;
   const gateway =
     embedded && options.startGateway !== false
       ? await startConfiguredLettaGateway(db, ledger, env)
       : undefined;
+  if (memory && options.startGateway !== false) {
+    try {
+      await memory.replayJournal();
+    } catch (error) {
+      await gateway?.close();
+      throw error;
+    }
+  }
+  const memoryTimer =
+    memory && options.startGateway !== false
+      ? setInterval(() => {
+          void memory.tick().catch(() => {});
+        }, 3000)
+      : undefined;
+  memoryTimer?.unref();
   return {
     store,
+    memory,
     provider,
     async close() {
+      clearInterval(memoryTimer);
+      await memory?.close();
       await gateway?.close();
     },
   };

@@ -1,3 +1,4 @@
+import {requireCurrentMemoryContext} from '../letta/memory-records.js';
 import {requireVisibleSet} from './set-visibility.js';
 import { createHash } from 'node:crypto';
 import type { Db, Transaction } from '../db/db.js';
@@ -68,6 +69,7 @@ export class ChatService {
       await this.thread(q, user, set, threadId);
       const [existing] = await q.query<TurnRow>('SELECT * FROM study_chat_turns WHERE user_id=$1 AND client_request_id=$2', [user, input.clientRequestId]);
       if (existing) { if (existing.thread_id !== threadId || existing.request_digest !== digest) throw repeated();
+        await requireCurrentMemoryContext(q,user,existing.job_id);
         const turn = await this.present(q, user, set, existing); return { turn, job: turn.job, replayed: true }; }
       await this.idle(q, user, threadId);
       const [count] = await q.query<{ total: string }>('SELECT count(*) AS total FROM study_chat_turns WHERE thread_id=$1', [threadId]);

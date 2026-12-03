@@ -1,3 +1,4 @@
+import {stageCommittedPreferences,requireCurrentMemoryContext} from '../letta/memory-records.js';
 import {requireVisibleSet} from '../services/set-visibility.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Db, Queryable, Transaction } from '../db/db.js';
@@ -269,6 +270,7 @@ export class GenerationStore {
     if (!input || typeof input.clientRequestId !== 'string' || !uuid.test(input.clientRequestId)) throw invalid();
     await this.scope(q, user, set);
     const job = await this.row(q, user, set, jobId);
+    await requireCurrentMemoryContext(q,user,job.id);
     const [existing] = await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE user_id=$1 AND client_request_id=$2', [user, input.clientRequestId]);
     if (existing) {
       if (existing.job_id !== job.id || existing.request_kind !== 'retry') throw new GenerationError('idempotency_conflict', '该请求标识已用于其他生成操作。');
@@ -304,6 +306,14 @@ export class GenerationStore {
     [attempt.id, usage.state, usage.inputTokens, usage.outputTokens, usage.totalTokens, usage.costCredits, usage.providerRequestId, accounted]);
   }
 
+  async cancelMemoryInTransaction(q:Transaction,user:string,toEpoch:number){
+    const jobs=await q.query<JobRow>(`SELECT j.* FROM study_generation_jobs j JOIN study_letta_job_contexts c ON c.job_id=j.id WHERE j.user_id=$1 AND c.epoch<$2 AND j.status IN ('queued','running')`,[user,toEpoch]);
+    for(const job of jobs){
+      const [a]=await q.query<AttemptRow>('SELECT *,budget_day::text AS budget_day FROM study_generation_attempts WHERE id=$1',[job.current_attempt_id]);
+      if(a?.status==='queued'){await this.applyUsage(q,a,{...NOT_SENT_USAGE});await q.query("UPDATE study_generation_attempts SET status='cancelled',error_code='memory_reset',finished_at=now() WHERE id=$1",[a.id])}
+      await q.query("UPDATE study_generation_jobs SET status='cancelled',result=NULL,error_code='memory_reset',updated_at=now() WHERE id=$1",[job.id]);
+    }
+  }
   async cancel(user: string, set: string, jobId: string): Promise<GenerationJob> {
     return this.db.tx(async q => {
       await this.scope(q, user, set);
@@ -518,6 +528,7 @@ export class GenerationStore {
       await q.query(`UPDATE study_generation_jobs SET status=$2,result=$3::jsonb,error_code=$4,updated_at=$5
         WHERE id=$1 AND current_attempt_id=$6 AND status='running'`,
       [job.id, status, status === 'succeeded' ? JSON.stringify(outcome.result) : null, safeCode, now.toISOString(), attempt.id]);
+      if(status==='succeeded')await stageCommittedPreferences(q,claim.userId,job.id,attempt.id);
     }, lock);
   }
 }

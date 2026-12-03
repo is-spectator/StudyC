@@ -13,7 +13,7 @@ import {
 } from "../src/services/study-data.js";
 import { GenerationCallLedger } from "../src/generation/call-ledger.js";
 export async function lettaFixture(
-  options: { send?: boolean; now?: () => Date } = {},
+  options: { send?: boolean; now?: () => Date;question?:string } = {},
 ) {
   const db = await openTestDb(),
     now = options.now ?? (() => new Date());
@@ -43,7 +43,7 @@ export async function lettaFixture(
       .thread.id;
   await chat.send(user, set, thread, {
     clientRequestId: randomUUID(),
-    question: "城市路面对径流的影响？",
+    question: options.question??"城市路面对径流的影响？",
     language: "zh-CN",
     sources: [{ materialId: source, version: 1 }],
   });

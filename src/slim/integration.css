@@ -160,6 +160,12 @@
   line-height: 1.8;
   margin-top: 20px;
 }
+.slim-memory-controls {
+  margin-top: 20px;
+}
+.slim-memory-controls .cloud-field-hint {
+  margin: 12px 0;
+}
 .image-review {
   margin: 20px 0;
   min-width: 0;
