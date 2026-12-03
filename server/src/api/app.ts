@@ -34,6 +34,7 @@ import { GenerationStore } from '../generation/store.js';
 import { registerChatRoutes } from './chat.js';
 import { registerFlashcardRoutes } from './flashcards.js';
 import { registerQuizRoutes } from './quizzes.js';
+import type { GenerationCallLedger } from '../generation/call-ledger.js';
 
 export interface AppOptions {
   releaseId: string;
@@ -45,6 +46,7 @@ export interface AppOptions {
   /** Always provide the store, even with generation disabled, to retain history/cancellation. */
   generationStore?: GenerationHttpStore;
   imageRecognizer?: ImageRecognizer;
+  callLedger?: Pick<GenerationCallLedger, 'summary'>;
 }
 
 const statuses = { no_cards_due: 409,
@@ -111,8 +113,14 @@ export function createApp(db: Db, options: AppOptions) {
     return c.json({ ok, release: options.releaseId, service: 'studyc' }, ok ? 200 : 503);
   });
   app.use('/v1/study/*', requireStudySession(options.sessionFetch));
+  app.get('/v1/study/model-call-usage', async c => {
+    if (Object.keys(c.req.query()).length) throw new GenerationError('invalid_input', '这个请求不接受查询参数。');
+    if (!options.callLedger) throw new GenerationError('service_unavailable', '模型调用用量暂时不可用。');
+    return c.json(await options.callLedger.summary(c.get('userId')));
+  });
   app.use('/v1/study/*', async (c, next) => {
     const path = c.req.path;
+    if (path === '/v1/study/model-call-usage' && c.req.method !== 'GET') return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     if (/^\/v1\/study\/sets\/[^/]+\/image-text$/.test(path) && c.req.method !== 'POST') return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);
     const slimCollection=/^\/v1\/study\/sets\/[^/]+\/slim-plans$/.test(path),slimDetail=/^\/v1\/study\/sets\/[^/]+\/slim-plans\/[^/]+$/.test(path),slimSave=/^\/v1\/study\/sets\/[^/]+\/slim-plans\/[^/]+\/save$/.test(path);
     if(slimCollection&&!['GET','POST'].includes(c.req.method)||slimDetail&&c.req.method!=='GET'||slimSave&&c.req.method!=='POST')return c.json({error:{code:'method_not_allowed',message:'请求方法不支持。'}},405);

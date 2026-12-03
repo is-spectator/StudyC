@@ -12,15 +12,16 @@ import { migrate, checkMigrations } from '../src/db/migrations.js';
 import { sharedIdentity } from '../test/database.js';
 import { createStudySet, createTextMaterial } from '../src/services/study-data.js';
 import { createOpenRouterGenerationProvider } from '../src/generation/provider.js';
-import { generationProviderConfig } from '../src/runtime/generation-config.js';
+import { generationProviderConfig, generationProviderFromEnv } from '../src/runtime/generation-config.js';
 import { GenerationStore } from '../src/generation/store.js';
 import { DEFAULT_GENERATION_POLICY } from '../src/generation/types.js';
 import { startGenerationWorker } from '../src/generation/worker.js';
+import { GenerationCallLedger, callBudgetFromEnv, meterDirectProvider } from '../src/generation/call-ledger.js';
 
 process.umask(0o077);
 if (process.env.NODE_ENV !== 'development' || process.env.STUDYC_LOCAL_ACCEPTANCE !== '1') throw new Error('Explicit development environment required');
 const args = process.argv.slice(2);
-if (args.length !== 0 && (args.length !== 2 || args[0] !== '--planplan-config' || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
+if (args.length !== 0 && (args.length !== 2 || !['--planplan-config', '--bailian-secrets'].includes(args[0]!) || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
 const slim=process.env.STUDYC_SLIM==='1',cookieName=slim?'studyc-slim-session':'studyc-local-session';
 const localOrigin = slim?'http://127.0.0.1:5190':'http://127.0.0.1:5180';
 const allowedHosts = new Set(slim?['127.0.0.1:5190','127.0.0.1:18791']:['127.0.0.1:5180','127.0.0.1:18790']);
@@ -55,16 +56,20 @@ for (const seed of (slim ? [{...seeds[0]!,title:"我的第一个学习计划"}] 
 }
 await createStudySet(db, accounts[1]!.id, { clientRequestId: 'c3333333-3333-4333-8333-333333333333', title: '账户 B 的独立学习集' });
 let provider: ReturnType<typeof createOpenRouterGenerationProvider> | null = null;
-if (args[1]) {
+if (args[0] === '--bailian-secrets') {
+  provider = generationProviderFromEnv({ ...process.env, STUDYC_AI_ENABLED: 'true', STUDYC_AI_PROVIDER: 'bailian', STUDYC_AI_SECRETS_FILE: args[1] });
+} else if (args[1]) {
   const fd = openSync(args[1], constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile() || stat.size > 16384 || (stat.mode & 0o077) !== 0) throw new Error('Private OpenRouter config required');
     const values = parseEnv(readFileSync(fd, 'utf8'));
     if (!values.OPENROUTER_API_KEY) throw new Error('Missing OpenRouter credential');
-    provider = createOpenRouterGenerationProvider({ config: generationProviderConfig(values), apiKey: values.OPENROUTER_API_KEY });
+    provider = createOpenRouterGenerationProvider({ config: generationProviderConfig({ ...values, STUDYC_AI_PROVIDER: 'openrouter' }), apiKey: values.OPENROUTER_API_KEY });
   } finally { closeSync(fd); }
 }
+const callLedger = new GenerationCallLedger(db, callBudgetFromEnv());
+if (provider) provider = meterDirectProvider(provider, callLedger);
 const store = new GenerationStore(db, DEFAULT_GENERATION_POLICY, provider?.config ?? null,{excerptSources:slim});
 const sessions = new Map<string, { userId: string; csrfToken: string }>();
 const json = (value: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store', ...headers } });
@@ -75,7 +80,7 @@ function tokenFrom(request: Request) {
   return cookies[0]!.slice((cookieName+'=').length);
 }
 const app = createApp(db, {
-  releaseId: 'local-acceptance', fileRoot: resolve(root, 'files'), rateLimitSecret: randomBytes(48), generationStore: store,
+  releaseId: 'local-acceptance', fileRoot: resolve(root, 'files'), rateLimitSecret: randomBytes(48), generationStore: store, callLedger,
   sessionFetch: async (_input, init) => {
     const cookie = new Headers(init?.headers).get('cookie') ?? '';
     const token = cookie.startsWith('__Host-planplan-session=') ? cookie.slice('__Host-planplan-session='.length) : '';

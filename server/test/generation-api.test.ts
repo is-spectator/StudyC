@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app.js';
 import type { Db } from '../src/db/db.js';
 import { GenerationStore } from '../src/generation/store.js';
+import { GenerationCallLedger } from '../src/generation/call-ledger.js';
 import { DEFAULT_GENERATION_POLICY, NOT_SENT_USAGE, type GenerationInput, type GenerationProviderConfig } from '../src/generation/types.js';
 import { createStudySet, createTextMaterial } from '../src/services/study-data.js';
 import { openTestDb } from './database.js';
@@ -28,7 +29,7 @@ describe('generation HTTP contract and identity boundary', () => {
     const found = await db.query('SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL', [user]);
     return found.length ? Response.json({ userId: user, csrfToken: csrf }) : new Response('{}', { status: 401 });
   };
-  const makeApp = (value = store) => createApp(db, { releaseId: 'generation-test', rateLimitSecret, sessionFetch, generationStore: value });
+  const makeApp = (value = store) => createApp(db, { releaseId: 'generation-test', rateLimitSecret, sessionFetch, generationStore: value, callLedger:new GenerationCallLedger(db) });
   async function expectError(response: Response, status: number, code: string) {
     expect(response.status).toBe(status);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -46,6 +47,21 @@ describe('generation HTTP contract and identity boundary', () => {
     app = makeApp();
   }, 30_000);
   afterEach(async () => { await db.close(); });
+
+  it('exports only the authenticated account model-call totals, including with generation disabled', async () => {
+    await store.create(userId,setId,body);const claim=(await store.claim())!;
+    const ledger=new GenerationCallLedger(db);
+    await ledger.reserve(claim,{stageKey:'http-fixture',purpose:'answer',requestDigest:'a'.repeat(64),inputLimit:100,outputLimit:50});
+    const result=await request('/v1/study/model-call-usage');
+    expect(result.status).toBe(200);expect(result.headers.get('cache-control')).toBe('private, no-store');
+    expect((await result.json()).groups).toHaveLength(1);
+    expect((await (await request('/v1/study/model-call-usage','GET',undefined,otherId)).json()).groups).toHaveLength(0);
+    await expectError(await app.request('/v1/study/model-call-usage'),401,'unauthorized');
+    await expectError(await request('/v1/study/model-call-usage?userId='+otherId),400,'invalid_input');
+    await expectError(await request('/v1/study/model-call-usage','POST',{}),405,'method_not_allowed');
+    const disabled=makeApp(new GenerationStore(db,DEFAULT_GENERATION_POLICY,null));
+    expect((await request('/v1/study/model-call-usage','GET',undefined,userId,{},disabled)).status).toBe(200);
+  });
 
   it('creates202, replays200, reads/list/usage and preserves disabled history', async () => {
     const created = await request(path(), 'POST', body);
