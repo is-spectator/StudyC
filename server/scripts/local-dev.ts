@@ -36,9 +36,10 @@ const webPort = localPort('STUDYC_LOCAL_WEB_PORT', slim ? 5190 : 5180);
 const localOrigin = `http://127.0.0.1:${webPort}`;
 const allowedHosts = new Set([`127.0.0.1:${webPort}`, `127.0.0.1:${apiPort}`]);
 const profile = process.env.STUDYC_LOCAL_PROFILE ?? (slim?'slim':'acceptance');
-if (!['acceptance', 'automated-qa','slim','teaching-qa'].includes(profile)) throw new Error('Invalid local profile');
-// Loopback cookies are shared across ports. Isolate the teaching acceptance profile.
-const cookieName = profile === 'teaching-qa' ? 'studyc-teaching-learner-session'
+if (!['acceptance', 'automated-qa','slim','teaching-qa','teaching-course-qa'].includes(profile)) throw new Error('Invalid local profile');
+// Loopback cookies are shared across ports. Keep the stable TC-001 session intact.
+const cookieName = profile === 'teaching-course-qa' ? 'studyc-teaching-course-session'
+  : profile === 'teaching-qa' ? 'studyc-teaching-learner-session'
   : slim ? 'studyc-slim-session' : 'studyc-local-session';
 const root = resolve(import.meta.dirname, '../../.local', profile);
 await mkdir(root, { recursive: true, mode: 0o700 }); await chmod(root, 0o700);

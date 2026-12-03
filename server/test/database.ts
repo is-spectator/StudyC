@@ -62,6 +62,7 @@ export async function openTestDb(options: { migrate?: boolean } = {}): Promise<D
 export async function dropAdditionsAfter(db: Db, version: number): Promise<void> {
   const {LEARNING_MIGRATIONS}=await import('../src/db/migrations.js');
   for(const migration of [...LEARNING_MIGRATIONS].reverse().filter(m=>m.version>version)){
+    if(migration.version===33)await db.exec('ALTER TABLE study_courses DROP CONSTRAINT study_course_current_version;');
     if(migration.version===29)await db.exec('DROP TRIGGER studyc_material_index_queue ON study_material_versions;');
     if (migration.version === 18) await db.exec('ALTER TABLE study_mini_app_builds DROP CONSTRAINT mini_app_build_base;');
     if (migration.version === 16) await db.exec('DROP TRIGGER IF EXISTS studyc_material_version_capture ON study_materials; DROP FUNCTION IF EXISTS studyc_capture_material_version();');
@@ -84,6 +85,7 @@ export async function dropAdditionsAfter(db: Db, version: number): Promise<void>
     if(migration.version===26)await db.exec('DROP FUNCTION studyc_letta_gateway_guard();');
     if(migration.version===31)await db.exec('DROP FUNCTION studyc_slim_metrics_guard();');
     if(migration.version===32)await db.exec('DROP FUNCTION studyc_learner_guard();');
+    if(migration.version===33)await db.exec('DROP FUNCTION studyc_course_guard();');
     if(migration.version===30)await db.exec('DROP FUNCTION studyc_chapter_guard();');
     if(migration.version===29)await db.exec('DROP FUNCTION studyc_material_index_guard(); DROP FUNCTION studyc_queue_material_index();');
     if(migration.version===28)await db.exec('DROP FUNCTION studyc_memory_reset_guard();');

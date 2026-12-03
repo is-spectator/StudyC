@@ -306,6 +306,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   const [slimUpload,setSlimUpload]=useState(false);
   const [learningProfileOpen,setLearningProfileOpen]=useState(false);
   const [learnerCardOpen,setLearnerCardOpen]=useState(false);
+  const [learnerCardRevision,setLearnerCardRevision]=useState(0);
   useEffect(() => {
     if (!mobile) return;
     const close = (event: KeyboardEvent) => {
@@ -558,7 +559,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearnerCard={slim?()=>setLearnerCardOpen(true):undefined} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
         </div>
       </nav>
-      {slim&&learnerCardOpen?<Suspense fallback={<p role="status">正在打开孩子学习卡…</p>}><LearnerCardDialog key={auth.user?.id} onClose={()=>setLearnerCardOpen(false)}/></Suspense>:null}
+      {slim&&learnerCardOpen?<Suspense fallback={<p role="status">正在打开孩子学习卡…</p>}><LearnerCardDialog key={auth.user?.id} onClose={()=>{setLearnerCardOpen(false);setLearnerCardRevision(value=>value+1);}}/></Suspense>:null}
       {slim&&learningProfileOpen?<Suspense fallback={<p role="status">正在打开账户学习偏好…</p>}><LearningProfileDialog key={auth.user?.id} onClose={()=>setLearningProfileOpen(false)}/></Suspense>:null}
       {mobile ? (
         <button
@@ -889,7 +890,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           ) : null}
           {route.kind === "plans" && currentSet.data ? (
             <div className="cloud-page">
-              {slim ? <SlimPlans key={`${auth.user?.id}:${route.studySetId}`} studySetId={route.studySetId} materials={materials.items} path={path} onNavigate={go}/> : <PlansPanel
+              {slim ? <SlimPlans key={`${auth.user?.id}:${route.studySetId}`} studySetId={route.studySetId} materials={materials.items} path={path} onNavigate={go} onOpenLearnerCard={()=>setLearnerCardOpen(true)} learnerRevision={learnerCardRevision}/> : <PlansPanel
                 key={`${auth.user?.id}:${route.studySetId}:${path}`}
                 studySetId={route.studySetId}
                 onNavigate={go}
