@@ -41,6 +41,7 @@ import type { GenerationCallLedger } from '../generation/call-ledger.js';
 import { registerLearningProfileRoutes } from './learning-profile.js';
 import { registerLearnerRoutes } from './learner.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerCourseMarketRoutes } from './course-market.js';
 import { registerLessonSessionRoutes } from './lesson-sessions.js';
 import { registerLessonTeachingRoutes } from './lesson-teaching.js';
 import { registerLessonPreparationRoutes } from './lesson-preparations.js';
@@ -219,6 +220,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerLearningProfileRoutes(app,db,limits);
   registerLearnerRoutes(app,db,limits);
   registerCourseRoutes(app,db,limits);
+  registerCourseMarketRoutes(app,db,limits);
   registerLessonSessionRoutes(app,db,limits);
   registerLessonTeachingRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
   registerLessonPreparationRoutes(app,db,limits);

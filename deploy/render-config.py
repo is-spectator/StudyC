@@ -17,6 +17,12 @@ AUTH_METHODS = {
 }
 STUDY_API_ROUTES = {
     '/v1/study/sets': ['GET', 'POST'],
+    '/v1/study/course-market': ['GET'],
+    '/v1/study/course-market/{courseId}': ['GET'],
+    '/v1/study/classroom-sessions': ['GET', 'POST'],
+    '/v1/study/classroom-sessions/{sessionId}': ['GET'],
+    '/v1/study/classroom-sessions/{sessionId}/actions': ['POST'],
+    '/v1/study/classroom-sessions/{sessionId}/actions/{clientRequestId}': ['GET'],
     '/v1/study/sets/{setId}/slim-plans': ['GET', 'POST'],
     '/v1/study/sets/{setId}/slim-plans/{jobId}': ['GET'],
     '/v1/study/sets/{setId}/slim-plans/{jobId}/save': ['POST'],
@@ -191,6 +197,8 @@ def study_api_locations() -> str:
 
     routes = [STUDY_API_BEGIN,
               proxy_location('= /v1/study/sets', ['GET', 'POST'], 4),
+              proxy_location('= /v1/study/course-market', ['GET'], 4),
+              proxy_location('= /v1/study/classroom-sessions', ['GET', 'POST'], 4, '2k'),
               proxy_location('= /v1/study/experiences', ['GET', 'POST'], 4, '512k'),
               proxy_location('= /v1/study/generation-usage', ['GET'], 4),
               proxy_location('= /v1/study/model-call-usage', ['GET'], 4),
@@ -214,6 +222,10 @@ def study_api_locations() -> str:
               proxy_location('= /v1/study/calendar/task-event', ['GET'], 4),
               proxy_location('= /v1/study/calendar/conflicts', ['POST'], 4),
               '    location ^~ /v1/study/ {',
+              proxy_location('~ "^/v1/study/course-market/[a-z][a-z0-9-]{1,79}$"', ['GET'], 8),
+              proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}$"', ['GET'], 8),
+              proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/actions$"', ['POST'], 8, '16k'),
+              proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/actions/{UUID_PATTERN}$"', ['GET'], 8),
               proxy_location(f'~ "^/v1/study/experiences/{UUID_PATTERN}$"', ['GET', 'PATCH', 'DELETE'], 8, '512k'),
               proxy_location(f'~ "^/v1/study/experiences/{UUID_PATTERN}/restore$"', ['POST'], 8),
               proxy_location(f'~ "^/v1/study/calendar/events/{UUID_PATTERN}$"', ['GET', 'PATCH'], 8),
