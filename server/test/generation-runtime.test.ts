@@ -119,6 +119,25 @@ describe("server-controlled Letta routing switch", () => {
           primary(),
           DEFAULT_GENERATION_POLICY,
           new GenerationCallLedger(db),
+          { STUDYC_PLAN_PERSONALIZATION: "true" },
+        ),
+      ).rejects.toThrow("controlled memory");
+      await expect(
+        createGenerationRuntime(
+          db,
+          primary(),
+          DEFAULT_GENERATION_POLICY,
+          new GenerationCallLedger(db),
+          { STUDYC_PLAN_PERSONALIZATION: "yes" },
+        ),
+      ).rejects.toThrow("switch");
+
+      await expect(
+        createGenerationRuntime(
+          db,
+          primary(),
+          DEFAULT_GENERATION_POLICY,
+          new GenerationCallLedger(db),
           { STUDYC_LETTA_ENABLED: "TRUE" },
         ),
       ).rejects.toThrow();

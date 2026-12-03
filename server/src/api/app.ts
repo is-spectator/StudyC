@@ -41,6 +41,7 @@ import { registerLearningProfileRoutes } from './learning-profile.js';
 
 export interface AppOptions {
   memoryController?:MemoryController;
+  planPersonalizationEnabled?:boolean;
   releaseId: string;
   rateLimitSecret: Uint8Array;
   /** Absolute private directory for original PDFs. File routes stay unmounted without it. */
@@ -210,7 +211,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerStudyRoutes(app, db, limits);
   registerLearningProfileRoutes(app,db,limits);
   registerMemoryRoutes(app,options.memoryController,limits);
-  registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits);
+  registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits,{personalization:options.planPersonalizationEnabled});
   registerExperienceRoutes(app, db, limits);
   registerMiniAppRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);
   registerAssignmentSubmissionRoutes(app, db, options.generationStore instanceof GenerationStore ? options.generationStore : undefined, limits);

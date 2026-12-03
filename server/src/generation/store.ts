@@ -157,7 +157,7 @@ export class GenerationStore {
         body: material.body, bodySha256: digest(material.body), ...(this.excerptSources&&material.body.length<originalCharacters?{coverage:{originalCharacters,usedCharacters:material.body.length}}:{}), sourceFileId: file?.id ?? null, pages,
         pageProvenance: file ? material.version === 1 ? 'original_pdf' : 'edited_material' : 'plain_text' });
     }
-    return { schemaVersion: 1, promptVersion: PROMPTS[input.kind], sources, config: input.config };
+    return { schemaVersion: 1, promptVersion: input.kind==='study_outline'&&'personalization' in input.config&&input.config.personalization?'study-plan-profile-v2':PROMPTS[input.kind], sources, config: input.config };
   }
 
   private reservation(snapshot: GenerationSnapshot, config: GenerationProviderConfig): number {
@@ -513,6 +513,7 @@ export class GenerationStore {
       let status: GenerationStatus = job.status === 'cancelled' || !user || user.deleted_at ? 'cancelled' : expired ? 'interrupted' : outcome.status;
       let errorCode = status === 'cancelled' ? 'cancelled' : expired ? 'lease_expired' : outcome.errorCode;
       if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(status)) { status = 'failed'; errorCode = 'invalid_outcome'; }
+      if(status==='succeeded'&&(await q.query(`SELECT c.job_id FROM study_letta_job_contexts c JOIN study_memory_epochs e ON e.user_id=c.user_id AND e.epoch=c.epoch WHERE c.job_id=$1 AND e.state<>'active'`,[job.id])).length){status='interrupted';errorCode='memory_context_revoked'}
       if(status==='succeeded' && job.provider_config.provider==='bailian' && job.provider_config.execution==='letta') {
         const allowed=await q.query(`SELECT s.id FROM study_letta_submissions s JOIN study_generation_attempts a ON a.id=s.attempt_id JOIN study_generation_jobs j ON j.id=s.job_id JOIN study_memory_epochs e ON e.user_id=s.user_id AND e.epoch=s.epoch
           JOIN study_letta_runtimes r ON r.id=s.runtime_id WHERE s.attempt_id=$1 AND s.job_id=$2 AND s.user_id=$3 AND s.status='succeeded'

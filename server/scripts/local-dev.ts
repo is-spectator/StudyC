@@ -92,7 +92,7 @@ function tokenFrom(request: Request) {
   return cookies[0]!.slice((cookieName+'=').length);
 }
 const app = createApp(db, {
-  releaseId: 'local-acceptance', fileRoot: resolve(root, 'files'), rateLimitSecret: randomBytes(48), generationStore: store, callLedger,memoryController:generation.memory,
+  releaseId: 'local-acceptance', fileRoot: resolve(root, 'files'), rateLimitSecret: randomBytes(48), generationStore: store, callLedger,memoryController:generation.memory,planPersonalizationEnabled:generation.planPersonalizationEnabled,
   sessionFetch: async (_input, init) => {
     const cookie = new Headers(init?.headers).get('cookie') ?? '';
     const token = cookie.startsWith('__Host-planplan-session=') ? cookie.slice('__Host-planplan-session='.length) : '';

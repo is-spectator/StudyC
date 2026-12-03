@@ -5,6 +5,8 @@ import { requireActiveUser } from "../services/identity.js";
 import { requireVisibleSet } from "../services/set-visibility.js";
 import {
   LearningProfileService,
+  EMPTY_PROFILE,
+  learningProfileFields,
   type LearningProfileFields,
 } from "../services/learning-profile.js";
 import {
@@ -155,6 +157,7 @@ export class LettaMappings {
     set: string,
     jobId: string,
     thread: string | null = null,
+    override?: { version: number | null; fields: LearningProfileFields },
   ): Promise<JobContextMapping> {
     await requireVisibleSet(q, user, set);
     uuid.parse(jobId);
@@ -192,6 +195,20 @@ export class LettaMappings {
       q,
       user,
     );
+    if (override) {
+      override = {
+        version: override.version,
+        fields: learningProfileFields.parse(override.fields),
+      };
+      if (
+        override.version === null
+          ? JSON.stringify(override.fields) !== JSON.stringify(EMPTY_PROFILE)
+          : !profile.confirmed ||
+            override.version !== profile.version ||
+            JSON.stringify(override.fields) !== JSON.stringify(profile.fields)
+      )
+        throw conflict();
+    }
     return (
       await q.query<JobContextMapping>(
         `INSERT INTO study_letta_job_contexts(job_id,user_id,epoch,study_set_id,thread_id,source_scope_sha256,profile_version,profile_fields) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
@@ -202,8 +219,12 @@ export class LettaMappings {
           set,
           thread,
           scope,
-          profile.confirmed ? profile.version : null,
-          JSON.stringify(profile.fields),
+          override
+            ? override.version
+            : profile.confirmed
+              ? profile.version
+              : null,
+          JSON.stringify(override ? override.fields : profile.fields),
         ],
       )
     )[0]!;

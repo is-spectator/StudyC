@@ -457,24 +457,68 @@ export function GenerateDialog({
     [goal, setGoal] = useState(""),
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState(false),
+    [defaults, setDefaults] = useState<{
+      enabled: boolean;
+      profileVersion: number;
+      dailyMinutes: number;
+      goal: string;
+      explanation: string | null;
+    } | null>(null),
+    [defaultsLoading, setDefaultsLoading] = useState(true),
+    [defaultsRevision, setDefaultsRevision] = useState(0),
+    [personalize, setPersonalize] = useState(true),
     [error, setError] = useState("");
+  const dirty = useRef({ minutes: false, goal: false, days: false });
   const intent = useRef<GenerationInput | null>(null),
     scope = useRef(new AbortController());
   useEffect(() => {
     const c = new AbortController();
     scope.current = c;
+    setDefaultsLoading(true);
+    setError("");
+    void auth
+      .request<{
+        enabled: boolean;
+        profileVersion: number;
+        dailyMinutes: number;
+        goal: string;
+        explanation: string | null;
+      }>(root + "/slim-plans/defaults", { signal: c.signal })
+      .then((d) => {
+        if (!c.signal.aborted) {
+          setDefaults(d);
+          if (!dirty.current.minutes && !intent.current)
+            setMinutes(personalize ? d.dailyMinutes : 30);
+          if (!dirty.current.goal && !intent.current)
+            setGoal(personalize ? d.goal : "");
+          setDefaultsLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) {
+          setError(errorText(e));
+          setDefaultsLoading(false);
+        }
+      });
     return () => c.abort();
-  }, []);
+  }, [auth.request, root, defaultsRevision, personalize]);
   async function generate(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || defaultsLoading || !defaults) return;
+    const signal = scope.current.signal;
     setBusy(true);
     setError("");
     intent.current ??= {
       clientRequestId: crypto.randomUUID(),
-      goal: goal.trim(),
-      days,
-      dailyMinutes: minutes,
+      ...(defaults.enabled
+        ? {
+            personalize,
+            defaultsVersion: defaults.profileVersion,
+            ...(dirty.current.goal ? { goal: goal.trim() } : {}),
+            ...(dirty.current.days ? { days } : {}),
+            ...(dirty.current.minutes ? { dailyMinutes: minutes } : {}),
+          }
+        : { goal: goal.trim(), days, dailyMinutes: minutes }),
       startDate: today(),
       sources: materials
         .filter((s) => picked.includes(s.id))
@@ -483,15 +527,15 @@ export function GenerateDialog({
     try {
       const result = await auth.request<{ build: Build }>(
         root + "/slim-plans",
-        { method: "POST", body: intent.current, signal: scope.current.signal },
+        { method: "POST", body: intent.current, signal },
       );
-      if (!scope.current.signal.aborted) {
+      if (!signal.aborted) {
         intent.current = null;
         setPending(false);
         onCreated(result.build);
       }
     } catch (e) {
-      if (!scope.current.signal.aborted) {
+      if (!signal.aborted) {
         if (definite(e)) {
           intent.current = null;
           setPending(false);
@@ -499,7 +543,7 @@ export function GenerateDialog({
         setError(errorText(e));
       }
     } finally {
-      if (!scope.current.signal.aborted) setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
   return (
@@ -512,8 +556,34 @@ export function GenerateDialog({
       <p className="cloud-field-hint">
         不用填很多。告诉小C学什么、留多少时间就好。
       </p>
+      {defaultsLoading ? (
+        <p role="status">正在读取计划默认值…</p>
+      ) : defaults?.enabled ? (
+        <div className="cloud-archive-note">
+          <label>
+            <input
+              type="checkbox"
+              checked={personalize}
+              disabled={busy || pending}
+              onChange={(e) => {
+                const use = e.target.checked;
+                setPersonalize(use);
+                if (!dirty.current.minutes)
+                  setMinutes(use ? defaults.dailyMinutes : 30);
+                if (!dirty.current.goal) setGoal(use ? defaults.goal : "");
+              }}
+            />{" "}
+            使用已确认学习档案
+          </label>
+          <p>
+            {personalize && defaults.profileVersion > 0
+              ? `已填入学习档案 v${defaults.profileVersion}，本次修改优先。${defaults.explanation ?? ""}`
+              : "按本次设置与产品默认值安排学习。"}
+          </p>
+        </div>
+      ) : null}
       <form onSubmit={generate}>
-        <fieldset disabled={busy || pending}>
+        <fieldset disabled={busy || pending || defaultsLoading}>
           <label>
             从这些资料开始 <small>最多 5 份</small>
           </label>
@@ -543,7 +613,10 @@ export function GenerateDialog({
               <select
                 aria-label="学习天数"
                 value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
+                onChange={(e) => {
+                  dirty.current.days = true;
+                  setDays(Number(e.target.value));
+                }}
               >
                 {[3, 5, 7].map((n) => (
                   <option key={n} value={n}>
@@ -557,7 +630,10 @@ export function GenerateDialog({
               <select
                 aria-label="每天学习时间"
                 value={minutes}
-                onChange={(e) => setMinutes(Number(e.target.value))}
+                onChange={(e) => {
+                  dirty.current.minutes = true;
+                  setMinutes(Number(e.target.value));
+                }}
               >
                 {[15, 30, 45, 60].map((n) => (
                   <option key={n} value={n}>
@@ -574,14 +650,31 @@ export function GenerateDialog({
               maxLength={1000}
               placeholder="例如：理解基础概念，能用自己的话说明白。"
               value={goal}
-              onChange={(e) => setGoal(e.target.value)}
+              onChange={(e) => {
+                dirty.current.goal = true;
+                setGoal(e.target.value);
+              }}
             />
           </label>
         </fieldset>
-        {error ? <ErrorBox message={error} /> : null}
+        {error ? (
+          <>
+            <ErrorBox message={error} />
+            {!pending ? (
+              <button
+                className="btn"
+                type="button"
+                disabled={busy}
+                onClick={() => setDefaultsRevision((v) => v + 1)}
+              >
+                重新读取计划默认值
+              </button>
+            ) : null}
+          </>
+        ) : null}
         <button
           className="btn btn-black slim-submit"
-          disabled={busy || !picked.length}
+          disabled={busy || defaultsLoading || !defaults || !picked.length}
         >
           {busy ? (
             <LoaderCircle size={16} className="spin" />

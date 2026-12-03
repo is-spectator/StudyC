@@ -43,6 +43,16 @@ export type Build = {
   taskIds: string[];
   createdAt: string;
   job: Job;
+  personalization?: {
+    enabled: boolean;
+    profileVersion: number | null;
+    origins: {
+      goal: "request" | "profile" | "product";
+      dailyMinutes: "request" | "profile" | "product";
+      days: "request" | "product";
+      language: "profile" | "product";
+    };
+  } | null;
 };
 export type Task = {
   id: string;
@@ -54,9 +64,11 @@ export type Task = {
 };
 export type GenerationInput = {
   clientRequestId: string;
-  goal: string;
-  days: number;
-  dailyMinutes: number;
+  goal?: string;
+  days?: number;
+  dailyMinutes?: number;
+  personalize?: boolean;
+  defaultsVersion?: number;
   startDate: string;
   sources: { materialId: string; version: number }[];
 };

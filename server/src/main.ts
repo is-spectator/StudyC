@@ -42,7 +42,7 @@ async function main() {
       return;
     }
     const generationStore = generation.store;
-    const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore, callLedger,memoryController:generation.memory });
+    const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore, callLedger,memoryController:generation.memory,planPersonalizationEnabled:generation.planPersonalizationEnabled });
     let sweeping: Promise<void> | undefined;
     const sweep = () => {
       if (sweeping) return;
