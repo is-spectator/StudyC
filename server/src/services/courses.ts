@@ -20,6 +20,7 @@ interface CourseRow {
   id: string; user_id: string; study_set_id: string; learner_id: string; learner_card_version: number;
   version: number; title: string; template_id: "segment-counting-v1"; source_kind: "reviewed_template";
   status: "draft" | "confirmed"; created_at: Date | string; confirmed_at: Date | string | null;
+  purpose:'formal'|'diagnostic';preparation_id:string|null;
 }
 interface Receipt { course_id: string; study_set_id: string; action: "create" | "confirm"; request_digest: string }
 const missing = () => new GenerationError("not_found", "没有找到这份课程或学生任务。");
@@ -27,6 +28,7 @@ const conflict = () => new GenerationError("version_conflict", "课程或孩子�
 const repeated = () => new GenerationError("idempotency_conflict", "同一次课程请求的内容已变化，请重新提交。");
 const iso = (v: Date | string) => new Date(v).toISOString();
 const summary = (r: CourseRow): CourseSummary => ({
+  ...(r.preparation_id?{preparationId:r.preparation_id}:{}),
   id: r.id, version: r.version, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version,
   title: r.title, templateId: r.template_id, sourceKind: r.source_kind, status: r.status,
   createdAt: iso(r.created_at), confirmedAt: r.confirmed_at === null ? null : iso(r.confirmed_at),
@@ -36,7 +38,7 @@ export class CourseService {
   constructor(private readonly db: Db) {}
   private lock(user: string) { return `studyc:courses:${user}`; }
   private async row(q: Queryable, user: string, set: string, id: string): Promise<CourseRow> {
-    const [row] = await q.query<CourseRow>("SELECT * FROM study_courses WHERE id=$1 AND user_id=$2 AND study_set_id=$3", [id, user, set]);
+    const [row] = await q.query<CourseRow>("SELECT * FROM study_courses WHERE id=$1 AND user_id=$2 AND study_set_id=$3 AND purpose='formal'", [id, user, set]);
     if (!row) throw missing();
     return row;
   }
@@ -50,7 +52,13 @@ export class CourseService {
     return v.content_snapshot;
   }
   private async view(q: Queryable, row: CourseRow): Promise<ParentCourseView> {
-    return { ...summary(row), preview: coursePreview(await this.content(q, row)) };
+    const preview=coursePreview(await this.content(q,row));
+    if(row.preparation_id){
+      const [adaptive]=await q.query<{plan_snapshot:NonNullable<ParentCourseView['preview']['adaptivePlan']>;plan_sha256:string;mainline:string[]}>('SELECT plan_snapshot,plan_sha256,mainline FROM study_adaptive_course_plans WHERE course_id=$1 AND user_id=$2 AND study_set_id=$3',[row.id,row.user_id,row.study_set_id]);
+      if(!adaptive||courseContentHash(adaptive.plan_snapshot)!==adaptive.plan_sha256)throw new GenerationError('job_conflict','适配课程内容需要核对。');
+      preview.adaptivePlan=adaptive.plan_snapshot;preview.steps=adaptive.mainline.map(id=>preview.steps.find(s=>s.id===id)!);
+    }
+    return { ...summary(row), preview };
   }
   private async receipt(q: Queryable, user: string, key: string, action: Receipt["action"], digest: string): Promise<Receipt | null> {
     const [r] = await q.query<Receipt>("SELECT course_id,study_set_id,action,request_digest FROM study_course_commands WHERE user_id=$1 AND client_request_id=$2", [user, key]);
@@ -64,7 +72,7 @@ export class CourseService {
     uuid.parse(set);
     return this.db.tx(async (q) => {
       await requireVisibleSet(q, user, set);
-      const rows = await q.query<CourseRow>("SELECT * FROM study_courses WHERE user_id=$1 AND study_set_id=$2 ORDER BY created_at DESC,id DESC LIMIT 100", [user, set]);
+      const rows = await q.query<CourseRow>("SELECT * FROM study_courses WHERE user_id=$1 AND study_set_id=$2 AND purpose='formal' ORDER BY created_at DESC,id DESC LIMIT 100", [user, set]);
       return { items: rows.map(summary) };
     });
   }
@@ -72,9 +80,10 @@ export class CourseService {
     uuid.parse(set); uuid.parse(id);
     return this.db.tx(async (q) => {
       await requireVisibleSet(q, user, set);
-      return this.view(q, await this.row(q, user, set, id));
+      return this.getInTransaction(q,user,set,id);
     });
   }
+  async getInTransaction(q:Queryable,user:string,set:string,id:string):Promise<ParentCourseView>{await requireVisibleSet(q,user,set);return this.view(q,await this.row(q,user,set,id));}
   async create(user: string, set: string, raw: unknown): Promise<{ course: ParentCourseView; replayed: boolean }> {
     const input = courseCreate.parse(raw);
     set = uuid.parse(set);
@@ -88,7 +97,7 @@ export class CourseService {
       const [learner] = await q.query<{ id: string; version: number }>("SELECT id,version FROM study_learners WHERE user_id=$1 FOR SHARE", [user]);
       if (!learner) throw new GenerationError("job_conflict", "请先保存孩子学习卡，再创建这门样板课程。");
       if (learner.version !== input.expectedLearnerVersion) throw conflict();
-      const [count] = await q.query<{ n: string }>("SELECT count(*) AS n FROM study_courses WHERE user_id=$1 AND study_set_id=$2", [user, set]);
+      const [count] = await q.query<{ n: string }>("SELECT count(*) AS n FROM study_courses WHERE user_id=$1 AND study_set_id=$2 AND purpose='formal'", [user, set]);
       if (Number(count!.n) >= 100) throw new GenerationError("quota_exceeded", "这个学习集已保存100份课程，请使用已保存的课程。");
       const template = reviewedSegmentCourse();
       validateReviewedCourse(template);
@@ -109,6 +118,7 @@ export class CourseService {
       if (old) return { course: await this.view(q, await this.row(q, user, set, old.course_id)), replayed: true };
       const row = await this.row(q, user, set, id);
       if (row.version !== input.expectedVersion) throw conflict();
+      if(row.preparation_id){const [learner]=await q.query<{version:number}>('SELECT version FROM study_learners WHERE id=$1 AND user_id=$2 FOR SHARE',[row.learner_id,user]);if(learner?.version!==row.learner_card_version)throw conflict();}
       await this.content(q, row);
       if (row.status === "draft") {
         const changed = await q.query("UPDATE study_courses SET status='confirmed',confirmed_at=clock_timestamp() WHERE id=$1 AND user_id=$2 AND version=$3 AND status='draft' RETURNING id", [id, user, input.expectedVersion]);
@@ -125,11 +135,14 @@ export class CourseService {
       const row = await this.row(q, user, set, id);
       if (row.version !== version) throw missing();
       if (row.status !== "confirmed") throw new GenerationError("job_conflict", "请先由家长预览并确认课程，再查看学生任务。");
-      const step = studentStep(await this.content(q, row), stepId);
-      if (!step) throw missing();
+      const [open]=await q.query<{id:string}>('SELECT id FROM study_lesson_sessions WHERE course_id=$1 AND user_id=$2 AND study_set_id=$3 AND status IN(\'active\',\'paused\')',[id,user,set]);
+      if(!open)throw new GenerationError('job_conflict','请先开始课堂，再读取当前学生任务。');
+      const {LessonSessionService}=await import('./lesson-sessions.js');
+      const session=await new LessonSessionService(this.db).getInTransaction(q,user,set,open.id),current=session.currentStep;
+      if(!current||current.id!==stepId)throw missing();
       // Only the positive student projection crosses this boundary. No template
       // object spread, grading result, parent script or future hint is returned.
-      return step;
-    });
+      return{id:current.id,questionId:current.questionId,title:current.title,kind:current.kind,graph:current.graph,prompt:current.prompt,scaffold:current.scaffold,usesPreviousGraph:current.usesPreviousGraph,...(current.presentation?{presentation:current.presentation}:{})};
+    }, `studyc:lessons:${user}`);
   }
 }

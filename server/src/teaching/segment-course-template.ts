@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { CoursePreview, CourseStepUsage, StudentStepView } from "./course-contracts.js";
 import { enumerateSegments, segmentGraph, segmentGraphSchema, type SegmentGraph } from "./segment-counting.js";
 import type { TeachingCapabilityId } from "./contracts.js";
+import type { AdaptivePlan } from "./adaptive-segment-course.js";
 
 interface SourceRef { document: string; section: string }
 interface ReviewedQuestion {
@@ -15,6 +16,7 @@ interface ReviewedQuestion {
 }
 interface TeacherCase { id: string; title: string; scenario: string; judgement: string; source: SourceRef }
 export interface ReviewedCourseTemplate {
+  adaptivePlan?: AdaptivePlan;
   schemaVersion: 1;
   templateId: "segment-counting-v1";
   sourceKind: "reviewed_template";
@@ -127,7 +129,7 @@ export function reviewedSegmentCourse(): ReviewedCourseTemplate {
 }
 
 export function coursePreview(template: ReviewedCourseTemplate): CoursePreview {
-  return { ...structuredClone(template.preview), steps: template.questions.map((q) => ({
+  return { ...structuredClone(template.preview), ...(template.adaptivePlan ? { adaptivePlan: structuredClone(template.adaptivePlan) } : {}), steps: template.questions.map((q) => ({
     id: q.student.id, title: q.student.title, kind: q.student.kind, questionId: q.student.questionId,
     usage: q.usage, contextQuestionIds: [...q.contextQuestionIds], childPrompt: q.student.prompt,
     graph: structuredClone(q.student.graph), scaffold: structuredClone(q.student.scaffold), usesPreviousGraph: q.student.usesPreviousGraph,

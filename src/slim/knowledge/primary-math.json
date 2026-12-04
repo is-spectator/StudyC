@@ -1,0 +1,5252 @@
+{
+  "version": 3,
+  "topics": [
+    {
+      "id": "topic-numbers",
+      "label": "数的认识",
+      "children": [
+        {
+          "id": "nav-number-011",
+          "label": "整数",
+          "children": [
+            {
+              "id": "nav-number-003",
+              "label": "10以内的数",
+              "children": [
+                {
+                  "id": "nav-number-001",
+                  "label": "数量、顺序与大小",
+                  "children": [
+                    {
+                      "id": "math-1a-u01-01",
+                      "label": "1～5各数的认识",
+                      "learn": "把一个物体对应一次计数，理解1～5表示的数量。",
+                      "canDo": "数出5个以内的物体，并选择对应数字。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "1～5各数的认识",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u01-02",
+                      "label": "比大小（=、>、<）",
+                      "learn": "用一一对应比较数量，并理解等于、大于、小于符号。",
+                      "canDo": "比较两组物体或两个小数目，正确填写=、>或<。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "比大小（=、>、<）",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u01-03",
+                      "label": "第几（序数含义）",
+                      "learn": "区分表示多少的数和表示排列位置的第几。",
+                      "canDo": "从指定方向找出第几个物体，并说清计数起点。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "第几（序数含义）",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-01",
+                      "label": "6～9各数的认识",
+                      "learn": "在已有数数经验上建立6～9的数量和数字对应。",
+                      "canDo": "数出6～9个物体，正确读写相应数字。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "6～9各数的认识",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-02",
+                      "label": "6～9的大小与顺序",
+                      "learn": "按数量和数的排列顺序比较6～9。",
+                      "canDo": "把6～9按顺序排列，并判断两个数哪个较大。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "6～9的大小与顺序",
+                      "volume": "一年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-002",
+                  "label": "数的分与合",
+                  "children": [
+                    {
+                      "id": "math-1a-u01-04",
+                      "label": "2～5各数的分与合",
+                      "learn": "把2～5个物体分成两部分，再合成整体。",
+                      "canDo": "摆出同一个数的不同分法，并说出两部分合起来是几。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "2～5各数的分与合",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-03",
+                      "label": "6～9各数的分与合",
+                      "learn": "把6～9分成两部分，观察不同分法之间的联系。",
+                      "canDo": "用实物或图示表示6～9的分与合。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "6～9各数的分与合",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-07",
+                      "label": "10的认识与分与合",
+                      "learn": "理解10的数量，并寻找两部分合成10的配对。",
+                      "canDo": "补全组成10的两个数，并用摆物说明。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "10的认识与分与合",
+                      "volume": "一年级 上册"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nav-number-004",
+              "label": "11～20的数",
+              "children": [
+                {
+                  "id": "math-1a-u04-01",
+                  "label": "10个一是1个十",
+                  "learn": "把十个单独的一重新组成一捆，建立十作为计数单位。",
+                  "canDo": "在小棒或计数器上表示10个一等于1个十。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "10个一是1个十",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u04-02",
+                  "label": "11～20各数的组成",
+                  "learn": "把11～20表示成几个十和几个一。",
+                  "canDo": "把一个11～20的数分解成十和一，并用小棒表示。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "11～20各数的组成",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u04-03",
+                  "label": "数位与写数",
+                  "learn": "把十位、个位与数字所在位置的意义联系起来。",
+                  "canDo": "根据计数器上的十和一写数，并说明各位数字的含义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "数位与写数",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u04-04",
+                  "label": "11～20数的顺序大小",
+                  "learn": "利用十和一的组成比较11～20的大小和先后。",
+                  "canDo": "排列11～20中的几个数，并找到相邻数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "11～20数的顺序大小",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u04-07",
+                  "label": "解决排队问题",
+                  "learn": "区分排队中的位置编号和人数，注意自己是否被重复计算。",
+                  "canDo": "根据前后人数或两个位置描述求人数，并解释有没有重复。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "解决排队问题",
+                  "volume": "一年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-005",
+              "label": "100以内的数",
+              "children": [
+                {
+                  "id": "math-1b-u03-01",
+                  "label": "数数与数的组成",
+                  "learn": "以十为单位数数，把100以内的数拆成十和一。",
+                  "canDo": "数出一组物体，并说明有几个十和几个一。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "数数与数的组成",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u03-02",
+                  "label": "数的读写与数位",
+                  "learn": "理解百位、十位和个位，把数位与读写对应起来。",
+                  "canDo": "读写100以内的数，并说明数中每个数字所表示的数量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "数的读写与数位",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u03-03",
+                  "label": "数的顺序与百数表",
+                  "learn": "从百数表中观察相邻数和相差十的数。",
+                  "canDo": "补全百数表的局部，并说明横向或纵向的变化。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "数的顺序与百数表",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u03-04",
+                  "label": "数的大小比较",
+                  "learn": "比较数位上的十和一，判断100以内数的大小。",
+                  "canDo": "比较两个两位数，并用十位或个位的差异说明理由。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "数的大小比较",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u03-06",
+                  "label": "数位表摆数规律",
+                  "learn": "保持计数单位明确，探索在不同数位摆珠子形成的数。",
+                  "canDo": "根据给定珠数列出符合条件的数，并有序检查是否遗漏。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "数位表摆数规律",
+                  "volume": "一年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-006",
+              "label": "千以内与万以内",
+              "children": [
+                {
+                  "id": "math-2b-u07-01",
+                  "label": "千以内数的认识",
+                  "learn": "以百、十和一组织千以内的数量，理解数位上的0。",
+                  "canDo": "用计数器或组成式表示千以内数，并正确读写。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "千以内数的认识",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u07-02",
+                  "label": "千以内数的读写组成",
+                  "learn": "以百、十和一组织千以内的数量，理解数位上的0。",
+                  "canDo": "用计数器或组成式表示千以内数，并正确读写。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "千以内数的读写组成",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u07-03",
+                  "label": "万以内数的认识",
+                  "learn": "把万以内的数按千、百、十、个组织，区分数位和数字。",
+                  "canDo": "根据各位组成读写一个数，正确处理缺位的0。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "万以内数的认识",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u07-04",
+                  "label": "万以内数的读写",
+                  "learn": "把万以内的数按千、百、十、个组织，区分数位和数字。",
+                  "canDo": "根据各位组成读写一个数，正确处理缺位的0。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "万以内数的读写",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u07-05",
+                  "label": "万以内数的大小比较",
+                  "learn": "从较高数位依次比较，遇到第一处不同即可判断大小。",
+                  "canDo": "比较两个数，指出决定大小的数位，并说明依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "万以内数的大小比较",
+                  "volume": "二年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-010",
+              "label": "更大的数",
+              "children": [
+                {
+                  "id": "nav-number-007",
+                  "label": "计数单位与数位",
+                  "children": [
+                    {
+                      "id": "math-4a-u01-01",
+                      "label": "亿以内计数单位",
+                      "learn": "从个、十、百、千扩展到万、十万、百万、千万。",
+                      "canDo": "说出亿以内计数单位，并解释相邻单位十进关系。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "亿以内计数单位",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-07",
+                      "label": "自然数与数的产生",
+                      "learn": "理解用来表示物体个数的自然数及0的角色。",
+                      "canDo": "在计数情境中识别自然数，知道0也是自然数。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "自然数与数的产生",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-08",
+                      "label": "十进制计数法",
+                      "learn": "同一个数字的位置不同表示的计数单位不同，每满十向前一位进一。",
+                      "canDo": "解释为什么十个某单位能换成一个更高单位。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "十进制计数法",
+                      "volume": "四年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-008",
+                  "label": "大数的读写与比较",
+                  "children": [
+                    {
+                      "id": "math-4a-u01-02",
+                      "label": "亿以内数的读法",
+                      "learn": "按数级和数位组织大数，理解数字在不同位置的值。",
+                      "canDo": "根据组成读写大数，检查中间和末尾0的读写规则。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "亿以内数的读法",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-03",
+                      "label": "亿以内数的写法",
+                      "learn": "按数级和数位组织大数，理解数字在不同位置的值。",
+                      "canDo": "根据组成读写大数，检查中间和末尾0的读写规则。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "亿以内数的写法",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-04",
+                      "label": "亿以内数大小比较",
+                      "learn": "从较高数位依次比较，遇到第一处不同即可判断大小。",
+                      "canDo": "比较两个数，指出决定大小的数位，并说明依据。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "亿以内数大小比较",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-09",
+                      "label": "亿以上数的读写",
+                      "learn": "按数级和数位组织大数，理解数字在不同位置的值。",
+                      "canDo": "根据组成读写大数，检查中间和末尾0的读写规则。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "亿以上数的读写",
+                      "volume": "四年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-009",
+                  "label": "改写与近似数",
+                  "children": [
+                    {
+                      "id": "math-2b-u07-06",
+                      "label": "近似数",
+                      "learn": "按照指定精度观察后一位，用四舍五入得到近似值。",
+                      "canDo": "按指定数位取近似数，区分近似值与精确值并正确标记。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "近似数",
+                      "volume": "二年级 下册"
+                    },
+                    {
+                      "id": "math-4a-u01-05",
+                      "label": "整万数改写",
+                      "learn": "把整万的数量换用万作单位表示，保持大小不变。",
+                      "canDo": "将整万数改写成以万为单位的数，并检查单位。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "整万数改写",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-06",
+                      "label": "四舍五入求近似数",
+                      "learn": "按照指定精度观察后一位，用四舍五入得到近似值。",
+                      "canDo": "按指定数位取近似数，区分近似值与精确值并正确标记。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "四舍五入求近似数",
+                      "volume": "四年级 上册"
+                    },
+                    {
+                      "id": "math-4a-u01-10",
+                      "label": "亿以上数的近似数",
+                      "learn": "按照指定精度观察后一位，用四舍五入得到近似值。",
+                      "canDo": "按指定数位取近似数，区分近似值与精确值并正确标记。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "亿以上数的近似数",
+                      "volume": "四年级 上册"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-015",
+          "label": "分数",
+          "children": [
+            {
+              "id": "nav-number-012",
+              "label": "平均分与分数含义",
+              "children": [
+                {
+                  "id": "math-3a-u08-01",
+                  "label": "几分之一",
+                  "learn": "把一个整体平均分成若干份，用几分之一表示其中一份。",
+                  "canDo": "从平均分的图中指出几分之一，并说明整体和份数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "几分之一",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u08-03",
+                  "label": "几分之几",
+                  "learn": "用分母表示平均分的份数，用分子表示取了几份。",
+                  "canDo": "根据平均分图写几分之几，并画图表示指定分数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "几分之几",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-5b-u04-01",
+                  "label": "分数的产生和意义",
+                  "learn": "把一个物体或一组物体作为单位1，平均分后用分数表示部分。",
+                  "canDo": "在不同整体中解释同一个分数，并指出单位1。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数的产生和意义",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-02",
+                  "label": "分数与除法的关系",
+                  "learn": "用分数表示整数相除的商，分母对应不为0的除数。",
+                  "canDo": "把整数除法写成分数，并解释平均分的含义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数与除法的关系",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-013",
+              "label": "分数大小",
+              "children": [
+                {
+                  "id": "math-3a-u08-02",
+                  "label": "几分之一大小比较",
+                  "learn": "同一整体平均分得越多，每一份越小。",
+                  "canDo": "比较同一整体的两个单位分数，并通过图形解释。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "几分之一大小比较",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u08-04",
+                  "label": "同分母分数大小比较",
+                  "learn": "同一整体被平均分成相同份数时，比较所取份数。",
+                  "canDo": "比较同分母分数大小，并说出为什么只需比较分子。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "同分母分数大小比较",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-5b-u04-09",
+                  "label": "通分与分数大小比较",
+                  "learn": "将不同分母的分数化成相同分母，再比较所取份数。",
+                  "canDo": "通分后比较大小，同时保留原分数的值。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "通分与分数大小比较",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-014",
+              "label": "分数形式与性质",
+              "children": [
+                {
+                  "id": "math-5b-u04-03",
+                  "label": "真分数和假分数",
+                  "learn": "比较分子和分母，区分真分数与假分数。",
+                  "canDo": "把分数分类，并说明它小于1、等于1还是大于1。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "真分数和假分数",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-04",
+                  "label": "假分数化整数或带分数",
+                  "learn": "把假分数中的完整单位分离，写成整数或带分数。",
+                  "canDo": "利用除法完成转换，再还原为假分数核对。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "假分数化整数或带分数",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-05",
+                  "label": "分数的基本性质",
+                  "learn": "分子和分母同时乘或除以同一个非零数，分数大小不变。",
+                  "canDo": "构造相等的分数，并说明变换为什么不改变大小。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数的基本性质",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-07",
+                  "label": "约分与最简分数",
+                  "learn": "用分子分母的公因数约分，得到大小相等的最简分数。",
+                  "canDo": "完成约分，并确认分子分母不再有大于1的公因数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "约分与最简分数",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-10",
+                  "label": "分数和小数的互化",
+                  "learn": "把分数理解为除法，把有限小数写成分母为10、100等的分数。",
+                  "canDo": "进行简单互化；不能化成有限小数时按题意保留分数或取近似值。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数和小数的互化",
+                  "volume": "五年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-019",
+          "label": "小数",
+          "children": [
+            {
+              "id": "nav-number-016",
+              "label": "小数的含义与读写",
+              "children": [
+                {
+                  "id": "math-3b-u07-01",
+                  "label": "认识小数",
+                  "learn": "用小数表示不能只用整数描述的数量，认识小数点。",
+                  "canDo": "读写一位小数，并在长度或价格情境中解释其意思。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识小数",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u07-02",
+                  "label": "小数与十分之几",
+                  "learn": "把十分之一作为计数单位，连接一位小数和十分之几。",
+                  "canDo": "将一位小数写成十分之几，并在图中表示。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数与十分之几",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-4b-u04-01",
+                  "label": "小数的意义",
+                  "learn": "把一个整体连续十等分，认识十分之一、百分之一等计数单位。",
+                  "canDo": "用图形或单位量说明一个小数表示多少个计数单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数的意义",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u04-02",
+                  "label": "小数的数位顺序与读写",
+                  "learn": "区分整数部分、小数部分及每一位的计数单位。",
+                  "canDo": "读写多位小数，并解释某一位数字的数值。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数的数位顺序与读写",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-017",
+              "label": "大小、性质与变化",
+              "children": [
+                {
+                  "id": "math-3b-u07-03",
+                  "label": "比较小数大小",
+                  "learn": "从较高数位依次比较，遇到第一处不同即可判断大小。",
+                  "canDo": "比较两个数，指出决定大小的数位，并说明依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比较小数大小",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-4b-u04-03",
+                  "label": "小数的性质",
+                  "learn": "小数末尾添0或去掉0，数的大小不变。",
+                  "canDo": "判断哪些添0、去0操作保持原数大小，并给出理由。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数的性质",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u04-04",
+                  "label": "小数的大小比较",
+                  "learn": "从较高数位依次比较，遇到第一处不同即可判断大小。",
+                  "canDo": "比较两个数，指出决定大小的数位，并说明依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数的大小比较",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u04-05",
+                  "label": "小数点移动的变化规律",
+                  "learn": "理解乘或除以10、100等时，各位数字的位值变化。",
+                  "canDo": "根据变化倍数写出结果，并用数量大小检查方向。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数点移动的变化规律",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-018",
+              "label": "近似与表示",
+              "children": [
+                {
+                  "id": "math-4b-u04-06",
+                  "label": "小数与单位换算",
+                  "learn": "使用单位之间的进率，把同一数量写成不同单位下的小数。",
+                  "canDo": "完成常见单位换算，并验证换算前后表示同一数量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数与单位换算",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u04-07",
+                  "label": "小数的近似数",
+                  "learn": "按照指定精度观察后一位，用四舍五入得到近似值。",
+                  "canDo": "按指定数位取近似数，区分近似值与精确值并正确标记。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数的近似数",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-5a-u03-04",
+                  "label": "循环小数",
+                  "learn": "观察除法中不断重复的一位或几位小数，认识循环节。",
+                  "canDo": "识别简单循环小数，标出循环部分并按要求近似表示。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "循环小数",
+                  "volume": "五年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-020",
+          "label": "百分数",
+          "children": [
+            {
+              "id": "math-6a-u06-01",
+              "label": "百分数的意义与读写",
+              "learn": "用百分数表示一个量是另一个量的百分之几。",
+              "canDo": "读写百分数，说明比较的标准量，不把百分数当独立单位量。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "百分数的意义与读写",
+              "volume": "六年级 上册"
+            },
+            {
+              "id": "math-6a-u06-02",
+              "label": "百分率与百分数互化",
+              "learn": "用比值表示百分率，并在分数、小数和百分数间转换。",
+              "canDo": "计算简单百分率并完成互化，按题目要求处理近似精度。",
+              "flag": "需修订",
+              "origin": "tokenmap / bewho",
+              "sourceName": "百分率与百分数互化",
+              "volume": "六年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-number-024",
+          "label": "因数与倍数",
+          "children": [
+            {
+              "id": "nav-number-021",
+              "label": "寻找因数和倍数",
+              "children": [
+                {
+                  "id": "math-5b-u02-01",
+                  "label": "因数和倍数的意义",
+                  "learn": "在非零自然数的整除关系中，一方是另一方的因数或倍数。",
+                  "canDo": "由一个整除算式说出因数与倍数关系。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "因数和倍数的意义",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u02-02",
+                  "label": "找一个数的因数和倍数",
+                  "learn": "用乘除法有序寻找一个非零自然数的因数与倍数。",
+                  "canDo": "列出因数并检查遗漏，写出若干倍数并说明倍数无穷多。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "找一个数的因数和倍数",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-06",
+                  "label": "最大公因数",
+                  "learn": "寻找两个数共同的因数，并确定其中最大的一个。",
+                  "canDo": "列举或分解求最大公因数，用两个原数分别检验。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "最大公因数",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u04-08",
+                  "label": "最小公倍数",
+                  "learn": "寻找两个数共同的倍数，并确定其中最小的正倍数。",
+                  "canDo": "求最小公倍数，并检查它能被两个数整除。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "最小公倍数",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-022",
+              "label": "整除特征与奇偶",
+              "children": [
+                {
+                  "id": "math-5b-u02-03",
+                  "label": "2和5的倍数特征与奇偶",
+                  "learn": "观察2、5的倍数的个位特征，并区分奇数和偶数。",
+                  "canDo": "根据个位判断是否是2或5的倍数，并举例验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "2和5的倍数特征与奇偶",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u02-04",
+                  "label": "3的倍数特征",
+                  "learn": "一个整数的各位数字和是3的倍数时，这个数也是3的倍数。",
+                  "canDo": "用数字和判断3的倍数，并通过除法验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "3的倍数特征",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u02-06",
+                  "label": "奇偶性加减规律",
+                  "learn": "用配对或余数的想法研究奇数、偶数相加减后的奇偶性。",
+                  "canDo": "判断一个和或差的奇偶性，并用配对说明理由。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "奇偶性加减规律",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "math-5b-u02-05",
+              "label": "质数和合数",
+              "learn": "按因数个数区分质数和合数，明确1不属于二者。",
+              "canDo": "列举因数判断一个数是质数、合数还是1。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "质数和合数",
+              "volume": "五年级 下册"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topic-operations",
+      "label": "加减乘除",
+      "children": [
+        {
+          "id": "nav-number-038",
+          "label": "整数加减",
+          "children": [
+            {
+              "id": "nav-number-026",
+              "label": "加减法的含义",
+              "children": [
+                {
+                  "id": "math-1a-u01-05",
+                  "label": "加法的初步认识",
+                  "learn": "把合并或增加的过程表示为加法算式。",
+                  "canDo": "根据一幅合并图写出加法算式，并解释每个数的意思。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "加法的初步认识",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u01-06",
+                  "label": "减法的初步认识",
+                  "learn": "把拿走或比较剩余的过程表示为减法算式。",
+                  "canDo": "根据拿走物体的情境列减法，并解释结果表示什么。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "减法的初步认识",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u01-07",
+                  "label": "0的认识和加减法",
+                  "learn": "理解0表示没有或起点，并观察加0、减0的结果。",
+                  "canDo": "用0描述数量，并计算一个数加0、减0以及相同两数相减。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "0的认识和加减法",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-4b-u01-01",
+                  "label": "加减法的意义与关系",
+                  "learn": "把加法看作合并，把减法看作由整体求部分，理解两者互逆。",
+                  "canDo": "用一个加法关系写出相应减法，并进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "加减法的意义与关系",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-031",
+              "label": "20以内的加减",
+              "children": [
+                {
+                  "id": "nav-number-027",
+                  "label": "10以内的加减",
+                  "children": [
+                    {
+                      "id": "math-1a-u02-04",
+                      "label": "6和7的加减法",
+                      "learn": "根据数的分与合建立相应加减关系。",
+                      "canDo": "计算该范围内加减法，并用摆物或相应逆运算验证。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "6和7的加减法",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-06",
+                      "label": "8和9的加减法",
+                      "learn": "根据数的分与合建立相应加减关系。",
+                      "canDo": "计算该范围内加减法，并用摆物或相应逆运算验证。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "8和9的加减法",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-08",
+                      "label": "10的加减法",
+                      "learn": "根据数的分与合建立相应加减关系。",
+                      "canDo": "计算该范围内加减法，并用摆物或相应逆运算验证。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "10的加减法",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-09",
+                      "label": "连加连减",
+                      "learn": "将连续变化按从左往右的顺序计算。",
+                      "canDo": "逐步计算连加连减或加减混合式，并用图示检查。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "连加连减",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u02-10",
+                      "label": "加减混合运算",
+                      "learn": "将连续变化按从左往右的顺序计算。",
+                      "canDo": "逐步计算连加连减或加减混合式，并用图示检查。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "加减混合运算",
+                      "volume": "一年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-028",
+                  "label": "十与几的加减",
+                  "children": [
+                    {
+                      "id": "math-1a-u04-05",
+                      "label": "十加几与相应减法",
+                      "learn": "利用十和一的组成，只对对应的计数单位进行加减。",
+                      "canDo": "说出十与一怎样变化，并口算十几数的简单加减。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "十加几与相应减法",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u04-06",
+                      "label": "十几加几与十几减几",
+                      "learn": "利用十和一的组成，只对对应的计数单位进行加减。",
+                      "canDo": "说出十与一怎样变化，并口算十几数的简单加减。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "十几加几与十几减几",
+                      "volume": "一年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-029",
+                  "label": "凑十与进位",
+                  "children": [
+                    {
+                      "id": "math-1a-u05-01",
+                      "label": "9加几（凑十法）",
+                      "learn": "把一个加数拆分，先与另一个加数凑成十，再加剩下的部分。",
+                      "canDo": "用凑十法计算进位加法，并画出拆分过程。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "9加几（凑十法）",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u05-02",
+                      "label": "8、7、6加几",
+                      "learn": "把一个加数拆分，先与另一个加数凑成十，再加剩下的部分。",
+                      "canDo": "用凑十法计算进位加法，并画出拆分过程。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "8、7、6加几",
+                      "volume": "一年级 上册"
+                    },
+                    {
+                      "id": "math-1a-u05-03",
+                      "label": "5、4、3、2加几",
+                      "learn": "把一个加数拆分，先与另一个加数凑成十，再加剩下的部分。",
+                      "canDo": "用凑十法计算进位加法，并画出拆分过程。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "5、4、3、2加几",
+                      "volume": "一年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-030",
+                  "label": "破十与退位",
+                  "children": [
+                    {
+                      "id": "math-1b-u02-01",
+                      "label": "十几减9",
+                      "learn": "借助十的分解或想加算减，理解十几减一位数。",
+                      "canDo": "计算退位减法，并用对应加法检验差。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "十几减9",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-1b-u02-02",
+                      "label": "十几减8、7、6",
+                      "learn": "借助十的分解或想加算减，理解十几减一位数。",
+                      "canDo": "计算退位减法，并用对应加法检验差。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "十几减8、7、6",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-1b-u02-03",
+                      "label": "十几减5、4、3、2",
+                      "learn": "借助十的分解或想加算减，理解十几减一位数。",
+                      "canDo": "计算退位减法，并用对应加法检验差。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "十几减5、4、3、2",
+                      "volume": "一年级 下册"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nav-number-032",
+              "label": "100以内的口算",
+              "children": [
+                {
+                  "id": "math-1b-u03-05",
+                  "label": "整十数加一位数及减法",
+                  "learn": "把数拆成相应计数单位，只合并相同单位的数量。",
+                  "canDo": "正确完成指定范围加法，并用分拆法或竖式解释过程。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整十数加一位数及减法",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u04-01",
+                  "label": "两位数加一位数整十数",
+                  "learn": "把数拆成相应计数单位，只合并相同单位的数量。",
+                  "canDo": "正确完成指定范围加法，并用分拆法或竖式解释过程。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数加一位数整十数",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u04-02",
+                  "label": "两位数加一位数进位加法",
+                  "learn": "相同数位相加，某位满十时向前一位进一。",
+                  "canDo": "完成进位加法，记录并解释进位的1所表示的单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数加一位数进位加法",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u04-03",
+                  "label": "两位数减一位数整十数",
+                  "learn": "按计数单位拆分被减数与减数，逐位求差。",
+                  "canDo": "正确完成指定范围减法，并用相应加法核对结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数减一位数整十数",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u04-04",
+                  "label": "两位数减一位数退位减法",
+                  "learn": "某一位不够减时，从高一位换来十个本位单位。",
+                  "canDo": "完成退位减法，并解释借来的1为什么变成十个单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数减一位数退位减法",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-3a-u02-01",
+                  "label": "两位数加两位数口算",
+                  "learn": "把数拆成相应计数单位，只合并相同单位的数量。",
+                  "canDo": "正确完成指定范围加法，并用分拆法或竖式解释过程。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数加两位数口算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u02-02",
+                  "label": "两位数减两位数口算",
+                  "learn": "按计数单位拆分被减数与减数，逐位求差。",
+                  "canDo": "正确完成指定范围减法，并用相应加法核对结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数减两位数口算",
+                  "volume": "三年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-036",
+              "label": "100以内的笔算",
+              "children": [
+                {
+                  "id": "nav-number-033",
+                  "label": "加法竖式",
+                  "children": [
+                    {
+                      "id": "math-1b-u05-01",
+                      "label": "竖式加法（不进位）",
+                      "learn": "把数拆成相应计数单位，只合并相同单位的数量。",
+                      "canDo": "正确完成指定范围加法，并用分拆法或竖式解释过程。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "竖式加法（不进位）",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-1b-u05-02",
+                      "label": "竖式加法（进位）",
+                      "learn": "相同数位相加，某位满十时向前一位进一。",
+                      "canDo": "完成进位加法，记录并解释进位的1所表示的单位。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "竖式加法（进位）",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-2a-u02-01",
+                      "label": "两位数加两位数不进位",
+                      "learn": "把数拆成相应计数单位，只合并相同单位的数量。",
+                      "canDo": "正确完成指定范围加法，并用分拆法或竖式解释过程。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "两位数加两位数不进位",
+                      "volume": "二年级 上册"
+                    },
+                    {
+                      "id": "math-2a-u02-02",
+                      "label": "两位数加两位数进位",
+                      "learn": "相同数位相加，某位满十时向前一位进一。",
+                      "canDo": "完成进位加法，记录并解释进位的1所表示的单位。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "两位数加两位数进位",
+                      "volume": "二年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-034",
+                  "label": "减法竖式",
+                  "children": [
+                    {
+                      "id": "math-1b-u05-03",
+                      "label": "竖式减法（不退位）",
+                      "learn": "按计数单位拆分被减数与减数，逐位求差。",
+                      "canDo": "正确完成指定范围减法，并用相应加法核对结果。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "竖式减法（不退位）",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-1b-u05-04",
+                      "label": "竖式减法（退位）",
+                      "learn": "某一位不够减时，从高一位换来十个本位单位。",
+                      "canDo": "完成退位减法，并解释借来的1为什么变成十个单位。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "竖式减法（退位）",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-2a-u02-03",
+                      "label": "两位数减两位数不退位",
+                      "learn": "按计数单位拆分被减数与减数，逐位求差。",
+                      "canDo": "正确完成指定范围减法，并用相应加法核对结果。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "两位数减两位数不退位",
+                      "volume": "二年级 上册"
+                    },
+                    {
+                      "id": "math-2a-u02-04",
+                      "label": "两位数减两位数退位",
+                      "learn": "某一位不够减时，从高一位换来十个本位单位。",
+                      "canDo": "完成退位减法，并解释借来的1为什么变成十个单位。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "两位数减两位数退位",
+                      "volume": "二年级 上册"
+                    }
+                  ]
+                },
+                {
+                  "id": "nav-number-035",
+                  "label": "竖式与连续运算",
+                  "children": [
+                    {
+                      "id": "math-1b-u05-05",
+                      "label": "加减法竖式规则归纳",
+                      "learn": "总结相同数位对齐、从个位算起及进退位的共同规则。",
+                      "canDo": "检查一组加减竖式，找出数位或进退位错误并改正。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "加减法竖式规则归纳",
+                      "volume": "一年级 下册"
+                    },
+                    {
+                      "id": "math-2a-u02-06",
+                      "label": "连加连减",
+                      "learn": "将连续变化按从左往右的顺序计算。",
+                      "canDo": "逐步计算连加连减或加减混合式，并用图示检查。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "连加连减",
+                      "volume": "二年级 上册"
+                    },
+                    {
+                      "id": "math-2a-u02-07",
+                      "label": "加减混合运算",
+                      "learn": "将连续变化按从左往右的顺序计算。",
+                      "canDo": "逐步计算连加连减或加减混合式，并用图示检查。",
+                      "flag": "参考节点",
+                      "origin": "tokenmap / bewho",
+                      "sourceName": "加减混合运算",
+                      "volume": "二年级 上册"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nav-number-037",
+              "label": "更大数的加减",
+              "children": [
+                {
+                  "id": "math-2b-u07-07",
+                  "label": "整百整千数加减法",
+                  "learn": "把整百、整千数看作几个百或几个千，再合并或求差。",
+                  "canDo": "口算整百整千数加减，并说明计算使用的计数单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整百整千数加减法",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-3a-u02-03",
+                  "label": "几百几十加减几百几十",
+                  "learn": "把几百几十转化为若干个十，再进行加减。",
+                  "canDo": "计算几百几十的和或差，用估计检查数量大小。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "几百几十加减几百几十",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u04-01",
+                  "label": "三位数加三位数笔算",
+                  "learn": "把数拆成相应计数单位，只合并相同单位的数量。",
+                  "canDo": "正确完成指定范围加法，并用分拆法或竖式解释过程。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三位数加三位数笔算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u04-02",
+                  "label": "加法的验算",
+                  "learn": "通过交换加数或使用减法检查加法结果。",
+                  "canDo": "独立计算后再选一种方法验算，定位不一致的结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "加法的验算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u04-03",
+                  "label": "三位数减三位数笔算",
+                  "learn": "按计数单位拆分被减数与减数，逐位求差。",
+                  "canDo": "正确完成指定范围减法，并用相应加法核对结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三位数减三位数笔算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u04-04",
+                  "label": "减法的验算",
+                  "learn": "利用差加减数等于被减数的关系检查减法。",
+                  "canDo": "用加法验算减法，并纠正退位或数位上的错误。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "减法的验算",
+                  "volume": "三年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-045",
+          "label": "整数乘法",
+          "children": [
+            {
+              "id": "nav-number-039",
+              "label": "几个几与乘法含义",
+              "children": [
+                {
+                  "id": "math-2a-u04-01",
+                  "label": "乘法的初步认识",
+                  "learn": "把几个相同加数的和写成乘法，理解几个几。",
+                  "canDo": "根据等量分组图写乘法算式，并说出每个因数表示什么。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘法的初步认识",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u04-06",
+                  "label": "乘法与加法对比",
+                  "learn": "比较相同加数连加与一般加法，明确乘法的适用情形。",
+                  "canDo": "判断一个情境能否用乘法表示，并用加法验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘法与加法对比",
+                  "volume": "二年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-040",
+              "label": "乘法口诀",
+              "children": [
+                {
+                  "id": "math-2a-u04-02",
+                  "label": "5的乘法口诀",
+                  "learn": "把等量分组的数量变化整理成乘法口诀。",
+                  "canDo": "解释口诀对应的几个几，用口诀计算并用分组图验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "5的乘法口诀",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u04-03",
+                  "label": "2、3、4的乘法口诀",
+                  "learn": "把等量分组的数量变化整理成乘法口诀。",
+                  "canDo": "解释口诀对应的几个几，用口诀计算并用分组图验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "2、3、4的乘法口诀",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u04-05",
+                  "label": "6的乘法口诀",
+                  "learn": "把等量分组的数量变化整理成乘法口诀。",
+                  "canDo": "解释口诀对应的几个几，用口诀计算并用分组图验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "6的乘法口诀",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u06-01",
+                  "label": "7的乘法口诀",
+                  "learn": "把等量分组的数量变化整理成乘法口诀。",
+                  "canDo": "解释口诀对应的几个几，用口诀计算并用分组图验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "7的乘法口诀",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u06-02",
+                  "label": "8的乘法口诀",
+                  "learn": "把等量分组的数量变化整理成乘法口诀。",
+                  "canDo": "解释口诀对应的几个几，用口诀计算并用分组图验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "8的乘法口诀",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u06-04",
+                  "label": "9的乘法口诀",
+                  "learn": "把等量分组的数量变化整理成乘法口诀。",
+                  "canDo": "解释口诀对应的几个几，用口诀计算并用分组图验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "9的乘法口诀",
+                  "volume": "二年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-041",
+              "label": "乘一位数",
+              "children": [
+                {
+                  "id": "math-3a-u06-01",
+                  "label": "整十整百数乘一位数口算",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整十整百数乘一位数口算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u06-02",
+                  "label": "两位数乘一位数口算",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数乘一位数口算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u06-03",
+                  "label": "多位数乘一位数笔算（不进位）",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "多位数乘一位数笔算（不进位）",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u06-04",
+                  "label": "多位数乘一位数笔算（进位）",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "多位数乘一位数笔算（进位）",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3b-u04-01",
+                  "label": "口算两位数乘一位数",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "口算两位数乘一位数",
+                  "volume": "三年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-042",
+              "label": "乘两位数",
+              "children": [
+                {
+                  "id": "math-3b-u04-02",
+                  "label": "口算两位数乘整十数",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "口算两位数乘整十数",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u04-03",
+                  "label": "两位数乘两位数笔算不进位",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数乘两位数笔算不进位",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u04-04",
+                  "label": "两位数乘两位数笔算进位",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数乘两位数笔算进位",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-4a-u04-01",
+                  "label": "三位数乘两位数笔算",
+                  "learn": "把多位数按数位分拆，与每一部分相乘后合并。",
+                  "canDo": "完成指定多位数乘法，解释各部分积的位置和进位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三位数乘两位数笔算",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-043",
+              "label": "含0的乘法",
+              "children": [
+                {
+                  "id": "math-3a-u06-05",
+                  "label": "有关0的乘法",
+                  "learn": "区分因数中的占位0和0参与乘法的结果。",
+                  "canDo": "正确处理因数中的0，并用估算检查积的位数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "有关0的乘法",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u06-06",
+                  "label": "因数中间或末尾有0的乘法",
+                  "learn": "区分因数中的占位0和0参与乘法的结果。",
+                  "canDo": "正确处理因数中的0，并用估算检查积的位数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "因数中间或末尾有0的乘法",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-4a-u04-02",
+                  "label": "因数末尾有0的乘法",
+                  "learn": "区分因数中的占位0和0参与乘法的结果。",
+                  "canDo": "正确处理因数中的0，并用估算检查积的位数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "因数末尾有0的乘法",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "math-4a-u04-03",
+              "label": "积的变化规律",
+              "learn": "观察一个因数变化、另一个因数保持不变时乘积怎样变化。",
+              "canDo": "用实例检验积的变化规律，并解决简单的关联计算。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "积的变化规律",
+              "volume": "四年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-number-052",
+          "label": "整数除法",
+          "children": [
+            {
+              "id": "nav-number-046",
+              "label": "平均分与除法",
+              "children": [
+                {
+                  "id": "math-2b-u02-01",
+                  "label": "平均分",
+                  "learn": "每份同样多才是平均分，区分按份数分和按每份个数分。",
+                  "canDo": "把物体平均分，并说明分了几份、每份几个。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平均分",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u02-02",
+                  "label": "除法的含义",
+                  "learn": "用除法表示平均分，认识被除数、除数和商。",
+                  "canDo": "把平均分图写成除法算式，并解释商的含义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除法的含义",
+                  "volume": "二年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-047",
+              "label": "口诀求商",
+              "children": [
+                {
+                  "id": "math-2b-u02-03",
+                  "label": "用2-6乘法口诀求商",
+                  "learn": "利用乘除互逆关系，从已知乘法口诀中寻找商。",
+                  "canDo": "说出所用口诀，算出商，并用乘法验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用2-6乘法口诀求商",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u04-01",
+                  "label": "用7、8的口诀求商",
+                  "learn": "利用乘除互逆关系，从已知乘法口诀中寻找商。",
+                  "canDo": "说出所用口诀，算出商，并用乘法验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用7、8的口诀求商",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u04-02",
+                  "label": "用9的口诀求商",
+                  "learn": "利用乘除互逆关系，从已知乘法口诀中寻找商。",
+                  "canDo": "说出所用口诀，算出商，并用乘法验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用9的口诀求商",
+                  "volume": "二年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-048",
+              "label": "有余数的除法",
+              "children": [
+                {
+                  "id": "math-2b-u06-01",
+                  "label": "有余数除法的含义",
+                  "learn": "平均分后不足再分一份的部分形成余数。",
+                  "canDo": "用摆物说明除法中的商和余数分别表示什么。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "有余数除法的含义",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u06-02",
+                  "label": "余数与除数的关系",
+                  "learn": "余下的数量必须小于每份的数量，否则还能再分。",
+                  "canDo": "判断商和余数是否合理，并纠正余数不小于除数的结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "余数与除数的关系",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u06-03",
+                  "label": "除法竖式",
+                  "learn": "把平均分的过程按除法竖式记录，并对应商与余数。",
+                  "canDo": "写出简单除法竖式，并检查各数的含义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除法竖式",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u06-04",
+                  "label": "试商方法",
+                  "learn": "用乘法找不超过被除数的最大整份数量。",
+                  "canDo": "选择合适的商，并验证余数小于除数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "试商方法",
+                  "volume": "二年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-049",
+              "label": "除以一位数",
+              "children": [
+                {
+                  "id": "math-3b-u02-01",
+                  "label": "口算整十整百数除以一位数",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "口算整十整百数除以一位数",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u02-02",
+                  "label": "口算两位数除以一位数",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "口算两位数除以一位数",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u02-04",
+                  "label": "两位数除以一位数笔算",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两位数除以一位数笔算",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u02-05",
+                  "label": "三位数除以一位数笔算",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三位数除以一位数笔算",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u02-06",
+                  "label": "0除以非零数与商中有0",
+                  "learn": "0除以非零数等于0；商中某数位不足1时须写0占位。",
+                  "canDo": "正确处理商中间或末尾的0，并通过乘法验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "0除以非零数与商中有0",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u02-07",
+                  "label": "除法验算",
+                  "learn": "用商乘除数，再加余数恢复被除数。",
+                  "canDo": "检查乘积与余数是否满足原除法，余数须小于除数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除法验算",
+                  "volume": "三年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-050",
+              "label": "除以两位数",
+              "children": [
+                {
+                  "id": "math-4a-u06-01",
+                  "label": "整十数除整十数口算",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整十数除整十数口算",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u06-02",
+                  "label": "整十数除两位数三位数笔算",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整十数除两位数三位数笔算",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u06-03",
+                  "label": "用四舍五入法试商",
+                  "learn": "先估计商，再用乘积与被除数的比较调整。",
+                  "canDo": "试出合适的商，说明偏大或偏小如何调整。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用四舍五入法试商",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u06-04",
+                  "label": "灵活试商",
+                  "learn": "先估计商，再用乘积与被除数的比较调整。",
+                  "canDo": "试出合适的商，说明偏大或偏小如何调整。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "灵活试商",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u06-05",
+                  "label": "商是两位数的笔算除法",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "商是两位数的笔算除法",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u06-06",
+                  "label": "除数两位数除法计算法则",
+                  "learn": "按数位逐步平均分，确定每一位商的位置，并检查余数。",
+                  "canDo": "完成指定整数除法，用商乘除数加余数进行验算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除数两位数除法计算法则",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-051",
+              "label": "商的变化",
+              "children": [
+                {
+                  "id": "math-4a-u06-07",
+                  "label": "商的变化规律",
+                  "learn": "固定被除数或除数中的一个，观察商怎样变化。",
+                  "canDo": "比较两道有关联的除法，并说明商改变的原因。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "商的变化规律",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u06-08",
+                  "label": "利用商不变规律简算",
+                  "learn": "被除数和除数同时乘或除以同一个非零数，商不变。",
+                  "canDo": "把复杂的整除算式转化为易算形式，并说明转化条件。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "利用商不变规律简算",
+                  "volume": "四年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-056",
+          "label": "小数运算",
+          "children": [
+            {
+              "id": "nav-number-053",
+              "label": "小数加减",
+              "children": [
+                {
+                  "id": "math-3b-u07-04",
+                  "label": "小数加减法",
+                  "learn": "把相同计数单位对齐，也就是小数点对齐，再逐位加减。",
+                  "canDo": "计算小数加减，正确补0、进位或退位，并估计结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数加减法",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-4b-u06-01",
+                  "label": "小数加减法笔算",
+                  "learn": "把相同计数单位对齐，也就是小数点对齐，再逐位加减。",
+                  "canDo": "计算小数加减，正确补0、进位或退位，并估计结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数加减法笔算",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u06-02",
+                  "label": "小数加减混合运算",
+                  "learn": "把相同计数单位对齐，也就是小数点对齐，再逐位加减。",
+                  "canDo": "计算小数加减，正确补0、进位或退位，并估计结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数加减混合运算",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u06-03",
+                  "label": "整数运算律推广到小数",
+                  "learn": "把已理解的运算律用于小数，选择能凑整的组合。",
+                  "canDo": "用小数实例验证规律，再据此完成简便计算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整数运算律推广到小数",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-054",
+              "label": "小数乘法",
+              "children": [
+                {
+                  "id": "math-5a-u01-01",
+                  "label": "小数乘整数",
+                  "learn": "先联系整数乘法算出积，再根据因数的计数单位确定小数位。",
+                  "canDo": "计算小数乘法，用估算检查小数点位置是否合理。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数乘整数",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u01-02",
+                  "label": "小数乘小数",
+                  "learn": "先联系整数乘法算出积，再根据因数的计数单位确定小数位。",
+                  "canDo": "计算小数乘法，用估算检查小数点位置是否合理。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "小数乘小数",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u01-03",
+                  "label": "积的近似数",
+                  "learn": "按照指定精度观察后一位，用四舍五入得到近似值。",
+                  "canDo": "按指定数位取近似数，区分近似值与精确值并正确标记。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "积的近似数",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u01-04",
+                  "label": "整数乘法运算律推广到小数",
+                  "learn": "把已理解的运算律用于小数，选择能凑整的组合。",
+                  "canDo": "用小数实例验证规律，再据此完成简便计算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "整数乘法运算律推广到小数",
+                  "volume": "五年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-055",
+              "label": "小数除法",
+              "children": [
+                {
+                  "id": "math-5a-u03-01",
+                  "label": "除数是整数的小数除法",
+                  "learn": "利用商不变规律把除数变为整数，再按数位进行除法。",
+                  "canDo": "计算小数除法，说明被除数与除数如何同时变化。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除数是整数的小数除法",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u03-02",
+                  "label": "一个数除以小数",
+                  "learn": "利用商不变规律把除数变为整数，再按数位进行除法。",
+                  "canDo": "计算小数除法，说明被除数与除数如何同时变化。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "一个数除以小数",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u03-03",
+                  "label": "商的近似数",
+                  "learn": "按照指定精度观察后一位，用四舍五入得到近似值。",
+                  "canDo": "按指定数位取近似数，区分近似值与精确值并正确标记。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "商的近似数",
+                  "volume": "五年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-060",
+          "label": "分数运算",
+          "children": [
+            {
+              "id": "nav-number-057",
+              "label": "分数加减",
+              "children": [
+                {
+                  "id": "math-3a-u08-05",
+                  "label": "同分母分数加减法",
+                  "learn": "分数单位相同，直接合并或减少同样大小的份数。",
+                  "canDo": "保持分母不变地计算分子加减，并化简结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "同分母分数加减法",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u08-06",
+                  "label": "1减几分之几",
+                  "learn": "把1改写成分子和分母相同的分数，再减去若干份。",
+                  "canDo": "画图或列式求1减一个真分数，并核对剩余部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "1减几分之几",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-5b-u06-01",
+                  "label": "同分母分数加减法",
+                  "learn": "分数单位相同，直接合并或减少同样大小的份数。",
+                  "canDo": "保持分母不变地计算分子加减，并化简结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "同分母分数加减法",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u06-02",
+                  "label": "异分母分数加减法",
+                  "learn": "先统一分数单位，再对分子表示的份数进行加减。",
+                  "canDo": "通分后计算异分母分数加减，并将结果约分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "异分母分数加减法",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u06-03",
+                  "label": "分数加减混合运算",
+                  "learn": "按照运算顺序处理分数加减，并在需要时通分。",
+                  "canDo": "正确计算含多个分数的加减式，检查结果是否合理。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数加减混合运算",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-058",
+              "label": "分数乘法",
+              "children": [
+                {
+                  "id": "math-6a-u01-01",
+                  "label": "分数乘整数",
+                  "learn": "把分数乘法理解为求一个数量的几分之几，结合图示理解计算。",
+                  "canDo": "计算简单分数乘法，并说明结果所对应的数量或部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数乘整数",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u01-02",
+                  "label": "一个数乘分数的意义",
+                  "learn": "把分数乘法理解为求一个数量的几分之几，结合图示理解计算。",
+                  "canDo": "计算简单分数乘法，并说明结果所对应的数量或部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "一个数乘分数的意义",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u01-03",
+                  "label": "分数乘分数",
+                  "learn": "把分数乘法理解为求一个数量的几分之几，结合图示理解计算。",
+                  "canDo": "计算简单分数乘法，并说明结果所对应的数量或部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数乘分数",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u01-04",
+                  "label": "分数乘小数",
+                  "learn": "把分数乘法理解为求一个数量的几分之几，结合图示理解计算。",
+                  "canDo": "计算简单分数乘法，并说明结果所对应的数量或部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数乘小数",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u01-05",
+                  "label": "分数混合运算与运算律",
+                  "learn": "结合分数计算方法和运算律，按合法顺序逐步计算。",
+                  "canDo": "计算分数混合式，并在合适时约分或简算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数混合运算与运算律",
+                  "volume": "六年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-059",
+              "label": "倒数与分数除法",
+              "children": [
+                {
+                  "id": "math-6a-u03-01",
+                  "label": "倒数的认识",
+                  "learn": "两个数乘积为1时互为倒数，0没有倒数。",
+                  "canDo": "写出非零数的倒数，并用乘积验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "倒数的认识",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u03-02",
+                  "label": "分数除以整数",
+                  "learn": "利用乘除互逆关系，把除以非零数转化为乘它的倒数。",
+                  "canDo": "计算分数除法，并用乘法检验商。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数除以整数",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u03-03",
+                  "label": "一个数除以分数",
+                  "learn": "利用乘除互逆关系，把除以非零数转化为乘它的倒数。",
+                  "canDo": "计算分数除法，并用乘法检验商。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "一个数除以分数",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u03-04",
+                  "label": "分数四则混合运算",
+                  "learn": "先处理括号，再按乘除先于加减、同级从左往右的规则计算。",
+                  "canDo": "标明运算顺序，逐步计算，并保持每一步等式成立。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数四则混合运算",
+                  "volume": "六年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-064",
+          "label": "运算规则与简算",
+          "children": [
+            {
+              "id": "nav-number-061",
+              "label": "运算顺序",
+              "children": [
+                {
+                  "id": "math-2b-u05-01",
+                  "label": "同级运算顺序",
+                  "learn": "先处理括号，再按乘除先于加减、同级从左往右的规则计算。",
+                  "canDo": "标明运算顺序，逐步计算，并保持每一步等式成立。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "同级运算顺序",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u05-02",
+                  "label": "两级运算顺序",
+                  "learn": "先处理括号，再按乘除先于加减、同级从左往右的规则计算。",
+                  "canDo": "标明运算顺序，逐步计算，并保持每一步等式成立。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两级运算顺序",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u05-03",
+                  "label": "含小括号的运算",
+                  "learn": "先处理括号，再按乘除先于加减、同级从左往右的规则计算。",
+                  "canDo": "标明运算顺序，逐步计算，并保持每一步等式成立。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "含小括号的运算",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-4b-u01-04",
+                  "label": "含括号的四则混合运算",
+                  "learn": "先处理括号，再按乘除先于加减、同级从左往右的规则计算。",
+                  "canDo": "标明运算顺序，逐步计算，并保持每一步等式成立。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "含括号的四则混合运算",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-2a-u04-04",
+                  "label": "乘加乘减",
+                  "learn": "把相同的若干份与多出或少去的数量合起来表示。",
+                  "canDo": "从分组图列出乘加或乘减算式，并先算乘法。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘加乘减",
+                  "volume": "二年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-062",
+              "label": "运算的关系与0",
+              "children": [
+                {
+                  "id": "math-4b-u01-02",
+                  "label": "乘除法的意义与关系",
+                  "learn": "联系等量分组与平均分，理解乘法与除法的互逆关系。",
+                  "canDo": "根据一个乘法关系写出除法算式，说明除数不能为0。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘除法的意义与关系",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u01-03",
+                  "label": "有关0的运算",
+                  "learn": "比较0参与加减乘除时的结果，明确0不能作除数。",
+                  "canDo": "计算合法的含0算式，并识别除数为0的错误表达。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "有关0的运算",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-063",
+              "label": "运算律与简便方法",
+              "children": [
+                {
+                  "id": "math-4b-u03-01",
+                  "label": "加法交换律与结合律",
+                  "learn": "加法交换顺序或改变结合方式，和保持不变。",
+                  "canDo": "用交换律、结合律凑整，并说明改变了哪一步。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "加法交换律与结合律",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u03-02",
+                  "label": "连减的简便运算",
+                  "learn": "从一个数连续减去几个数，可以减去这些数的和。",
+                  "canDo": "选择合适的连减写法，并用原算式核对结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连减的简便运算",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u03-03",
+                  "label": "乘法交换律与结合律",
+                  "learn": "乘法交换因数顺序或改变结合方式，积保持不变。",
+                  "canDo": "把易于凑成整十整百的因数先相乘。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘法交换律与结合律",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u03-04",
+                  "label": "乘法分配律",
+                  "learn": "把同一因数乘一个和，转化为分别相乘后相加。",
+                  "canDo": "用图示或算式说明乘法分配律，并选择展开或合并计算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘法分配律",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u03-05",
+                  "label": "连除的简便运算",
+                  "learn": "连续除以非零数，可以改写为除以它们的乘积。",
+                  "canDo": "在条件允许时用连除规律简算，并说明括号的位置。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连除的简便运算",
+                  "volume": "四年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-067",
+          "label": "估算与计算工具",
+          "children": [
+            {
+              "id": "nav-number-065",
+              "label": "估算与策略选择",
+              "children": [
+                {
+                  "id": "math-3a-u02-04",
+                  "label": "用估算解决问题",
+                  "learn": "选择合适的近似数量快速判断结果范围，保留情境中的大小关系。",
+                  "canDo": "先估计再计算或比较，并说明估计能否支持结论。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用估算解决问题",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u04-05",
+                  "label": "选择合适的计算策略",
+                  "learn": "结合数的特点和问题要求，在口算、笔算、估算间选择。",
+                  "canDo": "说明选择某种方法的理由，并检查答案精度是否够用。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "选择合适的计算策略",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u06-07",
+                  "label": "乘法估算",
+                  "learn": "选择合适的近似数量快速判断结果范围，保留情境中的大小关系。",
+                  "canDo": "先估计再计算或比较，并说明估计能否支持结论。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘法估算",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3b-u02-03",
+                  "label": "除法估算",
+                  "learn": "选择合适的近似数量快速判断结果范围，保留情境中的大小关系。",
+                  "canDo": "先估计再计算或比较，并说明估计能否支持结论。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除法估算",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u02-08",
+                  "label": "用估算解决问题",
+                  "learn": "选择合适的近似数量快速判断结果范围，保留情境中的大小关系。",
+                  "canDo": "先估计再计算或比较，并说明估计能否支持结论。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用估算解决问题",
+                  "volume": "三年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-066",
+              "label": "使用计算工具",
+              "children": [
+                {
+                  "id": "math-4a-u01-11",
+                  "label": "计算工具的认识",
+                  "learn": "认识不同计算工具的用途，区分记录数量与执行计算。",
+                  "canDo": "针对简单任务选择计数器、算盘或计算器并说明理由。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "计算工具的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u01-12",
+                  "label": "算盘的认识与使用",
+                  "learn": "认识算盘的档位和算珠所表示的数量。",
+                  "canDo": "在指定数位上拨出一个数，并读出所表示的数。",
+                  "flag": "版本待核",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "算盘的认识与使用",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u01-13",
+                  "label": "计算器的使用",
+                  "learn": "认识计算器基本按键，按算式输入并核对结果。",
+                  "canDo": "完成给定计算，遇到误输时清除重算，并估计结果是否合理。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "计算器的使用",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-5a-u03-05",
+                  "label": "用计算器探索规律",
+                  "learn": "用计算器生成一组有关联的结果，发现并检验规律。",
+                  "canDo": "记录输入和输出，提出规律后用新例子验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用计算器探索规律",
+                  "volume": "五年级 上册"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topic-quantities",
+      "label": "数量关系",
+      "children": [
+        {
+          "id": "nav-number-072",
+          "label": "加减问题",
+          "children": [
+            {
+              "id": "nav-number-069",
+              "label": "合并、剩余与还原",
+              "children": [
+                {
+                  "id": "math-1a-u02-05",
+                  "label": "用6、7加减法解决问题",
+                  "learn": "根据物体合并或拿走的过程，识别总量与部分量。",
+                  "canDo": "从图中提取数量，列6、7范围内的加减算式并解释结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用6、7加减法解决问题",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u05-04",
+                  "label": "求\"一共有多少\"的问题",
+                  "learn": "把不同部分合起来，用加法求总数量。",
+                  "canDo": "找出题目中的两部分，列加法求一共有多少。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求\"一共有多少\"的问题",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u05-05",
+                  "label": "求\"原来有多少\"的问题",
+                  "learn": "从变化后的数量和增加或减少的数量，还原变化之前的数量。",
+                  "canDo": "判断原来数量应加回来还是减回去，并用情境检验。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求\"原来有多少\"的问题",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1b-u02-04",
+                  "label": "退位减法解决问题",
+                  "learn": "把20以内求剩余或差的情境表示为退位减法。",
+                  "canDo": "列式计算，再用相应加法确认差是否合理。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "退位减法解决问题",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u06-01",
+                  "label": "求和与求剩余问题",
+                  "learn": "合并两部分可求和，从整体去掉一部分可求剩余。",
+                  "canDo": "辨认总量与部分量，选择加法或减法并说明理由。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求和与求剩余问题",
+                  "volume": "一年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-070",
+              "label": "比较多少",
+              "children": [
+                {
+                  "id": "math-1b-u06-02",
+                  "label": "求一个数比另一个数多（少）几",
+                  "learn": "通过一一对应找出两个数量相差的部分。",
+                  "canDo": "用减法求多几或少几，并指出哪一个量较大。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求一个数比另一个数多（少）几",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u06-03",
+                  "label": "求比一个数多几的数",
+                  "learn": "在给定标准量上增加指定的差，得到较多的量。",
+                  "canDo": "画图或列加法求比一个数多几的数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求比一个数多几的数",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u06-04",
+                  "label": "求比一个数少几的数",
+                  "learn": "从给定标准量去掉指定的差，得到较少的量。",
+                  "canDo": "画图或列减法求比一个数少几的数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求比一个数少几的数",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-2a-u02-05",
+                  "label": "求比一个数多（少）几",
+                  "learn": "将两组物体对应排列，剩下的部分就是相差数量。",
+                  "canDo": "选择减法求差，并检验较小量加差是否等于较大量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求比一个数多（少）几",
+                  "volume": "二年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-071",
+              "label": "连续变化与两步题",
+              "children": [
+                {
+                  "id": "math-1b-u04-05",
+                  "label": "用连加连减解决问题",
+                  "learn": "把连续增加或减少的过程按发生顺序表示。",
+                  "canDo": "列出连加、连减或加减混合算式，并说明每一步的数量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用连加连减解决问题",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u06-05",
+                  "label": "连续两问的实际问题",
+                  "learn": "前一问得到的数量可以成为后一问的条件。",
+                  "canDo": "按两问的关系逐步列式，并写明每一步求的是什么。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连续两问的实际问题",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-2a-u02-08",
+                  "label": "连续两问的问题",
+                  "learn": "整理连续两问中的条件，区分已知量和中间结果。",
+                  "canDo": "先求中间量，再完成后一问，最后核对两步含义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连续两问的问题",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2b-u05-04",
+                  "label": "两步解决实际问题",
+                  "learn": "把目标数量分解为两个连续计算步骤。",
+                  "canDo": "用分步式或综合式解决问题，并解释先算哪一步。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两步解决实际问题",
+                  "volume": "二年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-076",
+          "label": "倍与乘除问题",
+          "children": [
+            {
+              "id": "nav-number-073",
+              "label": "倍的含义与求法",
+              "children": [
+                {
+                  "id": "math-3a-u05-01",
+                  "label": "倍的含义",
+                  "learn": "把一个数量看作一份，用几份描述倍数关系。",
+                  "canDo": "用分组图解释一个数是另一个数的几倍。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "倍的含义",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u05-02",
+                  "label": "求一个数是另一个数的几倍",
+                  "learn": "求一个数量中包含多少个作为标准的数量。",
+                  "canDo": "在标准量非零时用除法求倍数，并解释比较的标准。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求一个数是另一个数的几倍",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u05-03",
+                  "label": "求一个数的几倍是多少",
+                  "learn": "以一个数量为一份，求相同的几份合起来是多少。",
+                  "canDo": "列乘法求某个数量的几倍，并用图示核对。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求一个数的几倍是多少",
+                  "volume": "三年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-074",
+              "label": "平均分与购物",
+              "children": [
+                {
+                  "id": "math-2a-u06-03",
+                  "label": "乘法解决购物问题",
+                  "learn": "每件价格相同的商品，总价等于单价乘件数。",
+                  "canDo": "从购物情境写乘法，求总价并写明金额单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘法解决购物问题",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u06-05",
+                  "label": "乘加解决够不够问题",
+                  "learn": "先计算等量分组与额外部分的总量，再与已有数量比较。",
+                  "canDo": "列乘加式求需要量，并说明够不够以及相差多少。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "乘加解决够不够问题",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2b-u02-04",
+                  "label": "除法解决平均分问题",
+                  "learn": "根据总数和份数或每份个数，用除法求另一项。",
+                  "canDo": "解释商表示每份数量还是份数，并用分物检查。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除法解决平均分问题",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u04-03",
+                  "label": "除法解决购物问题",
+                  "learn": "在商品单价相同时，用总价和件数之间的关系求未知量。",
+                  "canDo": "用除法求能买几件或每件价格，并解释结果的单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "除法解决购物问题",
+                  "volume": "二年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-075",
+              "label": "连乘除与余数应用",
+              "children": [
+                {
+                  "id": "math-3a-u06-08",
+                  "label": "用乘除两步解决问题",
+                  "learn": "根据等量分组关系，把一个乘法步骤与一个除法步骤连接起来。",
+                  "canDo": "找出中间量并列式，逐步说明乘与除各求什么。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用乘除两步解决问题",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3b-u04-05",
+                  "label": "连乘解决问题",
+                  "learn": "嵌套的等量分组可以通过连续相乘求总量。",
+                  "canDo": "把每份、每组和组数对应到连乘算式，并解释单位变化。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连乘解决问题",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u04-06",
+                  "label": "连除解决问题",
+                  "learn": "把总量连续平均分到不同层次，求最后每份的数量。",
+                  "canDo": "列连除算式或先求总份数再除，并核对每份量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连除解决问题",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-2b-u06-05",
+                  "label": "进一法与去尾法",
+                  "learn": "结合装箱、乘车或可分份数等情境处理余数。",
+                  "canDo": "说明为什么某题需要多算一份，另一些题只取完整份数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "进一法与去尾法",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u06-06",
+                  "label": "周期问题",
+                  "learn": "用一组重复的规律和除法余数确定所在位置。",
+                  "canDo": "找出图案的重复周期，并判断指定位置是什么。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "周期问题",
+                  "volume": "二年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-077",
+          "label": "生活中的数量关系",
+          "children": [
+            {
+              "id": "math-4a-u04-04",
+              "label": "单价数量总价关系",
+              "learn": "把每件价格、购买件数和总价联系起来。",
+              "canDo": "从单价、数量、总价中已知的两项求第三项，并写单位。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "单价数量总价关系",
+              "volume": "四年级 上册"
+            },
+            {
+              "id": "math-4a-u04-05",
+              "label": "速度时间路程关系",
+              "learn": "把匀速情况下的每单位时间路程、时间和总路程联系起来。",
+              "canDo": "在单位统一的条件下列式求速度、时间或路程。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "速度时间路程关系",
+              "volume": "四年级 上册"
+            },
+            {
+              "id": "math-4b-u01-05",
+              "label": "最优方案问题",
+              "learn": "在明确费用和限制条件后比较不同方案。",
+              "canDo": "逐一计算候选方案，选出满足条件且合适的一种。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "最优方案问题",
+              "volume": "四年级 下册"
+            },
+            {
+              "id": "math-5a-u01-05",
+              "label": "解决问题（估算与分段计费）",
+              "learn": "选择合适的近似数量快速判断结果范围，保留情境中的大小关系。",
+              "canDo": "先估计再计算或比较，并说明估计能否支持结论。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "解决问题（估算与分段计费）",
+              "volume": "五年级 上册"
+            },
+            {
+              "id": "math-5a-u03-06",
+              "label": "解决问题（进一法与去尾法）",
+              "learn": "商的取值要满足实际需求：装满、载完或只能取完整份数有不同规则。",
+              "canDo": "依据题意选择向上取整或只保留完整份，并说明理由。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "解决问题（进一法与去尾法）",
+              "volume": "五年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-number-081",
+          "label": "分数数量关系",
+          "children": [
+            {
+              "id": "nav-number-078",
+              "label": "部分与整体",
+              "children": [
+                {
+                  "id": "math-3a-u08-07",
+                  "label": "分数的简单应用",
+                  "learn": "把一组物体看作整体，在平均分后描述其中的部分。",
+                  "canDo": "指出单位1，画出指定分数对应的物体，并说明取了几份。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数的简单应用",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u08-08",
+                  "label": "求一个数的几分之几",
+                  "learn": "先把总量平均分成分母表示的份数，再取分子表示的份数。",
+                  "canDo": "求一个数量的简单几分之几，并用分组图检验。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求一个数的几分之几",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-6a-u01-06",
+                  "label": "连续求一个数的几分之几",
+                  "learn": "连续求部分时，后一次的单位1可能是前一次所得的量。",
+                  "canDo": "逐步计算连续两次取部分，并分别指出标准量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "连续求一个数的几分之几",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u03-05",
+                  "label": "已知部分与分率求整体",
+                  "learn": "已知部分及其占整体的分率，可反求单位1的数量。",
+                  "canDo": "用除法或关系式求整体，并用整体乘分率检验。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "已知一个数的几分之几是多少求这个数",
+                  "volume": "六年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-079",
+              "label": "分数加减与比较",
+              "children": [
+                {
+                  "id": "math-5b-u06-04",
+                  "label": "分数加减实际应用",
+                  "learn": "把整体和部分的关系用分数加减表示，先确认单位1。",
+                  "canDo": "从情境列出分数加减算式，并解释结果代表的部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分数加减实际应用",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-6a-u01-07",
+                  "label": "求比一个数多（少）几分之几",
+                  "learn": "把增减后的量看作标准量的1加或减某个分率。",
+                  "canDo": "求比标准量多或少几分之几的量，并区分差与变化后数量。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "求比一个数多（少）几分之几",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u03-06",
+                  "label": "已知增减后的量求原量",
+                  "learn": "已知变化后的量及相对标准量的增减分率，反求原标准量。",
+                  "canDo": "先确定变化后量对应的分率，再求原量并验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "已知比一个数多（少）几分之几的数求这个数",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u03-07",
+                  "label": "和倍、差倍分数问题",
+                  "learn": "借助分率或倍数关系，将两个未知量表示为同一个标准量的不同份数。",
+                  "canDo": "画线段图整理和或差，求两个量并同时验证条件。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "和倍、差倍分数问题",
+                  "volume": "六年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "math-6a-u03-08",
+              "label": "工程问题（抽象单位1）",
+              "learn": "把全部工作看作单位1，用单位时间完成的部分表示效率。",
+              "canDo": "在效率稳定的条件下，用总量、效率、时间关系列式计算。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "工程问题（抽象单位1）",
+              "volume": "六年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-number-082",
+          "label": "百分数问题",
+          "children": [
+            {
+              "id": "math-6a-u06-03",
+              "label": "求一个数的百分之几",
+              "learn": "以标准量为单位1，把百分之几转成乘法关系。",
+              "canDo": "求一个数的指定百分比，并说明标准量。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "求一个数的百分之几",
+              "volume": "六年级 上册"
+            },
+            {
+              "id": "math-6a-u06-04",
+              "label": "求多或少的百分率",
+              "learn": "先求差，再除以比较标准，得到增加或减少的百分率。",
+              "canDo": "求多或少百分之几，并辨认题目用谁作比较标准。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "求一个数比另一个数多（少）百分之几",
+              "volume": "六年级 上册"
+            },
+            {
+              "id": "math-6a-u06-05",
+              "label": "求比一个数多（少）百分之几的数",
+              "learn": "把变化后数量表示为标准量乘1加或减相应百分率。",
+              "canDo": "求增减后的量，并用变化量核对结果。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "求比一个数多（少）百分之几的数",
+              "volume": "六年级 上册"
+            },
+            {
+              "id": "math-6a-u06-06",
+              "label": "连续增减变化幅度问题",
+              "learn": "连续变化时每次百分率所对应的标准量可能已经改变。",
+              "canDo": "逐步计算两次增减，说明为什么相同比例增减未必回到原值。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "连续增减变化幅度问题",
+              "volume": "六年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-number-086",
+          "label": "比与比例",
+          "children": [
+            {
+              "id": "nav-number-083",
+              "label": "比与按比分配",
+              "children": [
+                {
+                  "id": "math-6a-u04-01",
+                  "label": "比的意义",
+                  "learn": "用两个量相除表示它们的比，区分比和比值。",
+                  "canDo": "写出两个量的比并求比值，说明比较顺序。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比的意义",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u04-02",
+                  "label": "比与除法、分数的关系",
+                  "learn": "联系比、除法和分数的对应部分及各自含义。",
+                  "canDo": "把一个非零后项的比写成除法或分数，并解释对应关系。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比与除法、分数的关系",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u04-03",
+                  "label": "比的基本性质与化简比",
+                  "learn": "比的前后项同时乘或除以同一个非零数，比值不变。",
+                  "canDo": "把一个比化简成最简整数比，并检验比值相等。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比的基本性质与化简比",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u04-04",
+                  "label": "按比分配",
+                  "learn": "把总量按规定的份数关系分配给各部分。",
+                  "canDo": "求总份数、每份量和各部分量，并核对总量与比。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "按比分配",
+                  "volume": "六年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-084",
+              "label": "比例的含义与计算",
+              "children": [
+                {
+                  "id": "math-6b-u04-01",
+                  "label": "比例的意义",
+                  "learn": "用相等的两个比构成比例，判断比值是否相等。",
+                  "canDo": "判断两个比能否组成比例，并说明依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比例的意义",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u04-02",
+                  "label": "比例的基本性质",
+                  "learn": "比例中两个外项的积等于两个内项的积。",
+                  "canDo": "用交叉乘积检查比例，并注意各比的后项不为0。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比例的基本性质",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u04-03",
+                  "label": "解比例",
+                  "learn": "利用比例关系寻找未知项，并验证两个比仍相等。",
+                  "canDo": "求简单比例的未知数，并代回原比例核对。",
+                  "flag": "版本待核",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "解比例",
+                  "volume": "六年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-085",
+              "label": "数量之间怎样变化",
+              "children": [
+                {
+                  "id": "math-6b-u04-04",
+                  "label": "正比例",
+                  "learn": "两个相关量的比值一定时，可以用正比例描述。",
+                  "canDo": "根据表格检验比值是否固定，并区分只一起增大与成正比例。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "正比例",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u04-05",
+                  "label": "反比例",
+                  "learn": "在适用范围内，两相关量乘积一定时呈反比例关系。",
+                  "canDo": "通过表格验证乘积是否固定，避免仅凭一增一减作判断。",
+                  "flag": "拓展待核",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "反比例",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u04-08",
+                  "label": "用比例解决问题",
+                  "learn": "先判断数量之间保持不变的是比值还是乘积，再选择解题方法。",
+                  "canDo": "说明采用比例方法的条件，并检验所得结果满足原数量关系。",
+                  "flag": "需拆分",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用比例解决问题",
+                  "volume": "六年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-number-090",
+          "label": "字母与方程",
+          "children": [
+            {
+              "id": "nav-number-087",
+              "label": "用字母表示",
+              "children": [
+                {
+                  "id": "math-5a-u05-01",
+                  "label": "用字母表示数与数量关系",
+                  "learn": "用字母表示可变化的数，再用式子表达数量之间的关系。",
+                  "canDo": "根据情境写出含字母的式子，并解释字母取值的意义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用字母表示数与数量关系",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u05-02",
+                  "label": "用字母表示运算律与公式",
+                  "learn": "用字母把运算规律和常见公式表达得简洁而通用。",
+                  "canDo": "解释公式中的字母，代入具体数值进行计算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用字母表示运算律与公式",
+                  "volume": "五年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-088",
+              "label": "等式与方程",
+              "children": [
+                {
+                  "id": "math-5a-u05-03",
+                  "label": "方程的意义",
+                  "learn": "含有未知数的等式称为方程，区分等式和一般式子。",
+                  "canDo": "判断一个式子是否为方程，并说明依据。",
+                  "flag": "版本待核",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "方程的意义",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u05-04",
+                  "label": "等式的性质",
+                  "learn": "等式两边同时做同一种合法运算，仍可保持相等。",
+                  "canDo": "用天平图或算式说明等式性质，并注意除数不为0。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "等式的性质",
+                  "volume": "五年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-number-089",
+              "label": "求未知数",
+              "children": [
+                {
+                  "id": "math-5a-u05-05",
+                  "label": "解方程",
+                  "learn": "利用等式性质寻找使方程成立的未知数。",
+                  "canDo": "求出简单方程的解，再代回原方程检验。",
+                  "flag": "版本待核",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "解方程",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u05-06",
+                  "label": "实际问题与方程",
+                  "learn": "找出情境中的相等关系，用未知数和方程表达。",
+                  "canDo": "列出简单方程求解，并检查答案是否符合实际条件。",
+                  "flag": "版本待核",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "实际问题与方程",
+                  "volume": "五年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-reason-percent-use",
+          "label": "百分数的应用",
+          "children": [
+            {
+              "id": "math-6b-u02-01",
+              "label": "折扣中的百分数",
+              "learn": "折扣表示现价相对于原价的比例；计算前要明确把哪个量看作整体。",
+              "canDo": "根据题目给出的原价和折扣求现价，并检查现价是否符合折扣含义。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "折扣",
+              "volume": "六年级 下册"
+            },
+            {
+              "id": "math-6b-u02-02",
+              "label": "成数的含义",
+              "learn": "一成表示十分之一；“增加几成”和“是原来的几成”表达的数量关系不同。",
+              "canDo": "把成数换成百分数，并区分变化量占比和变化后的总量占比。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "成数",
+              "volume": "六年级 下册"
+            },
+            {
+              "id": "math-6b-u02-03",
+              "label": "税率计算情境",
+              "learn": "在题目给定计税基数和税率的简化情境中，区分基数、比例和税额。",
+              "canDo": "按题目给定条件计算税额，并分别指出计税基数、税率和所求税额。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "税率",
+              "volume": "六年级 下册"
+            },
+            {
+              "id": "math-6b-u02-04",
+              "label": "利率计算情境",
+              "learn": "在题目明确采用单利的条件下，利息与本金、利率和时间有关，时间单位须一致。",
+              "canDo": "依据给定的单利条件求利息，并区分利息与本金加利息后的总额。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "利率",
+              "volume": "六年级 下册"
+            },
+            {
+              "id": "math-6b-u02-05",
+              "label": "比较促销方案",
+              "learn": "不同促销的优惠条件和计算基数可能不同，需要在同一购买需求下比较实际支付。",
+              "canDo": "写明数量、门槛和优惠顺序，计算两个方案的付款额并作出比较。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "促销问题解决",
+              "volume": "六年级 下册"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topic-geometry",
+      "label": "图形与空间",
+      "children": [
+        {
+          "id": "nav-plane",
+          "label": "平面图形",
+          "children": [
+            {
+              "id": "nav-plane-compose",
+              "label": "认识与拼组",
+              "children": [
+                {
+                  "id": "math-1b-u01-01",
+                  "label": "初识平面图形",
+                  "learn": "认识长方形、正方形、三角形、平行四边形和圆的平面轮廓。",
+                  "canDo": "从不同大小、不同朝向的图形中辨认这五种形状。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识五种平面图形",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u01-02",
+                  "label": "平面图形的拼组",
+                  "learn": "用已有图形拼成新的平面图形，注意边的对接关系。",
+                  "canDo": "用给定的小图形拼出目标形状，并指明各部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平面图形的拼组",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u01-03",
+                  "label": "七巧板拼图",
+                  "learn": "观察七巧板各块的形状和大小，用旋转、移动尝试组合。",
+                  "canDo": "照轮廓拼一个图案，并描述其中一块的位置。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用七巧板拼图形",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u01-04",
+                  "label": "分解图形与设计图案",
+                  "learn": "把复杂轮廓看成几个熟悉的图形，也尝试重新组合它们。",
+                  "canDo": "用画线或摆片说明一个图案可以怎样拆分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "图形的分解与图案设计",
+                  "volume": "一年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-quadrilaterals",
+              "label": "四边形",
+              "children": [
+                {
+                  "id": "math-3a-u07-01",
+                  "label": "认识四边形",
+                  "learn": "依据由四条线段围成的封闭图形这一特征辨认四边形。",
+                  "canDo": "从不同形状中选出四边形，并指出四条边和四个角。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "四边形的认识",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u07-02",
+                  "label": "长方形与正方形的特征",
+                  "learn": "比较边与角，发现长方形和正方形的共同点与不同点。",
+                  "canDo": "用边长和直角解释一个图形属于哪一类。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "长方形和正方形的特征",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-4a-u05-04",
+                  "label": "画长方形与正方形",
+                  "learn": "依据直角、平行和边长条件作出长方形或正方形。",
+                  "canDo": "按给定边长画图，并检查角与对边是否符合要求。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "画长方形与正方形",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u05-05",
+                  "label": "认识平行四边形",
+                  "learn": "根据两组对边分别平行的特征辨认平行四边形。",
+                  "canDo": "从不同朝向的四边形中识别它，并指出对应底和高。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平行四边形的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u05-06",
+                  "label": "认识梯形",
+                  "learn": "采用只有一组对边平行的定义，认识梯形的底、腰和高。",
+                  "canDo": "指出梯形的各部分，并按所用定义解释它与平行四边形的区别。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "梯形的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u05-07",
+                  "label": "四边形的分类关系",
+                  "learn": "用边的平行关系、边长和角比较常见四边形的包含关系。",
+                  "canDo": "解释正方形为什么也满足长方形和平行四边形的条件。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "四边形之间的关系",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-triangles",
+              "label": "三角形",
+              "children": [
+                {
+                  "id": "math-4b-u05-01",
+                  "label": "三角形的边与高",
+                  "learn": "认识三角形的顶点、边、底和对应高，注意高与底的垂直关系。",
+                  "canDo": "在不同朝向的三角形中指出底和对应高。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三角形的特性与高",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u05-02",
+                  "label": "三角形的稳定性",
+                  "learn": "用边长固定的活动模型比较三角形与四边形的形状变化。",
+                  "canDo": "解释支架为何常用三角形，并说出“边长固定”的条件。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三角形的稳定性",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u05-03",
+                  "label": "距离与三角形三边",
+                  "learn": "把连接两点的线段长称为两点间距离，通过直达与折线路径比较三角形的边。",
+                  "canDo": "指出两点间距离，并用两边之和大于第三边判断小棒能否围成三角形。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "两点间距离与三边关系",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u05-04",
+                  "label": "三角形分类",
+                  "learn": "分别按角或边的特点给三角形分类，理解分类标准不同。",
+                  "canDo": "按指定标准分类，并说明等边与等腰三角形的关系。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三角形的分类",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u05-05",
+                  "label": "三角形内角和",
+                  "learn": "通过测量、拼角等活动探索三个内角和，并用于简单推算。",
+                  "canDo": "已知两个内角时求第三个，能说明使用了180度的内角和。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三角形的内角和",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-circles",
+              "label": "圆与扇形",
+              "children": [
+                {
+                  "id": "math-6a-u05-01",
+                  "label": "认识圆",
+                  "learn": "通过画圆观察圆心、半径、直径及同圆半径相等的特点。",
+                  "canDo": "指出各部分，并用圆规按给定半径画圆。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆的认识",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u05-02",
+                  "label": "圆的对称与图案",
+                  "learn": "利用经过圆心的对称轴以及旋转规律分析或设计圆形图案。",
+                  "canDo": "指出圆的对称特点，并解释一个简单图案的重复方式。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆的对称性与图案设计",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u05-06",
+                  "label": "认识扇形",
+                  "learn": "认识由两条半径和它们之间的一段圆弧围成的扇形。",
+                  "canDo": "辨认扇形并指出圆心角、半径与弧，不把面积公式作为本点要求。",
+                  "flag": "需修订",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "扇形的认识",
+                  "volume": "六年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "math-4b-u05-06",
+              "label": "多边形内角和",
+              "learn": "把简单凸多边形分成三角形，探索其内角和与边数的关系。",
+              "canDo": "画出分割并说明三角形个数，再计算给定多边形的内角和。",
+              "flag": "版本待核",
+              "origin": "tokenmap / bewho",
+              "sourceName": "多边形的内角和",
+              "volume": "四年级 下册"
+            }
+          ]
+        },
+        {
+          "id": "nav-solids",
+          "label": "立体图形",
+          "children": [
+            {
+              "id": "nav-solid-types",
+              "label": "认识立体",
+              "children": [
+                {
+                  "id": "math-1a-u03-01",
+                  "label": "初识长方体与正方体",
+                  "learn": "从盒子、积木等实物中辨认长方体和正方体，感受它们面的形状。",
+                  "canDo": "把混放的两类积木分开，并指出一个判断依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识长方体正方体",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u03-02",
+                  "label": "初识圆柱与球",
+                  "learn": "辨认圆柱和球，观察平面、曲面以及滚动时的不同表现。",
+                  "canDo": "从日常物品中找出两类形状，并说明它们的区别。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识圆柱和球",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-5b-u03-01",
+                  "label": "长方体的面棱顶点",
+                  "learn": "观察长方体的面、棱、顶点以及长宽高，理解对应关系。",
+                  "canDo": "数出各部分，并用长宽高解释相应棱长和面形。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "长方体的特征",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u03-02",
+                  "label": "正方体与长方体的关系",
+                  "learn": "观察正方体各面、各棱的特点，理解它满足长方体的条件。",
+                  "canDo": "用面与棱的特征辨认正方体，并说明它与长方体的包含关系。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "正方体的特征及与长方体关系",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-6b-u03-01",
+                  "label": "认识圆柱",
+                  "learn": "观察圆柱的两个底面、侧面和高，联系侧面展开的形状。",
+                  "canDo": "指出圆柱各部分，并说明展开图中边与圆柱尺寸的对应。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆柱的认识",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u03-04",
+                  "label": "认识圆锥",
+                  "learn": "观察圆锥的底面、顶点和高，注意高的位置。",
+                  "canDo": "指出圆锥的高与底面，并区分高和侧面斜线。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆锥的认识",
+                  "volume": "六年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-solid-compose",
+              "label": "搭建与拼组",
+              "children": [
+                {
+                  "id": "math-1a-u03-03",
+                  "label": "用立体图形拼搭",
+                  "learn": "尝试叠放不同立体，观察哪些接触面更容易使拼搭稳定。",
+                  "canDo": "搭一个能站稳的作品，并说明底部为何这样摆。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "立体图形的拼搭",
+                  "volume": "一年级 上册"
+                },
+                {
+                  "id": "math-1a-u03-04",
+                  "label": "立体图形的拼组",
+                  "learn": "观察多个小立体合在一起时，整体形状和外露的面怎样变化。",
+                  "canDo": "按样图拼出一个简单整体，并说出用了哪些立体。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "立体图形的拼组",
+                  "volume": "一年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-solid-observe",
+              "label": "观察与还原",
+              "children": [
+                {
+                  "id": "math-2a-u05-01",
+                  "label": "从不同位置看物体",
+                  "learn": "认识同一物体从不同观察位置可能呈现不同样子。",
+                  "canDo": "把观察到的图片与人物所处的位置对应起来。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "从不同位置观察物体",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u05-02",
+                  "label": "观察立体的面",
+                  "learn": "从正面、侧面或上面观察简单立体，辨认看到的形状。",
+                  "canDo": "为一个简单立体选择对应的观察图，并说明观察方向。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "观察立体图形",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u05-03",
+                  "label": "从一个面猜立体",
+                  "learn": "根据一个方向看到的形状提出可能的立体，不急于认定唯一答案。",
+                  "canDo": "给同一个观察图找出至少一种合适物体，必要时说明还有别的可能。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "由一个面推立体图形",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-4b-u02-01",
+                  "label": "观察积木组合",
+                  "learn": "从不同方向观察组合几何体，关注被遮挡部分与轮廓。",
+                  "canDo": "将一组积木与正面、左面、上面看到的图形对应。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "从不同位置观察几何体",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u02-02",
+                  "label": "根据视图尝试还原",
+                  "learn": "结合给出的观察图寻找可行摆法，知道条件可能不足以确定唯一形状。",
+                  "canDo": "摆出符合视图的物体，并验证各方向；有多种可能时能举例。",
+                  "flag": "需修订",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "根据视图还原物体",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-5b-u01-01",
+                  "label": "用一个视图摆积木",
+                  "learn": "根据一个方向的轮廓构造可行摆法，认识单个视图的信息有限。",
+                  "canDo": "摆出符合条件的几何体，并尝试找到另一种可行摆法。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "根据一个方向视图摆几何体",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u01-02",
+                  "label": "综合三个方向的视图",
+                  "learn": "同时检查多个方向的轮廓，排除不符合条件的摆法。",
+                  "canDo": "构造并验证可行物体；不能仅因有三个视图就断言唯一。",
+                  "flag": "需修订",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "根据三个方向视图确定几何体",
+                  "volume": "五年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-lines-angles",
+          "label": "线与角",
+          "children": [
+            {
+              "id": "nav-lines",
+              "label": "认识线",
+              "children": [
+                {
+                  "id": "math-2a-u01-04",
+                  "label": "认识线段",
+                  "learn": "认识线段是直的，有两个端点，长度有限。",
+                  "canDo": "从几种线中辨认线段，并准确指出它的两个端点。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识线段",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "studyc-geometry-line",
+                  "label": "认识直线",
+                  "learn": "认识直线没有端点，可以向两个方向无限延伸；图上的线只是示意。",
+                  "canDo": "根据端点与延伸特点辨认直线，并解释不能测量整条直线的长度。",
+                  "flag": "补充草稿",
+                  "origin": "StudyC 自编",
+                  "sourceName": "认识直线",
+                  "volume": "不绑定册次"
+                },
+                {
+                  "id": "studyc-geometry-ray",
+                  "label": "认识射线",
+                  "learn": "认识射线有一个端点，从端点向一个方向无限延伸。",
+                  "canDo": "在图示中辨认射线并指出端点，区分图上截取部分与射线本身。",
+                  "flag": "补充草稿",
+                  "origin": "StudyC 自编",
+                  "sourceName": "认识射线",
+                  "volume": "不绑定册次"
+                },
+                {
+                  "id": "math-4a-u03-01",
+                  "label": "比较三种线",
+                  "learn": "从端点、延伸方向和能否测量长度比较线段、射线、直线。",
+                  "canDo": "对三种线分别说明端点数及延伸特点，解释只有线段有有限长度。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "线段直线射线",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-angles",
+              "label": "认识角",
+              "children": [
+                {
+                  "id": "math-2a-u03-01",
+                  "label": "初步认识角",
+                  "learn": "从物体轮廓中发现角，认识一个顶点和两条边。",
+                  "canDo": "指出图中角的顶点和边，不把边画得长误认为角更大。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "角的初步认识",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u03-02",
+                  "label": "画一个角",
+                  "learn": "从一点出发画两条边，用图示表达一个角。",
+                  "canDo": "画出可辨认的角并标明顶点，知道图上的短线表示角的边。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "画角",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u03-03",
+                  "label": "认识直角",
+                  "learn": "利用三角尺上的直角比较图中的角，辨认直角。",
+                  "canDo": "用顶点和一条边对齐的方法判断一个角是否为直角。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识直角",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u03-04",
+                  "label": "认识锐角与钝角",
+                  "learn": "以直角为参照，区分比直角小的角和比直角大的钝角。",
+                  "canDo": "从给定的角中找出锐角、直角、钝角，并说明比较方法。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识锐角和钝角",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u03-05",
+                  "label": "用三角尺拼角",
+                  "learn": "拼合或重叠三角尺上的角，观察新角的大小。",
+                  "canDo": "摆出一个指定类别的角，并指出参与拼合的角。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用三角尺拼角",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-4a-u03-02",
+                  "label": "角的构成与大小",
+                  "learn": "把角看作从同一点引出的两条射线，理解大小与张开程度有关。",
+                  "canDo": "说明角的大小不随图上边的长短改变，并比较两个角。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "角的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u03-05",
+                  "label": "按大小给角分类",
+                  "learn": "用度数区分锐角、直角、钝角、平角和周角。",
+                  "canDo": "根据角度或图示分类，能正确处理90度、180度等边界。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "角的分类",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-line-relations",
+              "label": "线的位置关系",
+              "children": [
+                {
+                  "id": "math-4a-u05-01",
+                  "label": "认识平行与垂直",
+                  "learn": "在同一平面内比较两条直线，理解平行以及相交成直角的垂直。",
+                  "canDo": "判断或举例说明平行、垂直，并标出垂足或直角。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平行与垂直的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u05-02",
+                  "label": "画垂线",
+                  "learn": "借助三角尺或直尺，经过指定点画一条直线的垂线。",
+                  "canDo": "分别在点在线上、点在线外的情形画出垂线并检查直角。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "画垂线的方法",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u05-03",
+                  "label": "点到直线的距离",
+                  "learn": "比较从一点到直线的不同线段，认识垂直线段最短。",
+                  "canDo": "指出点到直线的垂直线段，并测出相应距离。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "点到直线的距离",
+                  "volume": "四年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-position",
+          "label": "位置与方向",
+          "children": [
+            {
+              "id": "nav-directions",
+              "label": "辨认方向",
+              "children": [
+                {
+                  "id": "math-3b-u01-01",
+                  "label": "认识东南西北",
+                  "learn": "借助已知方向确定其余基本方向。",
+                  "canDo": "在给定朝向情境中正确指出东、南、西、北。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识东南西北",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u01-02",
+                  "label": "地图上的方向",
+                  "learn": "按方向标或通常的地图约定描述图中位置关系。",
+                  "canDo": "先确认方向依据，再说明一个地点在另一个地点的哪一侧。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "地图上的方向",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u01-03",
+                  "label": "认识东北等方向",
+                  "learn": "在四个基本方向之间认识东北、东南、西南、西北。",
+                  "canDo": "结合参照点，用八个方向描述简单位置关系。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识东北西北等",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u01-04",
+                  "label": "读简单路线图",
+                  "learn": "把路线中的行进顺序与方向联系起来。",
+                  "canDo": "根据简图逐段描述路线，或按描述找到目的地。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "看简单路线图",
+                  "volume": "三年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-coordinates",
+              "label": "数对定位",
+              "children": [
+                {
+                  "id": "math-5a-u02-01",
+                  "label": "用数对表示位置",
+                  "learn": "约定列与行的顺序，用两个数确定方格中的位置。",
+                  "canDo": "在说明顺序后，用数对记录指定点的位置。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用数对表示位置",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u02-02",
+                  "label": "按数对找到位置",
+                  "learn": "依据列、行约定把数对还原为方格纸上的点。",
+                  "canDo": "标出给定数对对应的位置，并检查两个数的顺序。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "方格纸上用数对确定位置",
+                  "volume": "五年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-routes",
+              "label": "方向距离与路线",
+              "children": [
+                {
+                  "id": "math-6a-u02-01",
+                  "label": "用方向和距离定位",
+                  "learn": "从参照点出发，联合方向角度和距离确定位置。",
+                  "canDo": "在方向参照明确时，用角度和距离描述一个位置。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用方向和距离确定位置",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u02-02",
+                  "label": "在平面图上标位置",
+                  "learn": "将实际方向和距离转换为平面图上的位置。",
+                  "canDo": "按给定比例和方向画出地点，并核对距离单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "在平面图上标位置",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u02-03",
+                  "label": "描述分段路线",
+                  "learn": "逐段变更参照点，用方向和距离表达完整路线。",
+                  "canDo": "按照行进次序说明每一段，避免一直沿用起点作参照。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "描述简单路线图",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6b-u04-06",
+                  "label": "比例尺与图上距离",
+                  "learn": "理解图上距离与实际距离的比，注意先统一长度单位。",
+                  "canDo": "根据比例尺求图上或实际距离，并解释结果的单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "比例尺",
+                  "volume": "六年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-transforms",
+          "label": "图形的运动",
+          "children": [
+            {
+              "id": "nav-translate",
+              "label": "平移",
+              "children": [
+                {
+                  "id": "math-2b-u03-02",
+                  "label": "初识平移",
+                  "learn": "观察物体沿同一方向移动且朝向不变的运动。",
+                  "canDo": "从生活运动中辨认平移，并描述移动方向。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平移",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-4b-u07-02",
+                  "label": "在方格纸上平移",
+                  "learn": "用方向和距离描述平移，保持对应点移动的一致性。",
+                  "canDo": "按指定方向和格数平移图形，并核对每个顶点。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "图形的平移",
+                  "volume": "四年级 下册"
+                },
+                {
+                  "id": "math-4b-u07-03",
+                  "label": "用平移整理面积与周长",
+                  "learn": "通过移动图形或边界，把复杂问题转化为熟悉图形。",
+                  "canDo": "画出转化前后对应部分，说明哪些长度或面积保持不变。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平移解决面积周长问题",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-rotate",
+              "label": "旋转",
+              "children": [
+                {
+                  "id": "math-2b-u03-03",
+                  "label": "初识旋转",
+                  "learn": "观察物体绕一个固定点或轴转动的运动。",
+                  "canDo": "从生活现象中指出旋转，并说出它围绕哪里转动。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "旋转",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-5b-u05-01",
+                  "label": "旋转的中心方向角度",
+                  "learn": "用旋转中心、方向和角度描述一次旋转。",
+                  "canDo": "完整描述指定旋转，并说明到中心的距离保持不变。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "旋转的含义与三要素",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u05-02",
+                  "label": "画旋转后的图形",
+                  "learn": "跟踪关键顶点绕中心的运动，在方格纸上画出旋转图形。",
+                  "canDo": "按中心、方向和角度作图，再检查对应点到中心的距离。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "在方格纸上画旋转图形",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-symmetry",
+              "label": "轴对称",
+              "children": [
+                {
+                  "id": "math-2b-u03-01",
+                  "label": "初识轴对称",
+                  "learn": "通过对折比较两边能否完全重合，发现轴对称图形。",
+                  "canDo": "用折纸或观察判断一个简单图形是否轴对称。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "轴对称图形",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u03-04",
+                  "label": "对折剪纸",
+                  "learn": "利用折叠与展开的对应关系预测剪出的对称图案。",
+                  "canDo": "先预测剪纸展开后的轮廓，再展开验证。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "解决剪纸问题",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-4b-u07-01",
+                  "label": "轴对称的对应关系",
+                  "learn": "观察对应点到对称轴距离相等，利用这一关系补全图形。",
+                  "canDo": "在方格纸上找对称轴或补画对应部分，并检查对应距离。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "轴对称图形的特征",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-transform-compose",
+              "label": "拼组与缩放",
+              "children": [
+                {
+                  "id": "math-5b-u05-03",
+                  "label": "用运动完成拼组",
+                  "learn": "组合使用平移和旋转，把图形移动到目标位置。",
+                  "canDo": "描述一条可行的拼组步骤，并说明图形形状大小没有改变。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "运用平移旋转解决拼组问题",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-6b-u04-07",
+                  "label": "图形放大与缩小",
+                  "learn": "按同一倍数改变对应长度，观察形状保持而大小变化。",
+                  "canDo": "在方格纸上按指定比缩放图形，并核对对应边。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "图形的放大与缩小",
+                  "volume": "六年级 下册"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topic-measurement",
+      "label": "测量",
+      "children": [
+        {
+          "id": "nav-length",
+          "label": "长度",
+          "children": [
+            {
+              "id": "math-2a-u01-01",
+              "label": "为什么统一长度单位",
+              "learn": "比较不同物品作单位的测量结果，理解共同单位便于交流。",
+              "canDo": "解释同一张桌子为什么可能量出不同的“几拃”。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "统一长度单位",
+              "volume": "二年级 上册"
+            },
+            {
+              "id": "math-2a-u01-02",
+              "label": "认识厘米",
+              "learn": "观察尺上相邻厘米刻度，学习对齐起点、读出长度。",
+              "canDo": "正确量一条短线段；起点不在零刻度时能用两读数之差求长度。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "认识厘米",
+              "volume": "二年级 上册"
+            },
+            {
+              "id": "math-2a-u01-03",
+              "label": "认识米",
+              "learn": "通过实际测量建立一米的长度感，理解米与厘米的关系。",
+              "canDo": "估计并测量一个身边物体，能在米与厘米之间换算。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "认识米",
+              "volume": "二年级 上册"
+            },
+            {
+              "id": "math-2a-u01-05",
+              "label": "选择长度单位",
+              "learn": "根据物体或距离的大小选择适合的长度单位。",
+              "canDo": "为铅笔长、门高等数量选单位，并说出理由。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "选用合适长度单位",
+              "volume": "二年级 上册"
+            },
+            {
+              "id": "math-3a-u03-01",
+              "label": "认识毫米",
+              "learn": "观察厘米间的细刻度，理解毫米适合表示更短的长度。",
+              "canDo": "读出包含毫米的长度，并说明一厘米等于十毫米。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "毫米的认识",
+              "volume": "三年级 上册"
+            },
+            {
+              "id": "math-3a-u03-02",
+              "label": "认识分米",
+              "learn": "通过实物建立一分米的长度感，连接米和厘米。",
+              "canDo": "完成米、分米、厘米之间的简单换算。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "分米的认识",
+              "volume": "三年级 上册"
+            },
+            {
+              "id": "math-3a-u03-03",
+              "label": "认识千米",
+              "learn": "用较长路程感受千米，理解 1 千米等于 1000 米。",
+              "canDo": "为公路或步行路程选择单位，并在千米和米之间换算。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "千米的认识",
+              "volume": "三年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-perimeter",
+          "label": "周长",
+          "children": [
+            {
+              "id": "math-3a-u07-03",
+              "label": "认识周长",
+              "learn": "把封闭图形一周边界的长度理解为周长。",
+              "canDo": "沿边指出一周，并通过测量或相加求一个简单图形的周长。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "周长的认识",
+              "volume": "三年级 上册"
+            },
+            {
+              "id": "math-3a-u07-04",
+              "label": "长方形与正方形周长",
+              "learn": "根据边的对应关系求周长，理解公式中的每一部分。",
+              "canDo": "从长宽或边长求周长，并用逐边相加解释结果。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "长方形和正方形周长计算",
+              "volume": "三年级 上册"
+            },
+            {
+              "id": "math-3a-u07-05",
+              "label": "拼图后的周长",
+              "learn": "比较拼合后哪些边留在外侧、哪些边不再属于周长。",
+              "canDo": "列举给定小图形的几种拼法，比较其外边界长度。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "拼图形与周长最短问题",
+              "volume": "三年级 上册"
+            },
+            {
+              "id": "math-6a-u05-03",
+              "label": "圆的周长与圆周率",
+              "learn": "通过测量比较周长和直径，理解圆周率及周长计算。",
+              "canDo": "由半径或直径求周长，并按题目要求取圆周率近似值。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "圆的周长与圆周率",
+              "volume": "六年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-area",
+          "label": "面积",
+          "children": [
+            {
+              "id": "nav-area-units",
+              "label": "面积意义与单位",
+              "children": [
+                {
+                  "id": "math-3b-u05-01",
+                  "label": "面积表示什么",
+                  "learn": "通过覆盖和比较认识面积是平面图形所占区域的大小。",
+                  "canDo": "区分边界长与区域大，并用相同小方格比较面积。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "面积的意义",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u05-02",
+                  "label": "认识面积单位",
+                  "learn": "用单位正方形建立平方厘米、平方分米、平方米的大小感。",
+                  "canDo": "为常见表面选择面积单位，并解释一个平方单位的形状。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "常用面积单位",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u05-05",
+                  "label": "面积单位换算",
+                  "learn": "用大单位正方形中包含多少小单位正方形理解进率。",
+                  "canDo": "正确进行常用面积单位换算，不沿用长度单位的十进率。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "面积单位间的进率",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-4a-u02-01",
+                  "label": "认识公顷",
+                  "learn": "用边长一百米的正方形建立一公顷的面积表象。",
+                  "canDo": "把公顷换成平方米，并判断它适合描述什么区域。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "公顷的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u02-02",
+                  "label": "认识平方千米",
+                  "learn": "用边长一千米的正方形认识平方千米，连接较大的面积单位。",
+                  "canDo": "完成平方千米、公顷、平方米之间的简单换算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平方千米的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u02-03",
+                  "label": "选择面积单位",
+                  "learn": "根据区域的大小与实际用途选择表示面积的单位。",
+                  "canDo": "为书面、房间、城市等区域选合适单位并作合理性检查。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "面积单位的选择与应用",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-area-formulas",
+              "label": "基本图形的面积",
+              "children": [
+                {
+                  "id": "math-3b-u05-03",
+                  "label": "长方形面积",
+                  "learn": "由按行、列摆单位正方形理解长乘宽的面积计算。",
+                  "canDo": "计算长方形面积，并说明长和宽为何能决定单位方格总数。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "长方形面积计算",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u05-04",
+                  "label": "正方形面积",
+                  "learn": "利用正方形四边等长的特点理解边长乘边长。",
+                  "canDo": "由边长求面积，并把面积与周长的单位分清。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "正方形面积计算",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-5a-u06-01",
+                  "label": "平行四边形面积",
+                  "learn": "把平行四边形剪拼成长方形，理解底乘对应高。",
+                  "canDo": "选对底和高计算面积，并解释剪拼过程中面积保持不变。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "平行四边形的面积",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u06-02",
+                  "label": "三角形面积",
+                  "learn": "把两个相同三角形拼成平行四边形，理解除以二的原因。",
+                  "canDo": "选择一组对应底高求面积，并解释为什么不能漏除以二。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "三角形的面积",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u06-03",
+                  "label": "梯形面积",
+                  "learn": "通过拼合或分割理解上下底之和乘高再除以二。",
+                  "canDo": "找出两底与高计算面积，并说明它们在转化图中的作用。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "梯形的面积",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-6a-u05-04",
+                  "label": "圆的面积",
+                  "learn": "通过分割和重组理解圆面积与半径的关系。",
+                  "canDo": "求给定圆的面积，并说明半径要平方而不是乘二。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆的面积",
+                  "volume": "六年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-area-problems",
+              "label": "组合面积与估测",
+              "children": [
+                {
+                  "id": "math-3b-u05-06",
+                  "label": "铺地砖的面积问题",
+                  "learn": "根据地面和砖的面积关系估算或计算数量，并注意情境限制。",
+                  "canDo": "在整齐铺设且无损耗等给定条件下算砖数，并说明条件。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "解决铺地砖问题",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-5a-u06-04",
+                  "label": "组合图形面积",
+                  "learn": "把组合图形分割或补成已知形状，选择合适的计算路径。",
+                  "canDo": "标出分割方法和所需尺寸，完成面积的加减计算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "组合图形的面积",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u06-05",
+                  "label": "估算不规则面积",
+                  "learn": "利用方格或近似图形估计面积，表达估算范围和依据。",
+                  "canDo": "给出有依据的近似面积，并说明结果为何不是精确值。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "不规则图形面积估算",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-6a-u05-05",
+                  "label": "圆环与含圆组合面积",
+                  "learn": "通过大面积减小面积或分块，处理圆环和简单含圆图形。",
+                  "canDo": "选对内外半径计算面积，并在图中指出加减的部分。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆环与组合图形面积",
+                  "volume": "六年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-volume",
+          "label": "立体测量",
+          "children": [
+            {
+              "id": "nav-volume-units",
+              "label": "体积容积与单位",
+              "children": [
+                {
+                  "id": "math-5b-u03-04",
+                  "label": "体积与体积单位",
+                  "learn": "通过占空间和堆单位小正方体认识体积及立方单位。",
+                  "canDo": "区分面积与体积，并选择适合的立方单位表示物体大小。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "体积和体积单位",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u03-06",
+                  "label": "体积单位换算",
+                  "learn": "由大正方体包含的小正方体个数理解相邻体积单位进率。",
+                  "canDo": "完成常用体积单位换算，避免误用长度或面积的进率。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "体积单位间的进率",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u03-07",
+                  "label": "容积与升、毫升",
+                  "learn": "把容积理解为容器内部可容纳的体积，联系升、毫升与立方单位。",
+                  "canDo": "区分外部体积与内部容积，并完成常用单位换算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "容积和容积单位",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-volume-formulas",
+              "label": "计算与测量体积",
+              "children": [
+                {
+                  "id": "math-5b-u03-05",
+                  "label": "长方体与正方体体积",
+                  "learn": "根据每层小正方体个数和层数理解长乘宽乘高。",
+                  "canDo": "用统一长度单位计算体积，或由体积和部分尺寸求未知尺寸。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "长方体正方体体积公式",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u03-08",
+                  "label": "测不规则物体体积",
+                  "learn": "利用排水或转化方法测量不便直接套公式的物体体积。",
+                  "canDo": "在适合浸没且不溶解的物体情境下，用液面变化计算体积。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "不规则物体的体积",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-6b-u03-03",
+                  "label": "圆柱体积",
+                  "learn": "联系底面积乘高理解圆柱所占空间的大小。",
+                  "canDo": "由底面半径或直径及高求体积，保持单位一致。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆柱的体积",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u03-05",
+                  "label": "圆锥体积",
+                  "learn": "通过等底等高的圆柱圆锥容积实验理解三分之一关系。",
+                  "canDo": "说明等底等高条件，并用底面积乘高除以三求体积。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆锥的体积",
+                  "volume": "六年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-surface-area",
+              "label": "表面积",
+              "children": [
+                {
+                  "id": "math-5b-u03-03",
+                  "label": "长方体与正方体表面积",
+                  "learn": "把表面积理解为外表各面的面积和，结合展开图计算。",
+                  "canDo": "按实际暴露的面计算表面积，并说明哪些面需要计入。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "表面积的意义和计算",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-6b-u03-02",
+                  "label": "圆柱表面积",
+                  "learn": "把底面积与展开的侧面积组合，理解侧面积中的底面周长乘高。",
+                  "canDo": "按有盖、无盖等实际条件选择需要计算的面。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "圆柱的表面积",
+                  "volume": "六年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-angle-measure",
+          "label": "角度",
+          "children": [
+            {
+              "id": "math-4a-u03-03",
+              "label": "度与量角器",
+              "learn": "认识角的单位“度”，观察量角器的中心、零刻度线和刻度方向。",
+              "canDo": "指出量角器的关键位置，说明量角需要怎样对齐。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "角的度量单位与量角器",
+              "volume": "四年级 上册"
+            },
+            {
+              "id": "math-4a-u03-04",
+              "label": "用量角器量角",
+              "learn": "把顶点、角的一边与量角器对应位置对齐，选择正确刻度读数。",
+              "canDo": "测量给定角，并用角的大致类别检查内外圈是否读反。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "用量角器量角",
+              "volume": "四年级 上册"
+            },
+            {
+              "id": "math-4a-u03-06",
+              "label": "画指定度数的角",
+              "learn": "确定顶点和一条边，再用量角器标点并画出另一条边。",
+              "canDo": "画出给定度数的角，并用量角器复核。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "用量角器画角",
+              "volume": "四年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-time",
+          "label": "时间",
+          "children": [
+            {
+              "id": "nav-clock",
+              "label": "时分秒与钟面",
+              "children": [
+                {
+                  "id": "math-2a-u07-01",
+                  "label": "认识时与分",
+                  "learn": "认识钟面上的时针和分针，理解一小时等于六十分。",
+                  "canDo": "辨认两根针的作用，并用钟面说明时和分的关系。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识时和分",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-2a-u07-02",
+                  "label": "读几时几分",
+                  "learn": "结合时针位置和分针刻度读取钟面时刻。",
+                  "canDo": "准确读出整五分钟及常见非整时钟面，并用文字或数字表示。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识几时几分",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-3a-u01-01",
+                  "label": "认识秒",
+                  "learn": "借助钟表和短活动感受秒，认识秒针的移动。",
+                  "canDo": "选用秒描述短时间活动，并读出简单计时结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "秒的认识",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3a-u01-02",
+                  "label": "分与秒的换算",
+                  "learn": "理解一分钟等于六十秒，联系钟面完成换算。",
+                  "canDo": "把分秒表示的时间换为秒，或反向写成分和秒。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "分与秒的关系",
+                  "volume": "三年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-calendar",
+              "label": "日历与计时法",
+              "children": [
+                {
+                  "id": "math-3b-u06-01",
+                  "label": "认识大月与小月",
+                  "learn": "认识月份与天数，发现大月、小月和二月的区别。",
+                  "canDo": "查日历判断指定月份天数，能单独说明二月。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识大月小月",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u06-02",
+                  "label": "认识平年与闰年",
+                  "learn": "比较平年闰年的全年天数和二月天数，理解常用判断规则。",
+                  "canDo": "判断一个给定公历年份是否为闰年，并注意整百年份规则。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识平年闰年",
+                  "volume": "三年级 下册"
+                },
+                {
+                  "id": "math-3b-u06-03",
+                  "label": "24时计时法",
+                  "learn": "把一天中的时刻用0时到24时的方式表达。",
+                  "canDo": "在普通计时法和24时计时法之间换写常见时刻。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "24时计时法",
+                  "volume": "三年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-duration",
+              "label": "时间推算",
+              "children": [
+                {
+                  "id": "math-2a-u07-03",
+                  "label": "根据事件推算时刻",
+                  "learn": "结合活动先后及钟面，判断事件可能发生的时间。",
+                  "canDo": "用前后事件的时间限制，选出符合情境的时刻。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "推算事件时间",
+                  "volume": "二年级 上册"
+                },
+                {
+                  "id": "math-3a-u01-03",
+                  "label": "经过了几分几秒",
+                  "learn": "根据开始和结束时刻计算一段较短的时间。",
+                  "canDo": "用钟面或时间线算出经过时间，区分时刻与时长。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "计算经过时间",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-3b-u06-04",
+                  "label": "跨时段的经过时间",
+                  "learn": "利用时间线拆分跨中午或跨日的时间段。",
+                  "canDo": "根据明确的开始与结束日期时刻，算出活动持续时间。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "计算经过时间",
+                  "volume": "三年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-everyday-measures",
+          "label": "生活中的计量",
+          "children": [
+            {
+              "id": "nav-mass",
+              "label": "质量",
+              "children": [
+                {
+                  "id": "math-2b-u08-01",
+                  "label": "认识克",
+                  "learn": "借助小物品和秤建立一克及若干克的质量感。",
+                  "canDo": "为较轻物品选择克作单位，并正确读取简单称量结果。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识克",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u08-02",
+                  "label": "认识千克",
+                  "learn": "建立一千克的质量感，理解千克和克之间的关系。",
+                  "canDo": "选择合适单位表示物品质量，并进行简单换算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识千克",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-2b-u08-03",
+                  "label": "称量与估计",
+                  "learn": "先估计物体质量，再使用秤称量并比较估计与结果。",
+                  "canDo": "按秤的刻度读数，解释估计偏大还是偏小。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "解决称物问题",
+                  "volume": "二年级 下册"
+                },
+                {
+                  "id": "math-3a-u03-04",
+                  "label": "认识吨",
+                  "learn": "借助较重物体认识吨，理解吨与千克的关系。",
+                  "canDo": "为大型物品质量选单位，并用一吨等于一千千克进行换算。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "吨的认识",
+                  "volume": "三年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-money",
+              "label": "钱币与金额",
+              "children": [
+                {
+                  "id": "math-1b-u07-01",
+                  "label": "认识元、角、分",
+                  "learn": "辨认常见人民币面额，理解元、角、分表示钱的多少。",
+                  "canDo": "读出常见金额，并用合适的币值表示一个小额价钱。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "认识人民币及单位",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u07-02",
+                  "label": "元角分换算",
+                  "learn": "理解一元等于十角、一角等于十分，并用换币情境表示。",
+                  "canDo": "把给定的元角分金额换成指定单位，说明换算依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "人民币单位间的换算",
+                  "volume": "一年级 下册"
+                },
+                {
+                  "id": "math-1b-u07-03",
+                  "label": "付款与找零",
+                  "learn": "根据价格、付款金额和找零之间的关系进行简单计算。",
+                  "canDo": "算出一次小额购物应付或应找的钱，并检查是否合理。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "简单购物中的计算",
+                  "volume": "一年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-temperature",
+              "label": "温度与正负数",
+              "children": [
+                {
+                  "id": "math-6b-u01-01",
+                  "label": "温度中的正负数",
+                  "learn": "在零上零下等相反意义的情境中理解正数、负数和零。",
+                  "canDo": "说明正数大于零、负数小于零，并解释零既非正数也非负数。",
+                  "flag": "需修订",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "正负数的意义",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u01-02",
+                  "label": "读写正负数",
+                  "learn": "用正负号和数表示带方向或基准的数量。",
+                  "canDo": "读写温度、海拔等情境中的正负数，并说明符号的意义。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "正负数的读写",
+                  "volume": "六年级 下册"
+                },
+                {
+                  "id": "math-6b-u01-03",
+                  "label": "在直线上表示正负数",
+                  "learn": "确定零点、正方向和单位长度，把正负数放到直线上。",
+                  "canDo": "标出简单正负数，并通过位置比较大小。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "在直线上表示数",
+                  "volume": "六年级 下册"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topic-data",
+      "label": "数据与可能性",
+      "children": [
+        {
+          "id": "nav-data-collect",
+          "label": "收集与分类",
+          "children": [
+            {
+              "id": "studyc-classify",
+              "label": "分类与分类标准",
+              "learn": "按一个明确且一致的标准把对象分类；改变标准可能得到不同的分类结果。",
+              "canDo": "用两种不同标准给同一组物品分类，并说清每次采用的标准。",
+              "flag": "补充草稿",
+              "origin": "StudyC 自编",
+              "sourceName": "分类与分类标准",
+              "volume": "不绑定册次"
+            },
+            {
+              "id": "math-2b-u01-01",
+              "label": "收集数据",
+              "learn": "围绕一个明确问题确定记录对象，用一致的方法收集数据。",
+              "canDo": "调查一组人的选择，逐一记录，并检查是否遗漏或重复记录。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "简单的数据收集",
+              "volume": "二年级 下册"
+            },
+            {
+              "id": "math-2b-u01-03",
+              "label": "用正字记录",
+              "learn": "按次记录观察结果，每写满一个“正”字表示记录了五次。",
+              "canDo": "把逐次出现的结果记成正字，统计总数并与原记录核对。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "用正字记录数据",
+              "volume": "二年级 下册"
+            }
+          ]
+        },
+        {
+          "id": "nav-data-tables",
+          "label": "统计表",
+          "children": [
+            {
+              "id": "math-2b-u01-02",
+              "label": "认识简单统计表",
+              "learn": "统计表用类别和数量整理数据，表头说明每一行、每一列记录什么。",
+              "canDo": "从简单统计表中找出指定类别的数量，并比较哪类更多。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "认识简单统计表",
+              "volume": "二年级 下册"
+            },
+            {
+              "id": "math-3b-u03-01",
+              "label": "认识复式统计表",
+              "learn": "把结构相同的简单表合并，利用行列同时表达两个分类条件。",
+              "canDo": "根据行标题和列标题共同定位一个数据，解释它代表什么。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "认识复式统计表",
+              "volume": "三年级 下册"
+            },
+            {
+              "id": "math-3b-u03-02",
+              "label": "整理与分析复式表",
+              "learn": "在统一分类标准下填写复式表，横向或纵向比较对应数据。",
+              "canDo": "将原始记录填入复式表，核对合计，并回答一个有依据的比较问题。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "填写并分析复式统计表",
+              "volume": "三年级 下册"
+            }
+          ]
+        },
+        {
+          "id": "nav-data-charts",
+          "label": "统计图",
+          "children": [
+            {
+              "id": "nav-data-bar",
+              "label": "条形统计图",
+              "children": [
+                {
+                  "id": "math-4a-u07-01",
+                  "label": "认识条形统计图",
+                  "learn": "条形的长度表示数量；横纵轴和单位说明图中数据的含义。",
+                  "canDo": "读出指定条形的数量，比较不同类别，并说出比较依据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "条形统计图的认识",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u07-02",
+                  "label": "读懂统计图刻度",
+                  "learn": "统计图的一格可以表示多个单位，读图时要先确认刻度。",
+                  "canDo": "在一格代表两个或五个单位的图中准确读数，并解释为何不能直接数格子。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "一格表示多个单位",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u07-03",
+                  "label": "绘制条形统计图",
+                  "learn": "选择一致的刻度，把各类别的数据画成对应长度的条形。",
+                  "canDo": "根据一张数据表绘制条形图，写清单位，并提出一个图能回答的问题。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "绘制与分析条形统计图",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4b-u08-03",
+                  "label": "复式条形统计图",
+                  "learn": "用同一套刻度并列呈现多组同类数据，借助图例区分各组。",
+                  "canDo": "读懂图例，比较同一类别中两组数量，并核对比较采用的单位。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "复式条形统计图",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-data-line",
+              "label": "折线统计图",
+              "children": [
+                {
+                  "id": "math-5b-u07-01",
+                  "label": "认识折线统计图",
+                  "learn": "用点表示不同时刻的数据，连接相邻点表现数量的变化过程。",
+                  "canDo": "读出各时刻数据，并用上升、下降或不变描述相邻阶段的变化。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "单式折线统计图",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u07-02",
+                  "label": "绘制折线统计图",
+                  "learn": "依据横纵轴刻度准确描点，按时间或规定顺序连接数据点。",
+                  "canDo": "将连续时段的数据画成折线图，检查刻度、坐标和连接顺序。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "绘制折线统计图",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u07-03",
+                  "label": "复式折线统计图",
+                  "learn": "在相同坐标和刻度中呈现多组变化过程，用图例区分各条折线。",
+                  "canDo": "比较同一时刻的两组数据，以及同一组数据在不同阶段的变化。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "复式折线统计图",
+                  "volume": "五年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-data-whole",
+              "label": "整体与图表选择",
+              "children": [
+                {
+                  "id": "math-6a-u07-01",
+                  "label": "认识扇形统计图",
+                  "learn": "把总量看作一个整体，用扇形的大小表示各部分所占比例。",
+                  "canDo": "读出图中各部分的占比，并区分部分数量与部分占整体的比例。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "扇形统计图的认识",
+                  "volume": "六年级 上册"
+                },
+                {
+                  "id": "math-6a-u07-02",
+                  "label": "选择合适的统计图",
+                  "learn": "条形图便于比较数量，折线图便于观察变化，扇形图便于观察部分与整体。",
+                  "canDo": "根据要回答的问题选择图形，并说明为什么这种图更便于表达数据。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "选择合适的统计图",
+                  "volume": "六年级 上册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-data-average",
+          "label": "平均数",
+          "children": [
+            {
+              "id": "math-4b-u08-01",
+              "label": "理解并求平均数",
+              "learn": "平均数表示把一组数量均匀分配后的每份数量，可用总量除以份数求得。",
+              "canDo": "用移多补少或总量除以份数求平均数，并解释它不一定是某个真实个体的数值。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "平均数的意义与求法",
+              "volume": "四年级 下册"
+            },
+            {
+              "id": "math-4b-u08-02",
+              "label": "用平均数比较",
+              "learn": "平均数能概括一组数据，但比较时要注意每组对象和统计条件是否相同。",
+              "canDo": "用平均数比较两组数据，同时指出平均数不能说明每个人都相同。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "平均数的应用",
+              "volume": "四年级 下册"
+            }
+          ]
+        },
+        {
+          "id": "nav-data-chance",
+          "label": "可能性",
+          "children": [
+            {
+              "id": "math-5a-u04-01",
+              "label": "确定与不确定",
+              "learn": "有些结果一定发生或不可能发生，有些结果在发生前不能确定。",
+              "canDo": "根据情境分别举出一定、不可能和可能发生的结果，并给出理由。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "确定与不确定事件",
+              "volume": "五年级 上册"
+            },
+            {
+              "id": "math-5a-u04-02",
+              "label": "比较可能性",
+              "learn": "在每个对象被抽到机会相同的条件下，可以通过对应对象的数量比较结果的可能性。",
+              "canDo": "在公平抽取的例子中比较两种结果哪种更可能，并说明使用了什么条件。",
+              "flag": "需修订",
+              "origin": "tokenmap / bewho",
+              "sourceName": "可能性的大小",
+              "volume": "五年级 上册"
+            },
+            {
+              "id": "math-5a-u04-03",
+              "label": "从数据观察可能性",
+              "learn": "重复试验的数据可以帮助观察随机结果，但少量记录不保证反映稳定规律。",
+              "canDo": "整理多次试验的结果，作出有依据的推测，并承认下一次结果仍不确定。",
+              "flag": "参考节点",
+              "origin": "tokenmap / bewho",
+              "sourceName": "根据数据推测可能性",
+              "volume": "五年级 上册"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topic-reasoning",
+      "label": "规律与推理",
+      "children": [
+        {
+          "id": "nav-reason-enumerate",
+          "label": "有序枚举",
+          "children": [
+            {
+              "id": "math-2a-u08-01",
+              "label": "简单排列",
+              "learn": "排列中顺序不同会得到不同结果；固定一个位置，再依次更换另一个位置。",
+              "canDo": "把少量不同数字排成符合要求的数，并有顺序地列出全部结果。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "简单排列",
+              "volume": "二年级 上册"
+            },
+            {
+              "id": "math-2a-u08-02",
+              "label": "简单组合",
+              "learn": "有些选择只看选中了谁，不区分先后；交换顺序不能再算一次。",
+              "canDo": "从三个不同物品中任选两个，列出所有选择且不重复计数。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "简单组合",
+              "volume": "二年级 上册"
+            },
+            {
+              "id": "math-3b-u08-01",
+              "label": "有顺序地排列",
+              "learn": "位置增多时，仍可通过先固定一个位置、再安排其余位置来系统枚举。",
+              "canDo": "列出三个不同对象的排列，并用固定首位的方法说明没有遗漏。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "稍复杂的排列",
+              "volume": "三年级 下册"
+            },
+            {
+              "id": "math-3b-u08-02",
+              "label": "两类事物搭配",
+              "learn": "每一类各选一个组成一套，固定其中一类后与另一类逐一配对。",
+              "canDo": "用连线或列表找出两类物品的全部搭配，并核对数量。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "两类事物的搭配",
+              "volume": "三年级 下册"
+            },
+            {
+              "id": "math-3b-u08-03",
+              "label": "比赛场次与配对",
+              "learn": "两两配对通常不区分先后；甲与乙和乙与甲属于同一对。",
+              "canDo": "有序列出少量队伍的单循环比赛，并避免一场比赛被计算两次。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "比赛场次等组合",
+              "volume": "三年级 下册"
+            },
+            {
+              "id": "studyc-count-segments",
+              "label": "有序数线段",
+              "learn": "在同一直线上有多个标记点时，可固定一个端点，再依次选择另一个端点，避免漏数或重复。",
+              "canDo": "从少量标记点开始，逐条标出线段，并解释自己的计数顺序。",
+              "flag": "拓展草稿",
+              "origin": "StudyC 自编",
+              "sourceName": "有序数线段",
+              "volume": "不绑定册次"
+            }
+          ]
+        },
+        {
+          "id": "nav-reason-conditions",
+          "label": "条件与分类推理",
+          "children": [
+            {
+              "id": "math-2b-u09-01",
+              "label": "根据条件推理",
+              "learn": "将已知条件逐条整理，通过排除矛盾的情况缩小可能范围。",
+              "canDo": "利用几条条件确定人物与物品的对应关系，并说明排除的理由。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "简单逻辑推理",
+              "volume": "二年级 下册"
+            },
+            {
+              "id": "math-2b-u09-02",
+              "label": "方格填数推理",
+              "learn": "根据每行、每列或题目给出的限制，逐步确定空格中能填的数。",
+              "canDo": "先找可能数最少的空格，填数后检查是否符合全部条件。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "方格填数推理",
+              "volume": "二年级 下册"
+            },
+            {
+              "id": "math-3a-u09-01",
+              "label": "用重叠图分类",
+              "learn": "两个集合重叠的部分表示同时属于两类的对象。",
+              "canDo": "把对象放进恰当区域，并说清只属于一类和同时属于两类的区别。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "集合思想初步（韦恩图）",
+              "volume": "三年级 上册"
+            },
+            {
+              "id": "math-3a-u09-02",
+              "label": "处理重复计数",
+              "learn": "合并两类对象时，重叠部分在两类数量中被重复计算了一次。",
+              "canDo": "借助重叠图求两类对象的总数，并指出应减去的重复部分。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "用集合思想解决问题",
+              "volume": "三年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-reason-patterns",
+          "label": "数与形的规律",
+          "children": [
+            {
+              "id": "math-6a-u08-01",
+              "label": "方阵中的奇数规律",
+              "learn": "给正方形点阵逐层增加点，可以直观看到相邻方阵之间增加的奇数个点。",
+              "canDo": "画出前几个方阵，记录每层增加的数量，并用图解释所发现的规律。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "正方形数与连续奇数和",
+              "volume": "六年级 上册"
+            },
+            {
+              "id": "math-6a-u08-03",
+              "label": "用图理解数的规律",
+              "learn": "把数或算式表示为有规则的图形，利用图形结构解释数量变化。",
+              "canDo": "为一个简单数列画出对应图形，说明规则，并据此预测下一项。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "图形规律与数形结合",
+              "volume": "六年级 上册"
+            }
+          ]
+        },
+        {
+          "id": "nav-reason-strategies",
+          "label": "问题解决策略",
+          "children": [
+            {
+              "id": "nav-reason-record",
+              "label": "列表与假设",
+              "children": [
+                {
+                  "id": "math-3a-u03-05",
+                  "label": "用列表整理问题",
+                  "learn": "把变化的数量和对应结果排成表，便于比较和检查条件。",
+                  "canDo": "按一个量的变化顺序列表，找到符合题意的方案。",
+                  "flag": "参考节点",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "用列表法解决问题",
+                  "volume": "三年级 上册"
+                },
+                {
+                  "id": "math-4b-u09-01",
+                  "label": "鸡兔同笼的假设法",
+                  "learn": "在每种对象具有固定特征的条件下，先作假设，再利用差量调整数量。",
+                  "canDo": "用列表或假设法求解小规模问题，并将结果代回全部条件检查。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "鸡兔同笼问题",
+                  "volume": "四年级 下册"
+                }
+              ]
+            },
+            {
+              "id": "nav-reason-schedule",
+              "label": "安排与选择",
+              "children": [
+                {
+                  "id": "math-4a-u08-01",
+                  "label": "合理安排时间",
+                  "learn": "区分必须先后完成和可以同时进行的任务，在约束下安排顺序。",
+                  "canDo": "画出任务时间线，解释哪些步骤能同时进行，并计算完成所需时间。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "合理安排时间",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u08-02",
+                  "label": "烙饼中的安排",
+                  "learn": "在锅的容量、每面用时和两面都要完成的条件下安排批次。",
+                  "canDo": "用图或表写出一个可行方案，并说明每一时段锅内空间怎样使用。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "烙饼问题策略",
+                  "volume": "四年级 上册"
+                },
+                {
+                  "id": "math-4a-u08-03",
+                  "label": "比较对阵策略",
+                  "learn": "对阵结果取决于配对方式，需要把各场结果放在整个方案中比较。",
+                  "canDo": "在已知强弱关系的情境中比较几种配对方案，并说明各自结果。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "田忌赛马策略",
+                  "volume": "四年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-reason-intervals",
+              "label": "间隔与数量",
+              "children": [
+                {
+                  "id": "math-5a-u07-01",
+                  "label": "开放路线中的间隔",
+                  "learn": "在线段形路线中，端点是否设置对象会改变对象个数与间隔数的关系。",
+                  "canDo": "先画图标明两端条件，再确定对象个数与相邻间隔数。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "不封闭路线植树问题",
+                  "volume": "五年级 上册"
+                },
+                {
+                  "id": "math-5a-u07-02",
+                  "label": "封闭路线中的间隔",
+                  "learn": "围成一圈、相邻对象之间都计一个间隔时，对象个数与间隔数相等。",
+                  "canDo": "在封闭路线图上标出对象和间隔，说明为何不能照搬两端都设点的规则。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "封闭路线植树问题",
+                  "volume": "五年级 上册"
+                }
+              ]
+            },
+            {
+              "id": "nav-reason-weigh",
+              "label": "称量与信息",
+              "children": [
+                {
+                  "id": "math-5b-u08-01",
+                  "label": "用天平缩小范围",
+                  "learn": "在次品个数和偏重或偏轻条件已知时，根据天平结果排除不可能的对象。",
+                  "canDo": "写明问题假设，设计一次称量，并解释平衡和倾斜各能排除哪些对象。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "天平找次品的基本方法",
+                  "volume": "五年级 下册"
+                },
+                {
+                  "id": "math-5b-u08-02",
+                  "label": "比较找次品方案",
+                  "learn": "比较称量方案时，要检查每种可能结果留下多少候选对象，并考虑最坏情况。",
+                  "canDo": "在给定且明确的次品条件下比较两个方案，说明哪个最坏情况下需要的称量更少。",
+                  "flag": "拓展参考",
+                  "origin": "tokenmap / bewho",
+                  "sourceName": "找次品的最优策略",
+                  "volume": "五年级 下册"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nav-reason-distribute",
+          "label": "分配中的必然结果",
+          "children": [
+            {
+              "id": "math-6b-u05-01",
+              "label": "分配中的必然结果",
+              "learn": "把物品放进若干抽屉，物品比抽屉多时，至少有一个抽屉不止一个物品。",
+              "canDo": "用摆放或画图解释简单分配中的必然结果，并区分“至少”与“每个”。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "鸽巢原理基础",
+              "volume": "六年级 下册"
+            },
+            {
+              "id": "math-6b-u05-02",
+              "label": "分配数量的保证下限",
+              "learn": "将物品数除以抽屉数：整除时至少有一个抽屉达到商；有余数时至少达到商加一。",
+              "canDo": "分别用整除和有余数的例子找出保证下限，并构造尽量均匀的分配来检查。",
+              "flag": "需修订",
+              "origin": "tokenmap / bewho",
+              "sourceName": "鸽巢原理一般形式",
+              "volume": "六年级 下册"
+            },
+            {
+              "id": "math-6b-u05-03",
+              "label": "反推所需物品数",
+              "learn": "若要保证某个抽屉至少有指定数量，可先考虑每个抽屉都比要求少一个时最多放多少。",
+              "canDo": "通过先构造尚未达到要求的分配，再增加一个物品，解释为什么此时一定达到要求。",
+              "flag": "拓展参考",
+              "origin": "tokenmap / bewho",
+              "sourceName": "鸽巢原理逆向应用",
+              "volume": "六年级 下册"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "source": "https://github.com/bewho/China-K12-knowledge-taxonomy"
+}

@@ -77,6 +77,8 @@ describe("server-controlled Letta routing switch", () => {
       expect(runtime.store.usesLettaChat()).toBe(true);
       expect(runtime.provider!.config).toEqual(direct.config);
       expect(runtime.provider!.supports!(lettaProviderConfig())).toBe(true);
+      expect(runtime.teachingEnabled).toBe(false);
+      expect(runtime.provider!.supports!(lettaProviderConfig("letta-teaching-v1"))).toBe(true);
       expect(runtime.provider!.supports!(direct.config)).toBe(true);
       expect(
         runtime.provider!.supports!({
@@ -113,6 +115,15 @@ describe("server-controlled Letta routing switch", () => {
   it("rejects invalid switch values and cannot start an embedded gateway while disabled", async () => {
     const db = await openTestDb();
     try {
+      for (const env of [
+        { STUDYC_TEACHING_ENABLED: "true" },
+        { STUDYC_TEACHING_ENABLED: "true", STUDYC_LETTA_ENABLED: "false" },
+      ]) {
+        await expect(createGenerationRuntime(db, primary(), DEFAULT_GENERATION_POLICY,
+          new GenerationCallLedger(db), env)).rejects.toThrow("Teaching requires");
+      }
+      await expect(createGenerationRuntime(db, primary(), DEFAULT_GENERATION_POLICY,
+        new GenerationCallLedger(db), { STUDYC_TEACHING_ENABLED: "yes" })).rejects.toThrow("switch");
       await expect(
         createGenerationRuntime(
           db,
@@ -153,5 +164,21 @@ describe("server-controlled Letta routing switch", () => {
     } finally {
       await db.close();
     }
+  });
+  it("admits new teaching only under the explicit switch without calling a manager or model", async () => {
+    const db = await openTestDb(), dir = await mkdtemp(join(tmpdir(), "studyc-teaching-config-")),
+      file = join(dir, "key.json");
+    await writeFile(file, JSON.stringify({ MANAGER_AUTH_KEY: randomBytes(32).toString("base64url") }), { mode: 0o600 });
+    try {
+      const runtime = await createGenerationRuntime(db, primary(), DEFAULT_GENERATION_POLICY,
+        new GenerationCallLedger(db), { STUDYC_LETTA_ENABLED: "true", STUDYC_TEACHING_ENABLED: "true",
+          STUDYC_LETTA_MANAGER_SECRETS_FILE: file }, { startGateway: false });
+      expect(runtime.teachingEnabled).toBe(true);
+      expect(runtime.provider!.supports!(lettaProviderConfig("letta-teaching-v1"))).toBe(true);
+      expect(runtime.provider!.supports!(lettaProviderConfig())).toBe(true);
+      expect(await db.query("SELECT * FROM study_letta_runtimes")).toHaveLength(0);
+      expect(await db.query("SELECT * FROM study_ai_calls")).toHaveLength(0);
+      await runtime.close();
+    } finally { await db.close(); await rm(dir, { recursive: true, force: true }); }
   });
 });

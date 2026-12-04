@@ -7,6 +7,7 @@ import WorkspaceAssistant from "./trial/WorkspaceAssistant";
 import FocusTimer from "./trial/FocusTimer";
 import ToolBoundary from "./trial/ToolBoundary";
 import {parseSlimRoute, isSlimPage} from '../slim/routes';
+import {lessonSelection} from '../slim/lesson-route';
 import {UploadDialog} from '../slim/Dialogs';
 import SlimPlans from '../slim/SlimPlans';
 import {
@@ -53,10 +54,12 @@ import {
   Upload,
   AppWindow,
   GraduationCap,
+  ContactRound,
   Headphones,
   Highlighter,
   Mic,
   Puzzle,
+  Store,
   Video,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
@@ -78,6 +81,11 @@ import "./library/library.css";
 import "./trial/five-pages.css";
 
 const LearnerCardDialog = lazy(() => import('../slim/LearnerCardDialog'));
+const LearnerCardPage = lazy(() => import('../slim/LearnerCardPage'));
+const CourseMarket = lazy(() => import('../slim/CourseMarket'));
+const CourseClassroom = lazy(() => import('../slim/CourseClassroom'));
+const CourseAiChat = lazy(() => import('../slim/CourseAiChat'));
+const CourseEntry = lazy(() => import('../slim/CourseEntry'));
 const LearningProfileDialog = lazy(() => import('../slim/LearningProfileDialog'));
 const ImportPanel = lazy(() => import('./import/ImportPanel'));
 const CopyPanel = lazy(() => import('./copy/CopyPanel'));
@@ -380,7 +388,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   useEffect(() => { setAssistantDraft(null); }, [auth.user?.id]);
   useEffect(() => {
     const title =
-      route.kind === 'experience' ? route.title : route.kind === 'review-center' ? '复习中心' : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
+      route.kind === 'learner' ? '孩子学习卡' : route.kind === 'market' ? '课程市场' : route.kind === 'classrooms' ? '我的课程' : route.kind === 'classroom' ? '课堂' : route.kind === 'experience' ? route.title : route.kind === 'review-center' ? '复习中心' : route.kind === "home" ? "首页" : route.kind === "materials" ? "资料" : route.kind === "material" ? "笔记" : route.kind === "import"
         ? "导入旧文本资料"
         : route.kind === "copy"
           ? "复制学习内容"
@@ -441,6 +449,11 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   };
   const globalLinks = [
     { path: "/platform", title: "首页", kind: "home", Icon: Home },
+    ...(slim ? [
+      {path: '/platform/learner', title: '孩子学习卡', kind: 'learner', Icon: ContactRound},
+      {path: '/platform/market', title: '市场', kind: 'market', Icon: Store},
+      {path: '/platform/courses', title: '我的课程', kind: 'classrooms', Icon: BookOpen},
+    ] : []),
     {
       path: "/platform/studysets",
       title: "我的学习集",
@@ -471,7 +484,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   ];
   const tools = [
     { suffix: "", title: "学习集概览", kind: "set", Icon: BookOpen },
-    { suffix: "study-plan", title: "学习计划", kind: "plans", Icon: Route },
+    { suffix: "study-plan", title: slim ? "课程与计划" : "学习计划", kind: "plans", Icon: Route },
     { suffix: "chat/new", title: "问问小C", kind: "chat", Icon: MessageCircle },
     { suffix: "flashcards", title: "闪卡", kind: "flashcards", Icon: Layers },
     {
@@ -506,13 +519,19 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
         "local-data": "导入与本机数据",
         material: "文本资料",
         materials: "资料",
+        learner: "孩子学习卡",
+        market: "市场",
+        classrooms: "我的课程",
+        classroom: "课堂",
       } as Record<string, string>
     )[route.kind];
   const changed = () => {
     sets.reload();
     setLibraryRevision((v) => v + 1);
   };
-  const canShowAssistant = !!setId && ['set','materials','material','flashcards','quizzes','mistakes','notes','plans','experience'].includes(route.kind) && !(route.kind==='experience'&&(route.tool==='tutor'||route.tool==='app'&&['build','app'].includes(new URLSearchParams(path.split('?')[1]).get('view')??''))) && !!currentSet.data;
+  const classroomRoute = slim && route.kind === 'plans' ? lessonSelection(path, setId) : null;
+  const isLessonFocus = route.kind === 'classroom' || classroomRoute?.kind === 'setup' || (classroomRoute?.kind === 'session' && classroomRoute.view === 'classroom');
+  const canShowAssistant = !isLessonFocus && !!setId && ['set','materials','material','flashcards','quizzes','mistakes','notes','plans','experience'].includes(route.kind) && !(route.kind==='experience'&&(route.tool==='tutor'||route.tool==='app'&&['build','app'].includes(new URLSearchParams(path.split('?')[1]).get('view')??''))) && !!currentSet.data;
   const closeAssistant = useCallback(() => {
     if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(false);
     else setAssistantVisible(false);
@@ -521,9 +540,9 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
 
   return (
     <div
-      className={`app cloud-app five-page-workspace ${setId ? "has-study-context" : "is-global-workspace"} route-${route.kind}`}
+      className={`app cloud-app five-page-workspace ${setId ? "has-study-context" : "is-global-workspace"} route-${route.kind}${isLessonFocus ? " lesson-focus" : ""}`}
     >
-      <nav className="rail cloud-rail" aria-label="主导航" inert={mobile || assistantMobile}>
+      {!isLessonFocus ? <nav className="rail cloud-rail" aria-label="主导航" inert={mobile || assistantMobile}>
         <a
           className="rail-button studyc-brand-link"
           href="/platform"
@@ -533,7 +552,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
         >
           <span className="studyc-monogram">C</span>
         </a>
-        {globalLinks.filter(link=>!slim || ['home','sets'].includes(link.kind)).map(({ path: target, title, kind, Icon }) => (
+        {globalLinks.filter(link=>!slim || ['home','sets','learner','market','classrooms'].includes(link.kind)).map(({ path: target, title, kind, Icon }) => (
           <a
             key={target}
             href={target}
@@ -556,19 +575,19 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           >
             <Trash2 />
           </a> : null}
-          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearnerCard={slim?()=>setLearnerCardOpen(true):undefined} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
+          <AccountMenu slim={slim} onNavigate={go} onLogout={() => void logout()} onLearnerCard={slim?()=>{go('/platform/learner');}:undefined} onLearningProfile={slim?()=>setLearningProfileOpen(true):undefined}/>
         </div>
-      </nav>
+      </nav> : null}
       {slim&&learnerCardOpen?<Suspense fallback={<p role="status">正在打开孩子学习卡…</p>}><LearnerCardDialog key={auth.user?.id} onClose={()=>{setLearnerCardOpen(false);setLearnerCardRevision(value=>value+1);}}/></Suspense>:null}
       {slim&&learningProfileOpen?<Suspense fallback={<p role="status">正在打开账户学习偏好…</p>}><LearningProfileDialog key={auth.user?.id} onClose={()=>setLearningProfileOpen(false)}/></Suspense>:null}
-      {mobile ? (
+      {!isLessonFocus && mobile ? (
         <button
           className="cloud-nav-scrim"
           aria-label="关闭导航"
           onClick={() => setMobile(false)}
         />
       ) : null}
-      {((setId || route.kind === 'home') && !sidebarCollapsed) || mobile ? (
+      {!isLessonFocus && (((setId || route.kind === 'home' || route.kind === 'learner' || route.kind === 'market' || route.kind === 'classrooms') && !sidebarCollapsed) || mobile) ? (
         <aside
           className={`set-sidebar cloud-sidebar ${mobile ? "is-open" : ""}`}
           aria-label="学习空间导航"
@@ -630,6 +649,8 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
                 </div>
               </details>
               <div className="cloud-context-tools">
+                {slim ? <a className="side-link" href="/platform/market" onClick={event => followLink(event,go,'/platform/market')}><Store size={16}/><span>市场</span></a> : null}
+                {slim ? <a className="side-link" href="/platform/courses" onClick={event => followLink(event,go,'/platform/courses')}><BookOpen size={16}/><span>我的课程</span></a> : null}
                 {tools.filter(tool => ['set','plans','chat'].includes(tool.kind)||!slim&&['tutor-me','live-lecture'].includes(tool.suffix)).map(({ suffix, title, kind, Icon }) => {
                   const target =
                     studySetPath(setId) + (suffix ? "/" + suffix : "");
@@ -703,7 +724,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
             </>
           ) : (
             <><div className="cloud-context-tools">
-              {globalLinks.map(({ path: target, title, kind, Icon }) => (
+              {globalLinks.filter(link=>!slim || ['home','sets','learner','market','classrooms'].includes(link.kind)).map(({ path: target, title, kind, Icon }) => (
                 <a
                   key={target}
                   href={target}
@@ -718,9 +739,9 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
           )}
         </aside>
       ) : null}
-      <div className="main-area cloud-main" inert={mobile}>
-        <div className="trial-center" inert={assistantMobile}>
-        <header className="topbar cloud-topbar">
+      <div className="main-area cloud-main" inert={!isLessonFocus && mobile}>
+        <div className="trial-center" inert={!isLessonFocus && assistantMobile}>
+        {!isLessonFocus ? <header className="topbar cloud-topbar">
           <div className="breadcrumb">
             <button
               className="icon-button cloud-mobile-menu"
@@ -729,7 +750,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
             >
               <Menu />
             </button>
-            {setId || route.kind === 'home' ? (
+            {setId || route.kind === 'home' || route.kind === 'learner' || route.kind === 'market' || route.kind === 'classrooms' ? (
               <button
                 className="icon-button cloud-context-toggle"
                 aria-label={
@@ -767,14 +788,20 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
             ) : null}
           </div>
           <div className="trial-top-actions">{!slim ? <FocusTimer/> : null}{canShowAssistant ? <button className="icon-button trial-chat-toggle" aria-label="展开聊天" onClick={() => { if (window.matchMedia('(max-width:1100px)').matches) setAssistantMobile(value => !value); else setAssistantVisible(value => !value); }}><PanelRightOpen size={18}/></button> : null}</div>
-        </header>
+        </header> : null}
         <main className="main-scroll cloud-main-scroll">
           <ToolBoundary path={path}><Suspense fallback={<Loading text="正在打开学习工具…"/>}>
           {route.kind === 'redirect' ? <Loading text="正在打开页面…"/> : null}
+          {route.kind === 'learner' ? <LearnerCardPage key={auth.user?.id} revision={learnerCardRevision} onEdit={()=>setLearnerCardOpen(true)} onNavigate={navigate}/> : null}
+          {route.kind === 'market' ? <CourseMarket key={`${auth.user?.id}:market:${route.courseId ?? ''}`} courseId={route.courseId} onNavigate={go}/> : null}
+          {route.kind === 'classrooms' ? <CourseMarket key={`${auth.user?.id}:courses`} view="mine" onNavigate={go}/> : null}
+          {route.kind === 'classroom' ? <CourseClassroom key={`${auth.user?.id}:${route.sessionId}`} sessionId={route.sessionId} onNavigate={go} renderAiChat={props => <Suspense fallback={<Loading text="正在打开课程 AI…"/>}><CourseAiChat {...props}/></Suspense>}/> : null}
           {route.kind === 'experience' && (!setId || currentSet.data) ? <ExperienceWorkspace key={`${auth.user?.id}:${setId}:${route.tool}`} tool={route.tool} studySetId={setId} materials={materials.items} path={path} onNavigate={go}/> : null}
           {route.kind === 'home' ? <HomePage onNavigate={go} onCreate={() => setDialog({mode:'create'})} revision={libraryRevision}/> : null}
           {route.kind === 'review-center' ? <ReviewCenter key={auth.user?.id} onNavigate={go}/> : null}
           {route.kind === "sets" ? (
+            <>
+            {slim ? <CourseEntry onNavigate={go}/> : null}
             <LibraryPage
               slim={slim}
               path={path}
@@ -783,6 +810,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
               onCreate={() => setDialog({ mode: "create" })}
               onRename={(studySet) => setDialog({ mode: "rename", studySet })}
             />
+            </>
           ) : null}
           {setId && currentSet.loading ? (
             <Loading text="正在打开学习集…" />
@@ -980,7 +1008,7 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
         </main>
         </div>
         {canShowAssistant ? <WorkspaceAssistant key={`${auth.user?.id}:${setId}`} studySetId={setId!} threadId={lastChatThreads[setId!]} onThreadChange={threadId => setLastChatThreads(old => ({...old,[setId!]:threadId}))} materials={materials.items} materialsLoading={materials.loading} materialId={route.kind === 'material' ? route.materialId : undefined} collapsed={!assistantVisible && !assistantMobile} mobileOpen={assistantMobile} onClose={closeAssistant} onContinue={(question, materialIds, threadId) => { if (!setId) return; if (go(studySetPath(setId)+'/chat/'+(threadId ?? 'new'))) setAssistantDraft({setId,question,materialIds}); }}/> : null}
-        {assistantMobile ? <button className="trial-assistant-scrim" aria-label="关闭聊天侧栏" onClick={() => setAssistantMobile(false)}/> : null}
+        {!isLessonFocus && assistantMobile ? <button className="trial-assistant-scrim" aria-label="关闭聊天侧栏" onClick={() => setAssistantMobile(false)}/> : null}
       </div>
       {dialog ? (
         <SetDialog

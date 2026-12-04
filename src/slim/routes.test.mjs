@@ -65,3 +65,23 @@ test("existing Slim bookmarks resolve to the shared StudyC pages without losing 
   ])
     assert.equal(parseSlimRoute(path).kind, "not-found", path);
 });
+
+test("market, owned courses and classrooms have bounded independent routes", () => {
+  assert.deepEqual(parseSlimRoute('/platform/market'), {kind:'market'});
+  assert.deepEqual(parseSlimRoute('/platform/market/compare-quantities-v1'), {kind:'market',courseId:'compare-quantities-v1'});
+  assert.deepEqual(parseSlimRoute('/platform/courses'), {kind:'classrooms'});
+  assert.deepEqual(parseSlimRoute('/platform/classroom/'+id.toUpperCase()), {kind:'classroom',sessionId:id});
+  for (const path of ['/platform/market/bad/extra','/platform/market/%3Cscript%3E','/platform/classroom/not-an-id','/platform/classroom/'+id+'/answers','//elsewhere.test/platform/market']) {
+    assert.equal(parseSlimRoute(path).kind,'not-found',path);
+  }
+});
+
+test("the learner card is a standalone Slim page, not a study set or profile editor route", () => {
+  for (const path of ['/platform/learner', '/platform/learner/', '/platform/learner?from=account']) {
+    assert.deepEqual(parseSlimRoute(path), {kind: 'learner'});
+    assert.equal(isSlimPage(path), true);
+  }
+  for (const path of ['/platform/learner/another-child', '/platform/learners', '//elsewhere.test/platform/learner']) {
+    assert.equal(parseSlimRoute(path).kind, 'not-found', path);
+  }
+});

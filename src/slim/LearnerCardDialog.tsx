@@ -251,9 +251,9 @@ export default function LearnerCardDialog({ onClose }: { onClose: () => void }) 
       {notice ? <p className="cloud-field-hint" role="status">{notice}</p> : null}
       {learner ? <section className="learner-evidence" aria-label="实际课堂证据">
         <h3 className="learner-section-title">实际课堂证据</h3>
-        <p className="cloud-field-hint">线段计数 · 目前尚无课堂记录。以下能力分别保留为未观察，家长填写的背景与偏好不作为数学证据。</p>
+        <p className="cloud-field-hint">线段计数 · 学习卡暂未归并持续课堂证据。以下能力分别保留为未观察，家长填写的背景与偏好不作为数学证据。</p>
         <ul>{learner.skills.map((skill) => <li key={skill.id}><span>{skill.id} {skill.label}</span><span>未观察</span></li>)}</ul>
-        <p className="cloud-field-hint">暂时没有教学推断。后续需要从真实作答与实际帮助中补充。</p>
+        <p className="cloud-field-hint">课程安排中的暂定理由可以结合本次原始记录核对；持续学情结论需要后续真实作答与实际帮助证据。</p>
       </section> : null}
     </Modal>
   );

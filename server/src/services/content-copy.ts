@@ -67,6 +67,7 @@ export class ContentCopyService {
     // The request ID identifies one immutable command; it is included in its digest.
     return this.db.tx(async (q) => {
       await requireVisibleSet(q, user, input.sourceSetId);
+      if((await q.query('SELECT session_id FROM study_classroom_ai_sets WHERE user_id=$1 AND (study_set_id=$2 OR study_set_id=$3)',[user,input.sourceSetId,input.target.kind==='existing_set'?input.target.id:null])).length)throw new GenerationError('not_found','没有找到可复制的学习集。');
       const [old] = await q.query<Row>(
         "SELECT * FROM study_copy_requests WHERE user_id=$1 AND client_request_id=$2",
         [user, input.clientRequestId],

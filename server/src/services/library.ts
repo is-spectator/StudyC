@@ -82,7 +82,7 @@ const base = `WITH activity AS (
  ) actual GROUP BY study_set_id
 ), visible AS (
  SELECT s.*,a.last_studied_at FROM study_sets s LEFT JOIN activity a ON a.study_set_id=s.id
- WHERE s.user_id=$1 AND strpos(lower(s.title),lower($2))>0 AND ($3::uuid IS NULL OR s.id=$3)
+ WHERE s.user_id=$1 AND NOT EXISTS(SELECT 1 FROM study_classroom_ai_sets p WHERE p.user_id=s.user_id AND p.study_set_id=s.id) AND strpos(lower(s.title),lower($2))>0 AND ($3::uuid IS NULL OR s.id=$3)
  AND NOT EXISTS(SELECT 1 FROM study_set_lifecycle l WHERE l.user_id=s.user_id AND l.study_set_id=s.id AND l.deleted_at IS NOT NULL)
 )`;
 const pending = `t.user_id=s.user_id AND t.study_set_id=s.id AND t.cancelled_at IS NULL AND t.manual_completed_at IS NULL AND NOT EXISTS(SELECT 1 FROM study_plan_evidence e WHERE e.user_id=t.user_id AND e.task_id=t.id)`;

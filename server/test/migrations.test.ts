@@ -12,8 +12,14 @@ async function restoreV3(db: Awaited<ReturnType<typeof openTestDb>>) {
     for (const table of [...migration.tables].reverse()) await db.exec(`DROP TABLE IF EXISTS ${table} CASCADE`);
   }
   await db.exec('DROP FUNCTION IF EXISTS studyc_material_version_immutable();');
-  await db.exec('DROP FUNCTION IF EXISTS studyc_learner_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_learner_guard(); DROP FUNCTION IF EXISTS studyc_learner_identity_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_knowledge_status_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_knowledge_evaluation_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_knowledge_practice_guard(); DROP FUNCTION IF EXISTS studyc_curriculum_knowledge_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_course_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_lesson_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_teaching_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_classroom_ai_guard(); DROP FUNCTION IF EXISTS studyc_classroom_guard(); DROP FUNCTION IF EXISTS studyc_preparation_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_mini_app_owner(); DROP FUNCTION IF EXISTS studyc_mini_app_immutable();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_assignment_submission_owner(); DROP FUNCTION IF EXISTS studyc_assignment_submission_immutable();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_match_session_owner(); DROP FUNCTION IF EXISTS studyc_match_session_immutable(); DROP FUNCTION IF EXISTS studyc_match_action_immutable();');

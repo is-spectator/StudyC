@@ -35,6 +35,14 @@ const env = {
   STUDYC_LETTA_GATEWAY_EMBEDDED:
     args[0] === "--letta-config" ? "true" : "false",
 };
+function localPort(name, fallback) {
+  const value = env[name];
+  if (value === undefined) return fallback;
+  if (!/^[1-9]\d{3,4}$/.test(value) || Number(value) < 1024 || Number(value) > 65535) throw new Error(`Invalid ${name}`);
+  return Number(value);
+}
+const apiPort = localPort('STUDYC_LOCAL_PORT', 18791);
+const webPort = localPort('STUDYC_LOCAL_WEB_PORT', 5190);
 delete env.VITE_AUTH_MODE;
 const children = [];
 let stopped = false;
@@ -123,7 +131,7 @@ if (!stopped)
 let healthy = false;
 for (let i = 0; i < 100 && !stopped; i++) {
   try {
-    const response = await fetch("http://127.0.0.1:18791/readyz", {
+    const response = await fetch(`http://127.0.0.1:${apiPort}/readyz`, {
       signal: AbortSignal.timeout(500),
     });
     const body = await response.json();
@@ -143,6 +151,6 @@ else
     "--host",
     "127.0.0.1",
     "--port",
-    "5190",
+    String(webPort),
     "--strictPort",
   ]);

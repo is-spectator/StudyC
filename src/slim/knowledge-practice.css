@@ -1,0 +1,29 @@
+.knowledge-practice-panel { margin:0 0 24px; padding:20px 22px; border:1px solid #e8e5e3; border-radius:18px; background:#ffffffa3; }
+.knowledge-practice-panel > header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.knowledge-practice-eyebrow { display:flex; align-items:center; gap:6px; color:#89838e; font-size:11px; }
+.knowledge-practice-panel h2 { font-size:18px; font-weight:550; margin:7px 0 0; }
+.knowledge-practice-intro { font-size:13px; line-height:1.8; color:#6d6875; margin:14px 0; }
+.knowledge-practice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; }
+.knowledge-practice-card { display:flex; flex-direction:column; min-width:0; padding:16px; border:1px solid #e8e4ed; border-radius:13px; background:#faf9fc; }
+.knowledge-practice-card h3 { font-size:15px; line-height:1.6; font-weight:550; margin:9px 0 7px; }
+.knowledge-practice-card p { font-size:12px; line-height:1.8; margin:0 0 8px; overflow-wrap:anywhere; }
+.knowledge-practice-meta { display:flex; flex-wrap:wrap; gap:7px 12px; justify-content:space-between; color:#81798f; font-size:11px; }
+.knowledge-practice-meta span { display:flex; align-items:center; gap:4px; }
+.knowledge-practice-note { font-size:11px!important; color:#8b8496; line-height:1.8; }
+.knowledge-practice-card details { color:#7f768d; font-size:11px; margin-bottom:10px; }
+.knowledge-practice-card details p { margin:7px 0; }
+.knowledge-practice-card summary { width:fit-content; cursor:pointer; }
+.knowledge-practice-start { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:9px; margin-top:auto; padding-top:8px; }
+.knowledge-practice-start p { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:11px; color:#8b8496; margin:0; }
+.knowledge-practice-start button { display:inline-flex; align-items:center; justify-content:center; gap:7px; background:#39354e; color:white; border:1px solid #39354e; border-radius:9px; min-height:38px; padding:8px 12px; font:inherit; font-size:12px; cursor:pointer; }
+.knowledge-practice-start button:hover:enabled { background:#524a6d; }
+.knowledge-practice-panel button:disabled { cursor:default; opacity:.45; }
+.knowledge-practice-panel button:focus-visible,.knowledge-practice-adult input:focus-visible { outline:3px solid #9690b7; outline-offset:3px; }
+.knowledge-practice-adult { display:flex; align-items:flex-start; gap:9px; padding:11px 0 15px; color:#6d6875; font-size:12px; line-height:1.8; cursor:pointer; }
+.knowledge-practice-adult input { flex-shrink:0; margin:4px 0 0; width:15px; height:15px; accent-color:#625d7c; }
+.knowledge-practice-error { color:#9b4e42; font-size:12px; line-height:1.8; }
+.knowledge-practice-recovery { padding:12px 14px; margin:10px 0; border-radius:10px; background:#f3eee4; color:#8a6b3f; font-size:12px; line-height:1.8; }
+.knowledge-practice-resume { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:13px 15px; margin:12px 0; border:1px solid #dcd5e8; border-radius:12px; background:#f3eff8; }
+.knowledge-practice-resume strong { font-size:13px; font-weight:500; }
+.knowledge-practice-resume p { font-size:11px; color:#8b8496; line-height:1.7; margin:5px 0 0; }
+@media(max-width:700px) { .knowledge-practice-panel { padding:16px; margin-bottom:18px; }.knowledge-practice-card { padding:14px; }.knowledge-practice-resume { flex-wrap:wrap; }.knowledge-practice-start button { min-height:42px; }.knowledge-practice-panel > header .learner-card-edit span { display:none; } }

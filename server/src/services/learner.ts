@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Db, Queryable } from "../db/db.js";
 import { requireActiveUser } from "./identity.js";
 import { DomainError } from "./errors.js";
+import { ensureLearnerIdentity } from "./learner-identity.js";
 import {
   unobservedTeachingSkills,
   type UnobservedTeachingSkill,
@@ -94,13 +95,14 @@ export class LearnerService {
     return this.db.tx(async (q) => {
       const current = await this.read(q, user);
       if (current.version !== input.expectedVersion) throw conflict();
+      const identityId = current.id ?? await ensureLearnerIdentity(q, user);
       const fields = JSON.stringify(input.fields);
       const rows = current.id === null
         ? await q.query<LearnerRow>(
-          `INSERT INTO study_learners(user_id,version,fields,source,confirmed)
-           VALUES($1,1,$2,'parent',true) ON CONFLICT(user_id) DO NOTHING
+          `INSERT INTO study_learners(user_id,version,fields,source,confirmed,id)
+           VALUES($1,1,$2,'parent',true,$3) ON CONFLICT(user_id) DO NOTHING
            RETURNING id,version,fields,source,confirmed,updated_at`,
-          [user, fields],
+          [user, fields, identityId],
         )
         : await q.query<LearnerRow>(
           `UPDATE study_learners SET version=version+1,fields=$3,updated_at=clock_timestamp()

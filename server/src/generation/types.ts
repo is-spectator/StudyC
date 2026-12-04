@@ -1,7 +1,8 @@
 import type {ChapterPlanSnapshot} from './chapter-snapshot.js';
 import type {RetrievedSource} from './retrieval-snapshot.js';
 import type {PlanPersonalization} from './plan-profile.js';
-export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade' | 'read_article';
+import type {TeachingSnapshot, TeachingResult} from '../teaching/agent-contracts.js';
+export type GenerationKind = 'study_outline' | 'chat_answer' | 'flashcards' | 'quiz' | 'study_note' | 'mini_app' | 'assignment_grade' | 'read_article' | 'lesson_turn';
 export type Language = 'zh-CN' | 'en';
 export interface OutlineConfig { language: Language; pointCount: number; learningGoal?: string; dailyMinutes?: number;personalization?:PlanPersonalization }
 export interface ChatConfig { language: Language; question: string; history: { question: string; answer: string }[] }
@@ -25,7 +26,8 @@ export interface AssignmentGradeItem { id: string; score: number; feedback: stri
 export interface AssignmentGradeResult { schemaVersion: 1; items: AssignmentGradeItem[]; totalScore: number; maxScore: number; summary: string }
 export interface ReadArticleConfig { language: Language; request: string; sectionCount: number }
 export interface ReadArticleResult { schemaVersion: 1; title: string; sections: {heading:string;paragraphs:{text:string;citations:GenerationCitation[]}[]}[] }
-export type GenerationConfig = OutlineConfig | ChatConfig | FlashcardConfig | QuizConfig | NoteConfig | MiniAppConfig | AssignmentGradeConfig | ReadArticleConfig;
+export interface LessonTurnConfig { language: Language }
+export type GenerationConfig = OutlineConfig | ChatConfig | FlashcardConfig | QuizConfig | NoteConfig | MiniAppConfig | AssignmentGradeConfig | ReadArticleConfig | LessonTurnConfig;
 export type GenerationStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 export interface GenerationInput {
   clientRequestId: string;
@@ -47,10 +49,11 @@ export interface SourceSnapshot {
   pageProvenance: 'original_pdf' | 'edited_material' | 'plain_text';
 }
 export interface GenerationSnapshot {
-  schemaVersion: 1|2|3;
+  schemaVersion: 1|2|3|4;
+  teaching?:TeachingSnapshot;
   chapterPlan?:ChapterPlanSnapshot;
   retrieval?:{strategy:'lexical-cjk-v1';querySha256:string};
-  promptVersion: 'chapter-summary-v1' | 'chapter-plan-v1' | 'study-outline-v1' | 'study-plan-profile-v2' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1';
+  promptVersion: 'chapter-summary-v1' | 'chapter-plan-v1' | 'study-outline-v1' | 'study-plan-profile-v2' | 'chat-answer-v1' | 'flashcards-v1' | 'quiz-v1' | 'study-note-v1' | 'mini-app-v1' | 'assignment-grade-v1' | 'read-article-v1' | 'lesson-turn-v1';
   sources: SourceSnapshot[];
   config: GenerationInput['config'];
 }
@@ -79,7 +82,7 @@ export interface BailianGenerationProviderConfig extends GenerationProviderSetti
 export interface LettaGenerationProviderConfig extends GenerationProviderSettings {
   schemaVersion: 3;
   execution: 'letta';
-  protocolVersion: 'letta-scoped-passages-v1' | 'letta-scoped-passages-v2' | 'letta-retrieval-v3';
+  protocolVersion: 'letta-scoped-passages-v1' | 'letta-scoped-passages-v2' | 'letta-retrieval-v3' | 'letta-teaching-v1';
   provider: 'bailian';
   baseUrl: string;
   region: 'cn-beijing';
@@ -126,7 +129,7 @@ export interface FlashcardResult { schemaVersion: 1; title: string; cards: { fro
 export interface QuizQuestion { type: 'single_choice' | 'true_false'; prompt: string; options: string[]; answerIndex: number; explanation: string; citations: GenerationCitation[] }
 export interface QuizResult { schemaVersion: 1; title: string; questions: QuizQuestion[] }
 export interface NoteResult { schemaVersion: 1; title: string; sections: { heading: string; body: string; citations: GenerationCitation[] }[] }
-export type GenerationResult = OutlineResult | ChatResult | FlashcardResult | QuizResult | NoteResult | MiniAppDocument | AssignmentGradeResult | ReadArticleResult;
+export type GenerationResult = OutlineResult | ChatResult | FlashcardResult | QuizResult | NoteResult | MiniAppDocument | AssignmentGradeResult | ReadArticleResult | TeachingResult;
 export interface GenerationUsage {
   state: 'reported' | 'unknown' | 'not_sent';
   inputTokens: number | null;

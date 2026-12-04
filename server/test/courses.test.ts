@@ -88,13 +88,15 @@ describe("parent-reviewed immutable course API", () => {
     expect((await (await req(root(), "POST", createBody)).json()).course.status).toBe("confirmed");
     expect(await db.query("SELECT version FROM study_course_versions")).toEqual([{ version: 1 }]);
   });
-  it("serves only the requested student projection after confirmation and never serves adult cases", async () => {
+  it("serves only the already-presented current student step and never leaks a future task or adult case", async () => {
     const course = await build();
     const prefix = root() + "/" + course.id + "/versions/1/steps/";
     expect((await req(prefix + "I01")).status).toBe(409);
     await req(root() + "/" + course.id + "/confirm", "POST", { clientRequestId: randomUUID(), expectedVersion: 1 });
-    const ids = ["D01", "D02", "D03", "D04", "G01", "G02", "G03", "G04", "G05", "G06", "I01", "I02", "I03", "I04", "R01", "R02"];
-    for (const id of ids) {
+    expect((await req(prefix+'D01')).status).toBe(409);
+    const started=await req(root()+'/'+course.id+'/sessions','POST',{clientRequestId:randomUUID(),expectedCourseVersion:1});
+    expect(started.status).toBe(201);
+    for (const id of ['D01']) {
       const response = await req(prefix + id);
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -104,8 +106,7 @@ describe("parent-reviewed immutable course API", () => {
       expect(Object.keys(body.step).sort()).toEqual(["graph", "id", "kind", "prompt", "questionId", "scaffold", "title", "usesPreviousGraph"]);
       expect(JSON.stringify(body)).not.toMatch(/"(?:teacher|answer|expected|total|pairs|parentScript|teacherCases|helpRule)"/);
     }
-    expect((await (await req(prefix + "I01")).json()).step.prompt).not.toContain("15");
-    expect((await (await req(prefix + "G05")).json()).step.prompt).toContain("＝54");
+    for(const id of ['D02','G05','I01','I02'])expect((await req(prefix+id)).status).toBe(404);
     for (const id of ["R03", "X01", "X02", "X03", "ALL", "I05"]) expect((await req(prefix + id)).status).toBe(404);
     expect((await req(prefix.replace("/versions/1/", "/versions/2/") + "D01")).status).toBe(404);
   });

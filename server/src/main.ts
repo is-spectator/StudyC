@@ -1,4 +1,5 @@
 import {MaterialIndexService,startMaterialIndexer,materialIndexEnabled} from './services/material-index.js';
+import { startKnowledgeEvidenceWorker } from './services/knowledge-evaluations.js';
 import { backfillMistakes } from './services/mistakes.js';
 import { serve } from '@hono/node-server';
 import { createApp } from './api/app.js';
@@ -47,6 +48,7 @@ async function main() {
     const generationStore = generation.store;
     const app = createApp(db, { releaseId: config.releaseId, rateLimitSecret: config.rateLimitSecret, fileRoot, generationStore, callLedger,memoryController:generation.memory,planPersonalizationEnabled:generation.planPersonalizationEnabled });
     const materialIndexer=startMaterialIndexer(db,{enabled:indexingEnabled});
+    const knowledgeWorker=startKnowledgeEvidenceWorker(db,{onError:()=>console.error(JSON.stringify({event:'knowledge_rebuild_failed',service:'studyc'}))});
     let sweeping: Promise<void> | undefined;
     const sweep = () => {
       if (sweeping) return;
@@ -70,7 +72,7 @@ async function main() {
       clearInterval(sweepTimer);
       const timeout = setTimeout(() => process.exit(1), 25000).unref();
       const httpClosed = new Promise<void>(resolve => server.close(() => resolve()));
-      const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop()])});
+      const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop(),knowledgeWorker.stop()])});
       void Promise.all([httpClosed, stopped, sweeping]).then(() => db.close()).then(() => {
         clearTimeout(timeout); process.exit(0);
       }).catch(() => {

@@ -102,7 +102,11 @@ export async function requireCurrentMemoryContext(
   job: string,
 ) {
   const [revoked] = await q.query(
-    `SELECT j.id FROM study_generation_jobs j JOIN study_memory_epochs e ON e.user_id=j.user_id AND e.state<>'revoked' LEFT JOIN study_letta_job_contexts c ON c.job_id=j.id WHERE j.id=$1 AND j.user_id=$2 AND (e.state<>'active' OR c.job_id IS NOT NULL AND c.epoch<>e.epoch OR c.job_id IS NULL AND e.epoch>1 AND j.created_at<e.created_at)`,
+    `SELECT j.id FROM study_generation_jobs j JOIN study_memory_epochs e ON e.user_id=j.user_id AND e.state<>'revoked'
+     LEFT JOIN study_letta_job_contexts c ON c.job_id=j.id LEFT JOIN study_lesson_agent_turns lesson ON lesson.job_id=j.id
+     WHERE j.id=$1 AND j.user_id=$2 AND (e.state<>'active' OR c.job_id IS NOT NULL AND c.epoch<>e.epoch
+       OR lesson.job_id IS NOT NULL AND lesson.epoch<>e.epoch
+       OR c.job_id IS NULL AND lesson.job_id IS NULL AND e.epoch>1 AND j.created_at<e.created_at)`,
     [job, user],
   );
   if (revoked)

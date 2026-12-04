@@ -15,8 +15,13 @@ const enabled = new Set([
 ]);
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export type SlimRoute = StudyRoute
+  | {kind: 'learner'}
+  | {kind: 'market'; courseId?: string}
+  | {kind: 'classrooms'}
+  | {kind: 'classroom'; sessionId: string};
 /** The Slim build exposes the original StudyC pages, including their nested document views. */
-export function parseSlimRoute(path: string): StudyRoute {
+export function parseSlimRoute(path: string): SlimRoute {
   if (
     !path.startsWith("/") ||
     path.startsWith("//") ||
@@ -25,6 +30,14 @@ export function parseSlimRoute(path: string): StudyRoute {
     return { kind: "not-found" };
   const url = new URL(path, "https://study.clyna.ai"),
     space = url.searchParams.get("space");
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/platform/learner') return {kind: 'learner'};
+  if (pathname === '/platform/market') return {kind: 'market'};
+  if (pathname === '/platform/courses') return {kind: 'classrooms'};
+  const market = /^\/platform\/market\/([a-z][a-z0-9-]{0,79})$/.exec(pathname);
+  if (market) return {kind: 'market', courseId: market[1]};
+  const classroom = /^\/platform\/classroom\/([^/]+)$/.exec(pathname);
+  if (classroom && uuid.test(classroom[1])) return {kind: 'classroom', sessionId: classroom[1].toLowerCase()};
   if (
     space &&
     uuid.test(space) &&
@@ -41,6 +54,7 @@ export function parseSlimRoute(path: string): StudyRoute {
     if (url.pathname === "/plan" && course.length) {
       for (const value of course) query.append("reviewedCourse", value);
     }
+    if (url.pathname === "/plan") for (const key of ["lessonSession", "lessonView"]) for (const value of url.searchParams.getAll(key)) query.append(key, value);
     const suffix =
       url.pathname === "/materials"
         ? "/materials"

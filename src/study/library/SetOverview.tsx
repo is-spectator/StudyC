@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import CourseEntry from '../../slim/CourseEntry';
 import { ArrowRight, BookOpen, CalendarDays, ChevronDown, ClipboardCheck, Clock3, FileText, Layers, MessageCircle, Plus, RefreshCw, Route, Upload } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
 import type { StudySet, MaterialSummary, StudyApi, TextMaterial } from "../api";
@@ -97,7 +98,7 @@ export default function SetOverview({ set, api, materials, onNavigate, onRename,
       </div>
     </header>
     {detailError ? <div className="trial-overview-error" role="alert"><span>{detailError}</span><button className="btn" onClick={() => setRevision(value => value + 1)}><RefreshCw size={14} />重试</button></div> : null}
-    <section className="trial-overview-learning" aria-labelledby="trial-overview-learning-title">
+    {slim ? <CourseEntry onNavigate={onNavigate}/> : <section className="trial-overview-learning" aria-labelledby="trial-overview-learning-title">
       <div className="trial-overview-section-heading">
         <h2 id="trial-overview-learning-title"><Route size={18} />你的学习计划</h2>
         <a className="btn" href={root + "/study-plan"} onClick={event => follow(event, root + "/study-plan")}>查看完整学习计划</a>
@@ -126,7 +127,7 @@ export default function SetOverview({ set, api, materials, onNavigate, onRename,
           <a href={root + "/mistakes"} onClick={event => follow(event, root + "/mistakes")}><BookOpen size={17} />错题重练<ArrowRight size={15} /></a>
         </div> : null}
       </div>
-    </section>
+    </section>}
     <section className="trial-overview-quick" aria-labelledby="trial-overview-quick-title">
       <div className="trial-overview-section-heading"><h2 id="trial-overview-quick-title">按你的方式学习</h2></div>
       <div className="trial-overview-quick-grid">{quickActions.map(({ title, path, Icon }) => <a key={title} href={path} onClick={event => follow(event, path)}><span><Icon size={22} /></span><strong>{title}</strong></a>)}</div>

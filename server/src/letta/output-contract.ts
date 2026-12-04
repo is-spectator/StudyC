@@ -1,6 +1,7 @@
 import { generationResultSchema } from "../generation/provider.js";
 import { createPassageGrounding } from "../generation/passage-grounding.js";
 import type { ClaimedGeneration } from "../generation/types.js";
+import { teachingOutputContract } from "./teaching-output-contract.js";
 const record = (x: unknown): x is Record<string, any> =>
   !!x && typeof x === "object" && !Array.isArray(x);
 /** v1 is unchanged. v2 accepts an empty explanation ONLY for explicitly
@@ -9,6 +10,11 @@ const record = (x: unknown): x is Record<string, any> =>
 export function lettaOutputContract(
   claim: Pick<ClaimedGeneration, "providerConfig" | "snapshot">,
 ) {
+  if (claim.snapshot.promptVersion === "lesson-turn-v1") {
+    if (claim.providerConfig.provider !== "bailian" || claim.providerConfig.execution !== "letta" || claim.providerConfig.protocolVersion !== "letta-teaching-v1") throw new Error("Invalid teaching execution contract");
+    return teachingOutputContract(claim);
+  }
+  if (claim.providerConfig.provider === "bailian" && claim.providerConfig.execution === "letta" && claim.providerConfig.protocolVersion === "letta-teaching-v1") throw new Error("Invalid teaching execution contract");
   const v2 =
     claim.providerConfig.provider === "bailian" &&
     claim.providerConfig.execution === "letta" &&

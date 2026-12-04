@@ -177,7 +177,7 @@ it('v7 upgrade backfills submitted mistakes without changing old data or migrati
     finally {
         await db.close();
     }
-});
+}, 30000); // Creates a database, restores v7, then upgrades and verifies twice.
 it('maintenance rejects unsubmitted rows and closed feature blocks retraining writes', async () => {
     const db = await openTestDb();
     const previous = process.env.STUDYC_MISTAKES_ENABLED;

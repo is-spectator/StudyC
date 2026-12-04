@@ -12,7 +12,8 @@ export function registerCourseRoutes(app: Hono<StudyEnv>, db: Db, limits: Shared
   const guard: MiddlewareHandler<StudyEnv> = async (c, next) => {
     const collection = /^\/v1\/study\/sets\/[^/]+\/courses$/.test(c.req.path);
     const confirm = /^\/v1\/study\/sets\/[^/]+\/courses\/[^/]+\/confirm$/.test(c.req.path);
-    if (!(collection ? ["GET", "POST"] : confirm ? ["POST"] : ["GET"]).includes(c.req.method)) {
+    const lessonStart = /^\/v1\/study\/sets\/[^/]+\/courses\/[^/]+\/sessions$/.test(c.req.path);
+    if (!(collection ? ["GET", "POST"] : confirm || lessonStart ? ["POST"] : ["GET"]).includes(c.req.method)) {
       return c.json({ error: { code: "method_not_allowed", message: "请求方法不支持。" } }, 405);
     }
     if (Object.keys(c.req.query()).length) throw new GenerationError("invalid_input", "这个请求不接受查询参数。");

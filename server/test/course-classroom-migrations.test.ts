@@ -1,0 +1,15 @@
+import {randomUUID} from 'node:crypto';
+import {afterEach,describe,expect,it} from 'vitest';
+import type {Db} from '../src/db/db.js';
+import {migrate,checkMigrations} from '../src/db/migrations.js';
+import {ensureLearnerIdentity} from '../src/services/learner-identity.js';
+import {openTestDb,dropAdditionsAfter} from './database.js';
+describe('isolated course classroom v37 migration',()=>{
+ let db:Db;afterEach(async()=>db?.close());
+ it('upgrades actual v36, repeats safely, preserves old data, and detects function drift',async()=>{db=await openTestDb();await dropAdditionsAfter(db,36);const [u]=await db.query<{id:string}>('INSERT INTO users DEFAULT VALUES RETURNING id');const uid=u!.id;const before=await db.query('SELECT * FROM users WHERE id=$1',[uid]);await migrate(db);await migrate(db);await checkMigrations(db);expect(await db.query('SELECT * FROM users WHERE id=$1',[uid])).toEqual(before);expect(await db.query('SELECT * FROM study_classroom_sessions')).toEqual([]);await db.exec("CREATE OR REPLACE FUNCTION studyc_classroom_guard() RETURNS trigger AS $$BEGIN RETURN NEW; END;$$ LANGUAGE plpgsql;");await expect(checkMigrations(db)).rejects.toThrow(/classroom.*drift/i);},30000);
+ it('enforces user ownership, append-only attempts, one open course, CAS step bounds and deleted-user writes',async()=>{db=await openTestDb();const [u,v]=await db.query<{id:string}>('INSERT INTO users(id) VALUES(DEFAULT),(DEFAULT) RETURNING id');const id=randomUUID(),uid=u!.id;
+ // This constraint fixture runs on the latest schema. New classrooms need the
+ // stable child identity introduced by v40, even without a saved profile card.
+ const learnerId=await db.tx(q=>ensureLearnerIdentity(q,uid));
+ await db.query('INSERT INTO study_classroom_sessions(id,user_id,course_id,course_version,step_ids,content_snapshot,content_sha256,preferences,learner_id) VALUES($1,$2,\'synthetic-v1\',1,$3,$4,$5,$6,$7)',[id,uid,JSON.stringify(['synthetic-v1:try','synthetic-v1:finish']),'{}','a'.repeat(64),'{}',learnerId]);await expect(db.query('INSERT INTO study_classroom_attempts(user_id,session_id,step_index,step_id,number,response,grade,help_level) VALUES($1,$2,0,\'synthetic-v1:try\',1,\'{}\',\'{}\',\'I\')',[v!.id,id])).rejects.toThrow(/ownership|foreign key/i);await db.query('INSERT INTO study_classroom_attempts(user_id,session_id,step_index,step_id,number,response,grade,help_level) VALUES($1,$2,0,\'synthetic-v1:try\',1,\'{}\',\'{}\',\'I\')',[uid,id]);await expect(db.query("UPDATE study_classroom_attempts SET grade='{\"changed\":true}' WHERE session_id=$1",[id])).rejects.toThrow(/immutable/i);await expect(db.query('UPDATE study_classroom_sessions SET step_index=1 WHERE id=$1',[id])).rejects.toThrow(/transition/i);await expect(db.query('UPDATE study_classroom_sessions SET version=version+1,content_sha256=$2 WHERE id=$1',[id,'b'.repeat(64)])).rejects.toThrow(/immutable/i);await db.query('UPDATE users SET deleted_at=now() WHERE id=$1',[uid]);await expect(db.query("UPDATE study_classroom_sessions SET version=version+1,status='paused' WHERE id=$1",[id])).rejects.toThrow(/active|deleted|unavailable|no longer/i);},30000);
+});

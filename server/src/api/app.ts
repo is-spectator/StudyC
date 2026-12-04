@@ -40,7 +40,15 @@ import { registerQuizRoutes } from './quizzes.js';
 import type { GenerationCallLedger } from '../generation/call-ledger.js';
 import { registerLearningProfileRoutes } from './learning-profile.js';
 import { registerLearnerRoutes } from './learner.js';
+import { registerKnowledgeStatusRoutes } from './knowledge-statuses.js';
+import { registerKnowledgePracticeRoutes } from './knowledge-practices.js';
+import { registerMaterialKnowledgeRoutes } from './material-knowledge.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerCourseMarketRoutes } from './course-market.js';
+import { registerClassroomAiRoutes } from './classroom-ai.js';
+import { registerLessonSessionRoutes } from './lesson-sessions.js';
+import { registerLessonTeachingRoutes } from './lesson-teaching.js';
+import { registerLessonPreparationRoutes } from './lesson-preparations.js';
 
 export interface AppOptions {
   memoryController?:MemoryController;
@@ -212,10 +220,29 @@ export function createApp(db: Db, options: AppOptions) {
     }
     await next();
   });
+  // Classroom prompts are private implementation data, not browsable materials
+  // or a way to fetch a model answer before the classroom accepts it.
+  app.use('/v1/study/*', async (c,next) => {
+    const scoped = /^\/v1\/study\/sets\/([^/]+)(?:\/|$)/.exec(c.req.path);
+    let setId = '';
+    try { setId = scoped ? decodeURIComponent(scoped[1] ?? '') : ''; } catch { /* The route validator handles malformed IDs. */ }
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(setId) && (await db.query('SELECT session_id FROM study_classroom_ai_sets WHERE study_set_id=$1 AND user_id=$2',[setId,c.get('userId')])).length) {
+      return c.json({error:{code:'not_found',message:'没有找到该学习资料。'}},404);
+    }
+    await next();
+  });
   registerStudyRoutes(app, db, limits);
   registerLearningProfileRoutes(app,db,limits);
   registerLearnerRoutes(app,db,limits);
+  registerKnowledgeStatusRoutes(app,db,limits);
+  registerKnowledgePracticeRoutes(app,db,limits);
+  registerMaterialKnowledgeRoutes(app,db,limits);
   registerCourseRoutes(app,db,limits);
+  registerCourseMarketRoutes(app,db,limits);
+  registerClassroomAiRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
+  registerLessonSessionRoutes(app,db,limits);
+  registerLessonTeachingRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
+  registerLessonPreparationRoutes(app,db,limits);
   registerMemoryRoutes(app,options.memoryController,limits);
   registerSlimMetricRoutes(app,db,limits);
   registerSlimPlanRoutes(app,db,options.generationStore instanceof GenerationStore?options.generationStore:undefined,limits,{personalization:options.planPersonalizationEnabled});

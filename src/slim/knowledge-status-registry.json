@@ -1,0 +1,172 @@
+{
+  "math-2a-u01-04": {
+    "standardVersion": "ks-001.segment.v1",
+    "criteria": [
+      {
+        "id": "segment.endpoints",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "segment.interior",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "segment.straight_finite",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      },
+      {
+        "id": "segment.distinguish_lines",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      }
+    ]
+  },
+  "studyc-count-segments": {
+    "standardVersion": "ks-001.segment.v1",
+    "criteria": [
+      {
+        "id": "enumeration.valid_pairs",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "enumeration.coverage",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "enumeration.no_duplicates",
+        "required": true,
+        "assessmentCoverage": "partial"
+      },
+      {
+        "id": "enumeration.method",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      },
+      {
+        "id": "enumeration.group_counts",
+        "required": false,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "enumeration.total",
+        "required": false,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "enumeration.addition",
+        "required": false,
+        "assessmentCoverage": "available"
+      }
+    ]
+  },
+  "math-1a-u01-02": {
+    "standardVersion": "ks-004.curriculum.v1",
+    "criteria": [
+      {
+        "id": "quantity.compare",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "quantity.correspondence",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      },
+      {
+        "id": "quantity.symbols",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      }
+    ]
+  },
+  "math-1a-u01-04": {
+    "standardVersion": "ks-004.curriculum.v1",
+    "criteria": [
+      {
+        "id": "part_whole.missing_part",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "part_whole.compose_five",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "part_whole.range_two_four",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      },
+      {
+        "id": "part_whole.different_partitions",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      }
+    ]
+  },
+  "math-1a-u01-05": {
+    "standardVersion": "ks-004.curriculum.v1",
+    "criteria": [
+      {
+        "id": "addition.combine_quantity",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "addition.write_equation",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      },
+      {
+        "id": "addition.explain_meaning",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      }
+    ]
+  },
+  "math-1a-u03-01": {
+    "standardVersion": "ks-004.curriculum.v1",
+    "criteria": [
+      {
+        "id": "solids.cube",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "solids.cuboid",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "solids.cube_cuboid_reason",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      }
+    ]
+  },
+  "math-1a-u03-02": {
+    "standardVersion": "ks-004.curriculum.v1",
+    "criteria": [
+      {
+        "id": "solids.sphere",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "solids.cylinder",
+        "required": true,
+        "assessmentCoverage": "available"
+      },
+      {
+        "id": "solids.sphere_cylinder_reason",
+        "required": true,
+        "assessmentCoverage": "not_assessed"
+      }
+    ]
+  }
+}

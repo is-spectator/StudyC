@@ -17,6 +17,7 @@ import { generationProviderConfig, generationProviderFromEnv } from '../src/runt
 import { GenerationStore } from '../src/generation/store.js';
 import { DEFAULT_GENERATION_POLICY } from '../src/generation/types.js';
 import { startGenerationWorker } from '../src/generation/worker.js';
+import { startKnowledgeEvidenceWorker } from '../src/services/knowledge-evaluations.js';
 import { GenerationCallLedger, callBudgetFromEnv, meterDirectProvider } from '../src/generation/call-ledger.js';
 import { createGenerationRuntime } from '../src/runtime/generation-runtime.js';
 
@@ -36,12 +37,17 @@ const webPort = localPort('STUDYC_LOCAL_WEB_PORT', slim ? 5190 : 5180);
 const localOrigin = `http://127.0.0.1:${webPort}`;
 const allowedHosts = new Set([`127.0.0.1:${webPort}`, `127.0.0.1:${apiPort}`]);
 const profile = process.env.STUDYC_LOCAL_PROFILE ?? (slim?'slim':'acceptance');
-if (!['acceptance', 'automated-qa','slim','teaching-qa','teaching-course-qa'].includes(profile)) throw new Error('Invalid local profile');
+if (!['acceptance', 'automated-qa','slim','teaching-qa','teaching-course-qa','course-market-qa'].includes(profile)) throw new Error('Invalid local profile');
 // Loopback cookies are shared across ports. Keep the stable TC-001 session intact.
-const cookieName = profile === 'teaching-course-qa' ? 'studyc-teaching-course-session'
+const cookieName = profile === 'course-market-qa' ? 'studyc-course-market-session'
+  : profile === 'teaching-course-qa' ? 'studyc-teaching-course-session'
   : profile === 'teaching-qa' ? 'studyc-teaching-learner-session'
   : slim ? 'studyc-slim-session' : 'studyc-local-session';
 const root = resolve(import.meta.dirname, '../../.local', profile);
+// The teaching previews use separate fixture databases with the same A/B UUIDs.
+// Replaying another profile's reset journal would revoke unrelated test state.
+const memoryJournal = resolve(root, '..', profile === 'teaching-qa' || profile === 'teaching-course-qa'
+  ? `${profile}-memory-reset-journal` : 'memory-reset-journal');
 await mkdir(root, { recursive: true, mode: 0o700 }); await chmod(root, 0o700);
 const marker = resolve(root, 'local-only.json');
 try { if (JSON.parse(await readFile(marker, 'utf8')).kind !== 'studyc-local-acceptance-v1') throw new Error('Wrong local directory'); }
@@ -79,7 +85,7 @@ if(args[0]==='--letta-config'){
     try{const stat=fstatSync(fd);if(!stat.isFile()||stat.size>16384||(stat.mode&0o077)!==0)throw Error();config=JSON.parse(readFileSync(fd,'utf8'))}finally{closeSync(fd)}
     if(![config.bailianSecretsFile,config.managerKeyFile].every(p=>typeof p==='string'&&p.startsWith('/'))||![config.port,config.inferencePort].every(p=>Number.isInteger(p)&&p>=1024&&p<=65535))throw Error();
   }catch{throw Error('Invalid private local Letta configuration')}
-  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_MEMORY_ENABLED:'true',STUDYC_RETRIEVAL_ENABLED:'true',STUDYC_CHAPTER_PLANS_ENABLED:'true',STUDYC_MEMORY_JOURNAL_DIR:resolve(root,'..','memory-reset-journal'),STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
+  runtimeEnv={...process.env,STUDYC_AI_ENABLED:'true',STUDYC_AI_PROVIDER:'bailian',STUDYC_AI_SECRETS_FILE:config.bailianSecretsFile,STUDYC_LETTA_ENABLED:'true',STUDYC_LETTA_GATEWAY_EMBEDDED:'true',STUDYC_LETTA_INFERENCE_PORT:String(config.inferencePort),STUDYC_LETTA_MANAGER_URL:'http://127.0.0.1:'+config.port,STUDYC_MEMORY_ENABLED:'true',STUDYC_RETRIEVAL_ENABLED:'true',STUDYC_CHAPTER_PLANS_ENABLED:'true',STUDYC_MEMORY_JOURNAL_DIR:memoryJournal,STUDYC_LETTA_MANAGER_SECRETS_FILE:config.managerKeyFile};
   provider=generationProviderFromEnv(runtimeEnv);
 }else if (args[0] === '--bailian-secrets') {
   provider = generationProviderFromEnv({ ...process.env, STUDYC_AI_ENABLED: 'true', STUDYC_AI_PROVIDER: 'bailian', STUDYC_AI_SECRETS_FILE: args[1] });
@@ -151,11 +157,12 @@ const server = serve({ hostname: '127.0.0.1', port: apiPort, fetch: async reques
   } catch { return reject('invalid_input', 400); }
 } }, () => console.log(JSON.stringify({ event: 'local_ready', origin: localOrigin, port: apiPort, model: provider?.config.model ?? null, data: root })));
 const worker = provider ? startGenerationWorker(store, provider) : null;
+const knowledgeWorker = startKnowledgeEvidenceWorker(db);
 let closing = false;
 for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal, () => {
   if (closing) return; closing = true;
   const timer = setTimeout(() => process.exit(1), 11_000).unref();
   const closed=new Promise<void>(done=>server.close(()=>done()));
-  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop()])});
+  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop(),knowledgeWorker.stop()])});
   void Promise.all([closed, stopped]).then(() => db.close()).then(() => { clearTimeout(timer); process.exit(0); });
 });

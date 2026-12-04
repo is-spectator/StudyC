@@ -1,3 +1,5 @@
+import {CLASSROOM_AI_TABLES,CLASSROOM_AI_SQL,CLASSROOM_AI_GUARD} from './classroom-ai-schema.js';
+import {CLASSROOM_TABLES,CLASSROOM_SQL,CLASSROOM_GUARD} from './course-classrooms-schema.js';
 import {METRICS_SQL,METRICS_TABLES,METRICS_GUARD} from './slim-metrics-schema.js';
 import {CHAPTER_SQL,CHAPTER_TABLES,CHAPTER_GUARD} from './chapter-plan-schema.js';
 import {MATERIAL_INDEX_SQL,MATERIAL_INDEX_TABLES,MATERIAL_INDEX_GUARD,MATERIAL_INDEX_QUEUE} from './material-index-schema.js';
@@ -12,8 +14,16 @@ import { READING_BUILDS_TABLES, READING_BUILDS_SQL, READING_BUILDS_OWNER_BODY, R
 import {SLIM_PLAN_TABLES,SLIM_PLAN_SQL,SLIM_PLAN_OWNER_BODY,SLIM_PLAN_IMMUTABLE_BODY} from './slim-plan-schema.js';
 import { AI_CALL_TABLES, AI_CALL_SQL, AI_CALL_GUARD } from './ai-call-schema.js';
 import { PROFILE_TABLES, PROFILE_SQL, PROFILE_IMMUTABLE } from './learning-profile-schema.js';
+import { LEARNER_IDENTITY_TABLES, LEARNER_IDENTITY_SQL, LEARNER_IDENTITY_GUARD } from './learner-identities-schema.js';
 import { LEARNER_TABLES, LEARNER_SQL, LEARNER_GUARD } from './learner-schema.js';
+import { KNOWLEDGE_STATUS_TABLES, KNOWLEDGE_STATUS_SQL, KNOWLEDGE_STATUS_GUARD } from './knowledge-statuses-schema.js';
+import { KNOWLEDGE_EVALUATION_TABLES, KNOWLEDGE_EVALUATION_SQL, KNOWLEDGE_EVALUATION_GUARD } from './knowledge-evaluations-schema.js';
+import { CURRICULUM_KNOWLEDGE_TABLES, CURRICULUM_KNOWLEDGE_SQL, CURRICULUM_KNOWLEDGE_GUARD } from './curriculum-knowledge-schema.js';
+import { KNOWLEDGE_PRACTICE_TABLES, KNOWLEDGE_PRACTICE_SQL, KNOWLEDGE_PRACTICE_GUARD, KNOWLEDGE_PRACTICE_LESSON_GUARD, LEGACY_ADAPTIVE_MAINLINE } from './knowledge-practices-schema.js';
 import { COURSE_TABLES, COURSE_SQL, COURSE_GUARD } from './courses-schema.js';
+import { LESSON_TABLES, LESSON_SQL, LESSON_GUARD } from './lesson-sessions-schema.js';
+import { TEACHING_TABLES, TEACHING_SQL, TEACHING_GUARD, TEACHING_LETTA_GUARD } from './teaching-agent-schema.js';
+import { PREPARATION_TABLES, PREPARATION_SQL, PREPARATION_GUARD, ADAPTIVE_COURSE_GUARD, ADAPTIVE_LESSON_GUARD } from './lesson-preparations-schema.js';
 import { LETTA_TABLES, LETTA_SQL, LETTA_GUARD } from './letta-schema.js';
 import { LETTA_GATEWAY_TABLES, LETTA_GATEWAY_SQL, LETTA_GATEWAY_GUARD } from './letta-gateway-schema.js';
 import { LETTA_CHAT_TABLES, LETTA_CHAT_SQL, LETTA_CHAT_GUARD } from './letta-chat-schema.js';
@@ -199,6 +209,10 @@ async function generationShape(q: Queryable, legacy = false, learningV4 = false,
   if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger'
     || whitespace(fn.body) !== whitespace(GENERATION_IMMUTABLE_BODY)) throw new Error('StudyC generation immutable function drift');
   const jobs = await tableShape(q, 'study_generation_jobs');
+  // v35 owns the added kind. Preserve every older stored fingerprint.
+  if (await exists(q,'study_lesson_agent_turns')) for (const item of jobs.constraints) {
+    if(item.contype==='c' && /\bkind\b/.test(item.definition)) item.definition=item.definition.replace(/, 'lesson_turn'::text/g,'');
+  }
   // v4 only widens the kind constraint. Historical v3 fingerprints remain unchanged;
   // v4 separately fingerprints the full current definition, so this projection cannot hide drift.
   if (legacy) for (const item of jobs.constraints) {
@@ -284,15 +298,145 @@ export const LEARNING_MIGRATIONS = [
   {version:31,name:'studyc_slim_business_metrics',sql:METRICS_SQL,tables:METRICS_TABLES},
   {version:32,name:'studyc_single_learner_cards',sql:LEARNER_SQL,tables:LEARNER_TABLES},
   {version:33,name:'studyc_reviewed_course_versions',sql:COURSE_SQL,tables:COURSE_TABLES},
+  {version:34,name:'studyc_lesson_sessions_and_evidence',sql:LESSON_SQL,tables:LESSON_TABLES},
+  {version:35,name:'studyc_scoped_teaching_agent_turns',sql:TEACHING_SQL,tables:TEACHING_TABLES},
+  {version:36,name:'studyc_adaptive_lesson_preparations',sql:PREPARATION_SQL,tables:PREPARATION_TABLES},
+  {version:37,name:'studyc_builtin_course_classrooms',sql:CLASSROOM_SQL,tables:CLASSROOM_TABLES},
+  {version:38,name:'studyc_classroom_ai_queue_links',sql:CLASSROOM_AI_SQL,tables:CLASSROOM_AI_TABLES},
+  {version:39,name:'studyc_parent_knowledge_statuses',sql:KNOWLEDGE_STATUS_SQL,tables:KNOWLEDGE_STATUS_TABLES},
+  {version:40,name:'studyc_stable_learner_identities',sql:LEARNER_IDENTITY_SQL,tables:LEARNER_IDENTITY_TABLES},
+  {version:41,name:'studyc_knowledge_evidence_evaluations',sql:KNOWLEDGE_EVALUATION_SQL,tables:KNOWLEDGE_EVALUATION_TABLES},
+  {version:42,name:'studyc_knowledge_guided_practice',sql:KNOWLEDGE_PRACTICE_SQL,tables:KNOWLEDGE_PRACTICE_TABLES},
+  {version:43,name:'studyc_curriculum_knowledge',sql:CURRICULUM_KNOWLEDGE_SQL,tables:CURRICULUM_KNOWLEDGE_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
+async function legacyLessonShape(q:Queryable) {
+  const shape=await tableShape(q,'study_lesson_sessions');
+  if(!await exists(q,'study_knowledge_practices'))return shape;
+  shape.columns=shape.columns.filter(c=>c.name!=='practice_id');
+  shape.constraints=shape.constraints.filter(c=>!c.definition.includes('practice_id')).map(c=>({...c,definition:c.definition.replace('ARRAY[1, 2, 3]','ARRAY[1, 2]')}));
+  shape.constraints.push({contype:'c',condeferrable:false,condeferred:false,convalidated:true,definition:LEGACY_ADAPTIVE_MAINLINE});
+  shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+  shape.indexes=shape.indexes.filter(i=>!i.predicate?.includes('path_version = 3')).map(i=>({...i,predicate:i.predicate?.replace(' AND path_version <> 3','').replace("(status = ANY (ARRAY['active'::text, 'paused'::text]))","status = ANY (ARRAY['active'::text, 'paused'::text])")??null}));
+  shape.indexes.sort((a,b)=>stable(a).localeCompare(stable(b)));
+  return shape;
+}
 async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS[number]) {
   const tables: Record<string, unknown> = {};
-  for (const table of migration.tables){const shape=await tableShape(q,table);if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');tables[table]=shape;}
+  for (const table of migration.tables){
+    const shape=table==='study_lesson_sessions'&&migration.version<42?await legacyLessonShape(q):await tableShape(q,table);
+    if(migration.version===16&&table==='study_material_versions')shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_queue_material_index');
+    if(migration.version===25 && await exists(q,'study_lesson_agent_turns')) {
+      if(table==='study_letta_runtimes') {
+        shape.constraints.push({contype:'c',condeferrable:false,condeferred:false,convalidated:true,definition:"CHECK (status <> 'ready'::text OR external_agent_id IS NOT NULL)"});
+        shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+      }
+      if(table==='study_letta_submissions') {
+        shape.columns=shape.columns.filter(c=>!['execution_kind','teaching_conversation_id','teaching_context_sha256'].includes(c.name)).map(c=>['conversation_id','source_scope_sha256'].includes(c.name)?{...c,required:true}:c);
+        shape.constraints=shape.constraints.filter(c=>!/(?:execution_kind|teaching_conversation_id|teaching_context_sha256)/.test(c.definition));
+        // PostgreSQL 18 exposes NOT NULL as catalog constraints too.
+        if(shape.constraints.some(c=>c.contype==='n')) {
+          for(const column of ['conversation_id','source_scope_sha256'])shape.constraints.push({contype:'n',condeferrable:false,condeferred:false,convalidated:true,definition:`NOT NULL ${column}`});
+          shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+        }
+      }
+    }
+    if(await exists(q,'study_lesson_preparations')) {
+      if(migration.version===33&&table==='study_courses'){
+        shape.columns=shape.columns.filter(c=>!['purpose','preparation_id'].includes(c.name));
+        shape.constraints=shape.constraints.filter(c=>!/(?:purpose|preparation_id)/.test(c.definition));
+      }
+      if(migration.version===34&&table==='study_lesson_sessions'){
+        const added=['purpose','preparation_id','path_version','adaptation_snapshot','adaptation_sha256','child_choice','adult_availability'];
+        shape.columns=shape.columns.filter(c=>!added.includes(c.name));
+        shape.constraints=shape.constraints.filter(c=>!added.some(name=>c.definition.includes(name))&&!c.definition.includes('jsonb_array_length(mainline)')&&!/^CHECK \(step_index/.test(c.definition));
+        for(const definition of ["CHECK (jsonb_typeof(mainline) = 'array'::text AND jsonb_array_length(mainline) = 7)","CHECK (step_index >= 0 AND step_index <= 7)","CHECK (status = 'completed'::text AND step_index = 7 AND completed_at IS NOT NULL OR status <> 'completed'::text AND step_index < 7 AND completed_at IS NULL)"])shape.constraints.push({contype:'c',condeferrable:false,condeferred:false,convalidated:true,definition});
+        shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+      }
+      if(migration.version===34&&table==='study_lesson_commands')for(const c of shape.constraints)c.definition=c.definition.replace(/, 'clarify_concept'::text/g,'');
+      if(migration.version===35&&table==='study_lesson_agent_turns')for(const c of shape.constraints)if(c.contype==='c'&&c.definition==='CHECK (step_index >= 0 AND step_index <= 15)')c.definition='CHECK (step_index >= 0 AND step_index <= 6)';
+    }
+    if(await exists(q,'study_learner_identities')) {
+      if(migration.version===32&&table==='study_learners') {
+        shape.constraints=shape.constraints.filter(c=>!c.definition.includes('REFERENCES study_learner_identities'));
+      }
+      if(migration.version===37&&table==='study_classroom_sessions') {
+        shape.triggers=shape.triggers.filter(t=>t.function!=='studyc_learner_identity_guard');
+        shape.constraints=shape.constraints.filter(c=>!c.definition.includes('REFERENCES study_learner_identities')&&!c.definition.includes('learner_card_version IS NULL OR learner_id IS NOT NULL'));
+        for(const definition of ['FOREIGN KEY (learner_id, user_id) REFERENCES study_learners(id, user_id) ON DELETE CASCADE','CHECK ((learner_id IS NULL) = (learner_card_version IS NULL))'])shape.constraints.push({contype:definition.startsWith('FOREIGN')?'f':'c',condeferrable:false,condeferred:false,convalidated:true,definition});
+        shape.constraints.sort((a,b)=>stable(a).localeCompare(stable(b)));
+      }
+    }
+    tables[table]=shape;
+  }
+  if (migration.version === 43) {
+    const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_curriculum_knowledge_guard()')`);
+    if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(CURRICULUM_KNOWLEDGE_GUARD))throw Error('StudyC curriculum knowledge function drift');
+    return{tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
+  if (migration.version === 42) {
+    const functions=[];
+    for(const [name,body] of [['studyc_knowledge_practice_guard',KNOWLEDGE_PRACTICE_GUARD],['studyc_lesson_guard',KNOWLEDGE_PRACTICE_LESSON_GUARD]]) {
+      const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`,[name+'()']);
+      if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(body!))throw Error('StudyC knowledge practice function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return{tables,functions,sessions:await tableShape(q,'study_lesson_sessions')};
+  }
+  if (migration.version === 41) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_knowledge_evaluation_guard()')`);
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(KNOWLEDGE_EVALUATION_GUARD)) throw new Error('StudyC knowledge evaluation function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
+  if (migration.version === 40) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_learner_identity_guard()')`);
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(LEARNER_IDENTITY_GUARD)) throw new Error('StudyC learner identity function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)},profiles:await tableShape(q,'study_learners'),classrooms:await tableShape(q,'study_classroom_sessions')};
+  }
+  if (migration.version === 39) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_knowledge_status_guard()')`);
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(KNOWLEDGE_STATUS_GUARD)) throw new Error('StudyC knowledge status function drift');
+    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
+  if(migration.version===38){
+    const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_classroom_ai_guard()')`);
+    if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(CLASSROOM_AI_GUARD))throw Error('StudyC classroom AI function drift');
+    return{tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
+  if(migration.version===37){
+    const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_classroom_guard()')`);
+    if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(CLASSROOM_GUARD))throw Error('StudyC classroom function drift');
+    return{tables,guard:{...fn,body:whitespace(fn.body)}};
+  }
+  if(migration.version===36){
+    const functions=[];
+    for(const [name,body] of [['studyc_preparation_guard',PREPARATION_GUARD],['studyc_course_guard',ADAPTIVE_COURSE_GUARD],['studyc_lesson_guard',ADAPTIVE_LESSON_GUARD]]){
+      const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`,[name+'()']);
+      const expected=name==='studyc_lesson_guard'&&await exists(q,'study_knowledge_practices')?KNOWLEDGE_PRACTICE_LESSON_GUARD:body!;
+      if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(expected))throw Error('StudyC preparation function drift');functions.push({...fn,body:whitespace(body!)});
+    }
+    return{tables,functions,courses:await tableShape(q,'study_courses'),sessions:await legacyLessonShape(q),commands:await tableShape(q,'study_lesson_commands'),turns:await tableShape(q,'study_lesson_agent_turns')};
+  }
+  if(migration.version===35) {
+    const functions=[];
+    for(const [name,body] of [['studyc_teaching_guard',TEACHING_GUARD],['studyc_letta_guard',TEACHING_LETTA_GUARD]]) {
+      const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure($1)`,[name+'()']);
+      if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(body!))throw Error('StudyC teaching function drift');
+      functions.push({...fn,body:whitespace(fn.body)});
+    }
+    return {tables,functions,runtime:await tableShape(q,'study_letta_runtimes'),submissions:await tableShape(q,'study_letta_submissions'),jobs:await tableShape(q,'study_generation_jobs')};
+  }
+  if (migration.version === 34) {
+    const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_lesson_guard()')`);
+    const expected=await exists(q,'study_knowledge_practices')?KNOWLEDGE_PRACTICE_LESSON_GUARD:await exists(q,'study_lesson_preparations')?ADAPTIVE_LESSON_GUARD:LESSON_GUARD;
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(expected)) throw new Error('StudyC lesson function drift');
+    return {tables,guard:{...fn,body:whitespace(LESSON_GUARD)}};
+  }
   if (migration.version === 33) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_course_guard()')`);
-    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(COURSE_GUARD)) throw new Error('StudyC course function drift');
-    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+    const expected=await exists(q,'study_lesson_preparations')?ADAPTIVE_COURSE_GUARD:COURSE_GUARD;
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger' || whitespace(fn.body) !== whitespace(expected)) throw new Error('StudyC course function drift');
+    return {tables,guard:{...fn,body:whitespace(COURSE_GUARD)}};
   }
   if (migration.version === 32) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_learner_guard()')`);
@@ -326,8 +470,9 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
   }
   if (migration.version === 25) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_letta_guard()')`);
-    if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(LETTA_GUARD)) throw new Error('StudyC Letta function drift');
-    return {tables,guard:{...fn,body:whitespace(fn.body)}};
+    const expected=await exists(q,'study_lesson_agent_turns')?TEACHING_LETTA_GUARD:LETTA_GUARD;
+    if (!fn || fn.security_definer || fn.language!=='plpgsql' || fn.result!=='trigger' || whitespace(fn.body)!==whitespace(expected)) throw new Error('StudyC Letta function drift');
+    return {tables,guard:{...fn,body:whitespace(LETTA_GUARD)}};
   }
   if (migration.version === 24) {
     const [fn] = await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_profile_history_immutable()')`);
@@ -414,7 +559,7 @@ async function migrateAdditions(q: Transaction, history: MigrationRow[]) {
       history = await readHistory(q);
     }
     const row = requireVersion(history[migration.version - 1], migration.version, migration.name, additionChecksum(migration));
-    if (hash(await additionShape(q, migration)) !== row.schema_fingerprint) throw new Error('StudyC learning schema drift detected');
+    if (hash(await additionShape(q, migration)) !== row.schema_fingerprint) throw new Error(`StudyC learning schema drift detected at migration ${migration.version}`);
   }
 }
 
@@ -478,6 +623,6 @@ export async function checkMigrations(db: Db): Promise<void> {
   }
   for (const migration of LEARNING_MIGRATIONS) {
     const row = requireVersion(history[migration.version - 1], migration.version, migration.name, additionChecksum(migration));
-    if (hash(await additionShape(db, migration)) !== row.schema_fingerprint) throw new Error('StudyC learning schema drift detected');
+    if (hash(await additionShape(db, migration)) !== row.schema_fingerprint) throw new Error(`StudyC learning schema drift detected (v${migration.version})`);
   }
 }
