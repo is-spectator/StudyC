@@ -306,6 +306,217 @@
   flex-shrink: 0;
   color: var(--muted);
 }
+.reviewed-courses {
+  margin: 0 0 32px;
+  min-width: 0;
+}
+.reviewed-course-library {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+}
+.reviewed-course-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 24px 0 16px;
+}
+.reviewed-course-library .reviewed-course-heading {
+  margin-top: 0;
+}
+.reviewed-course-heading :is(h1, h2) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.reviewed-course-heading h1 {
+  font-size: 28px;
+}
+.reviewed-course-heading h2 {
+  font-size: 23px;
+}
+.reviewed-course-source,
+.reviewed-course-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.reviewed-course-status {
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+.reviewed-courses p,
+.reviewed-courses li {
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.reviewed-course-note {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.reviewed-course-section {
+  margin: 28px 0;
+}
+.reviewed-course-section h2,
+.reviewed-course-confirm h2 {
+  font-size: 20px;
+  margin: 0 0 14px;
+}
+.reviewed-course-section h3,
+.reviewed-course-library > h3 {
+  font-size: 15px;
+}
+.reviewed-course-steps {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+  display: grid;
+  gap: 16px;
+}
+.reviewed-course-step article {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  background: white;
+}
+.reviewed-course-step-title > span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.reviewed-course-step-title h3 {
+  margin: 6px 0 18px;
+  font-size: 17px;
+}
+.reviewed-course-step h4 {
+  font-size: 13px;
+  margin: 16px 0 4px;
+}
+.reviewed-course-script {
+  font-size: 14px;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.reviewed-course-group {
+  margin: 16px 0;
+  border-block-start: 1px solid var(--line);
+  padding-top: 16px;
+}
+.reviewed-course-group > summary {
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.reviewed-course-confirm {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  margin: 32px 0;
+  background: var(--soft);
+}
+.reviewed-course-confirm h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.reviewed-course-confirm label {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.reviewed-course-confirm input {
+  margin-top: 6px;
+  flex-shrink: 0;
+  accent-color: var(--ink);
+}
+.reviewed-course-cards {
+  list-style: none;
+  padding: 0;
+}
+.reviewed-course-cards > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reviewed-course-cards .cloud-field-hint {
+  margin: 4px 0;
+}
+.segment-diagram {
+  margin: 18px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--bg);
+  min-width: 0;
+}
+.segment-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.segment-diagram.is-vertical svg {
+  max-height: 420px;
+}
+.segment-diagram figcaption {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.reviewed-course-context > summary {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.reviewed-course-scaffold {
+  margin: 18px 0;
+}
+.reviewed-course-scaffold table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: fixed;
+}
+.reviewed-course-scaffold :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.reviewed-course-scaffold td {
+  color: var(--muted);
+}
+@media (max-width: 580px) {
+  .reviewed-course-library,
+  .reviewed-course-step article,
+  .reviewed-course-confirm {
+    padding: 16px;
+  }
+  .reviewed-course-heading h1 {
+    font-size: 23px;
+  }
+}
 @media (max-width: 580px) {
   .image-review.is-ready {
     grid-template-columns: minmax(0, 1fr);

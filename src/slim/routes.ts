@@ -37,6 +37,10 @@ export function parseSlimRoute(path: string): StudyRoute {
       thread = url.searchParams.get("thread");
     if (job && uuid.test(job) && url.pathname === "/plan")
       query.set("slimJob", job);
+    const course = url.searchParams.getAll("reviewedCourse");
+    if (url.pathname === "/plan" && course.length) {
+      for (const value of course) query.append("reviewedCourse", value);
+    }
     const suffix =
       url.pathname === "/materials"
         ? "/materials"

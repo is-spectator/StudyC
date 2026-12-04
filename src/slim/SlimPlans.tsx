@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LoaderCircle, RefreshCw, Route } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import PlansPanel from "../study/plans/PlansPanel";
@@ -6,18 +6,33 @@ import { studySetPath } from "../study/routes";
 import type { MaterialSummary } from "../study/api";
 import { GenerateDialog } from "./Dialogs";
 import { errorText, jobError, type Build } from "./model";
+import { reviewedCourseSelection } from "./reviewed-course-route";
+const ReviewedCourses = lazy(() => import("./ReviewedCourses"));
 
-export default function SlimPlans({
-  studySetId,
-  materials,
-  path,
-  onNavigate,
-}: {
+type Props = {
   studySetId: string;
   materials: MaterialSummary[];
   path: string;
   onNavigate: (path: string) => boolean;
-}) {
+  onOpenLearnerCard: () => void;
+  learnerRevision: number;
+};
+
+export default function SlimPlans(props: Props) {
+  const selection = reviewedCourseSelection(props.path, props.studySetId);
+  const dailyJob = new URLSearchParams(props.path.split("?")[1]).has("slimJob");
+  return <>
+    {!dailyJob || selection.kind !== "list" ? <Suspense fallback={<p role="status">正在打开样板课程…</p>}><ReviewedCourses studySetId={props.studySetId} path={props.path} onNavigate={props.onNavigate} onOpenLearnerCard={props.onOpenLearnerCard} learnerRevision={props.learnerRevision} /></Suspense> : null}
+    {selection.kind === "list" ? <DailyPlans {...props} /> : null}
+  </>;
+}
+
+function DailyPlans({
+  studySetId,
+  materials,
+  path,
+  onNavigate,
+}: Props) {
   const auth = useAuth(),
     root = `/v1/study/sets/${studySetId}`,
     base = studySetPath(studySetId) + "/study-plan";
