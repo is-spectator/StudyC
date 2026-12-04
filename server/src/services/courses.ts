@@ -143,6 +143,6 @@ export class CourseService {
       // Only the positive student projection crosses this boundary. No template
       // object spread, grading result, parent script or future hint is returned.
       return{id:current.id,questionId:current.questionId,title:current.title,kind:current.kind,graph:current.graph,prompt:current.prompt,scaffold:current.scaffold,usesPreviousGraph:current.usesPreviousGraph,...(current.presentation?{presentation:current.presentation}:{})};
-    });
+    }, `studyc:lessons:${user}`);
   }
 }

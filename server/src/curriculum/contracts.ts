@@ -35,5 +35,6 @@ export type AnswerRule=
 export interface CourseStepDefinition {id:string;title:string;phase:CoursePhase;text:string[];visual:CourseVisual|null;interaction:CourseInteraction|null;rule:AnswerRule|null;help:{P:StepHelp;E:StepHelp}|null;teachesStepId:string|null}
 export interface CourseDefinition {summary:CourseSummary;objectives:string[];prerequisites:string[];selfLearningBoundary:string;steps:CourseStepDefinition[]}
 /** Entire JSON is PRIVATE. Persist this snapshot, then project one step. */
-export interface CoursePlan extends CourseOptions {schemaVersion:1;catalogVersion:typeof COURSE_MARKET_VERSION;courseId:CourseId;courseVersion:1;summary:CourseSummary;objectives:string[];prerequisites:string[];selfLearningBoundary:string;steps:CourseStepDefinition[]}
+export interface MaterialCourseOrigin {ruleVersion:'ks-004.material.v1';templateId:CourseId;bodySha256:string;recipeVersion:'reviewed-variants.v1';variantKey:string;knowledgeIds:string[]}
+export interface CoursePlan extends CourseOptions {schemaVersion:1;catalogVersion:typeof COURSE_MARKET_VERSION;courseId:string;courseVersion:1;summary:CourseSummary;objectives:string[];prerequisites:string[];selfLearningBoundary:string;steps:CourseStepDefinition[];materialOrigin?:MaterialCourseOrigin}
 export interface AnswerGrade {status:'correct'|'incorrect'|'unanswered'|'invalid';checks:{response:'correct'|'incorrect'|'unobserved'|'invalid'};feedback:string;misconception:MisconceptionCode|null;remediationId:string|null;advanceAllowed:boolean}

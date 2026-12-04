@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, Download, Eye, Heading2, History, List, PenLine, Quote, Redo2, RefreshCw, Save, Undo2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, CheckCircle2, Download, Eye, Heading2, History, List, PenLine, Quote, Redo2, RefreshCw, Save, Undo2 } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { AuthApiError } from '../auth/api';
 import { captureStorageSession } from '../lib/account-storage';
@@ -8,6 +8,7 @@ import { acknowledgesAttempt, createDraftStore, sameText, type MaterialDraft, ty
 import { registerStudyLeaveGuard } from './navigation';
 import SafeMarkdown from './notes/SafeMarkdown';
 import MaterialHistory from './experience/MaterialHistory';
+import MaterialKnowledgePanel from '../slim/MaterialKnowledgePanel';
 import './editor.css';
 import './editor-trial.css';
 
@@ -272,6 +273,7 @@ export default function MaterialEditor({ studySetId, materialId, onNavigate, onS
     </div>
     {historyOpen && materialId && server.current ? <MaterialHistory studySetId={studySetId} materialId={materialId} currentVersion={server.current.version} hasUnsavedChanges={isDirty()||draftBlocked||!!conflict} onClose={()=>setHistoryOpen(false)} onRestore={remote=>{if(!alive.current||isDirty())return;server.current=remote;const next={...latest.current,title:remote.title,body:remote.body,baseVersion:remote.version,pending:undefined,updatedAt:Date.now()};latest.current=next;setDraft(next);clearDraft(studySetId,id);history.current={past:[],future:[],field:'',at:0};setConflict(null);setError('');setStatus('已恢复为新的云端版本');setHistoryOpen(false);setView('read');onSaved(remote);}}/> : null}
     {loading ? <p role="status">正在加载资料…</p> : loadError ? <div className="study-editor-alert" role="alert"><AlertCircle/><div><p>{loadError}</p><button className="btn" onClick={() => setLoadAttempt(v => v + 1)}><RefreshCw size={15}/>重新加载</button>{initial.draft && <button className="btn" onClick={download}>下载本机草稿</button>}</div></div> : <>
+      {materialId && server.current ? <button className="btn material-knowledge-entry" onClick={()=>{const panel=document.getElementById(`material-knowledge-${materialId}`);panel?.scrollIntoView({block:'start',behavior:'instant'});panel?.focus({preventScroll:true});}}><BookOpen size={16}/>查看可学知识与课程</button> : null}
       <div className="trial-editor-formatbar" role="toolbar" aria-label="笔记显示与编辑工具">
         <label className="trial-editor-font"><span className="trial-editor-sr-only">笔记显示字体</span><select aria-label="笔记显示字体" value={font} onChange={event => setFont(event.target.value)}><option value={'Inter, "PingFang SC", sans-serif'}>Inter</option><option value={'"Songti SC", SimSun, serif'}>宋体</option><option value={'"SFMono-Regular", Consolas, monospace'}>等宽</option></select></label>
         <label className="trial-editor-size"><span className="trial-editor-sr-only">笔记显示字号</span><select aria-label="笔记显示字号" value={fontSize} onChange={event => setFontSize(Number(event.target.value))}>{[14, 15, 16, 18, 20].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
@@ -301,6 +303,7 @@ export default function MaterialEditor({ studySetId, materialId, onNavigate, onS
         </>}
         <div className="study-editor-footer"><span>{Array.from(draft.body).length.toLocaleString()} 字</span><span>{view === 'edit' ? '编辑后点击保存，同步到你的学习集' : '仅你可见'}</span></div>
       </div>
+      {materialId && server.current ? <MaterialKnowledgePanel key={materialId} studySetId={studySetId} materialId={materialId} version={server.current.version} body={server.current.body} disabled={isDirty()||busy||!!conflict||draftBlocked} onNavigate={onNavigate}/> : null}
       {conflict && <section className="study-editor-conflict" aria-label="解决版本冲突"><h2>资料已在另一处修改</h2><p>两个版本都在这里。选择云端版本会替换当前草稿；保留草稿后，需要再次点击保存才会更新云端。</p><div className="study-editor-versions"><label>我的草稿<input aria-label="我的草稿名称" readOnly value={draft.title}/><textarea aria-label="我的草稿" readOnly value={draft.body}/></label><label>云端版本 · {conflict.version}<input aria-label="云端资料名称" readOnly value={conflict.title}/><textarea aria-label="云端版本" readOnly value={conflict.body}/></label></div><div className="study-editor-conflict-actions"><button className="btn" onClick={useRemote}>使用云端版本</button><button className="btn btn-black" onClick={keepDraft}>保留我的草稿继续编辑</button><button className="btn" onClick={download}>下载我的草稿</button></div></section>}
     </>}
   </section>;

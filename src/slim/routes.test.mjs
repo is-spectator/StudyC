@@ -75,3 +75,13 @@ test("market, owned courses and classrooms have bounded independent routes", () 
     assert.equal(parseSlimRoute(path).kind,'not-found',path);
   }
 });
+
+test("the learner card is a standalone Slim page, not a study set or profile editor route", () => {
+  for (const path of ['/platform/learner', '/platform/learner/', '/platform/learner?from=account']) {
+    assert.deepEqual(parseSlimRoute(path), {kind: 'learner'});
+    assert.equal(isSlimPage(path), true);
+  }
+  for (const path of ['/platform/learner/another-child', '/platform/learners', '//elsewhere.test/platform/learner']) {
+    assert.equal(parseSlimRoute(path).kind, 'not-found', path);
+  }
+});

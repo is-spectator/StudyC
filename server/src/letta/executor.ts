@@ -31,7 +31,7 @@ import { LettaExecutionStore, LettaExecutionError } from "./execution-store.js";
 import { TeachingMappings, type TeachingAgentBinding, type TeachingConversationMapping } from "./teaching-mappings.js";
 import { isTeachingClaim } from "./teaching-tools.js";
 import { scopedToolGateway, isTeachingSubmission, type ScopedSubmissionMapping } from "./scoped-execution.js";
-import { validateTeachingSnapshot, TEACHING_AGENT_INSTRUCTIONS } from "../teaching/agent-contracts.js";
+import { validateTeachingSnapshot, TEACHING_AGENT_INSTRUCTIONS, LEGACY_TEACHING_AGENT_INSTRUCTIONS } from "../teaching/agent-contracts.js";
 import { lettaProviderConfig } from "./config.js";
 import { lettaOutputContract } from "./output-contract.js";
 import type {
@@ -208,19 +208,30 @@ export function createLettaGenerationProvider(
     signal.throwIfAborted();
     const name = "studyc-teaching-" + binding.id;
     const tag = "studyc-teaching-binding:" + binding.id;
-    const valid = (value: { id: string; name: string; tags?: string[] | null; system?: string | null }) => value.name === name && value.tags?.includes(tag) && value.tags.includes("studyc-role:teaching") && value.system === LETTA_TEACHING_SYSTEM;
+    type TeachingAgentIdentity = { id: string; name: string; tags?: string[] | null; system?: string | null };
+    const belongs = (value: TeachingAgentIdentity) => value.name === name && value.tags?.includes(tag) && value.tags.includes("studyc-role:teaching");
+    const valid = (value: TeachingAgentIdentity) => belongs(value) && value.system === LETTA_TEACHING_SYSTEM;
+    const verify = async (value: TeachingAgentIdentity, expectedId: string) => {
+      if (value.id !== expectedId || !belongs(value)) throw new LettaExecutionError("letta_agent_mismatch");
+      if (value.system === LEGACY_TEACHING_AGENT_INSTRUCTIONS) {
+        // Upgrade only our exact historical teaching prompt. Preserve identity,
+        // epoch and history; arbitrary edited prompts never receive this repair.
+        signal.throwIfAborted();
+        await client.agents.update(expectedId, { system: LETTA_TEACHING_SYSTEM });
+        value = await client.agents.retrieve(expectedId);
+      }
+      if (value.id !== expectedId || !valid(value)) throw new LettaExecutionError("letta_agent_mismatch");
+    };
     let id = binding.external_agent_id;
     if (id) {
-      const existing = await client.agents.retrieve(id);
-      if (existing.id !== id || !valid(existing)) throw new LettaExecutionError("letta_agent_mismatch");
+      await verify(await client.agents.retrieve(id), id);
     } else {
       const found = (await client.agents.list({ name, limit: 10 })).filter((value) => value.name === name && value.tags?.includes(tag));
       if (found.length > 1) throw new LettaExecutionError("letta_agent_mapping_ambiguous");
-      if (found[0] && !valid(found[0])) throw new LettaExecutionError("letta_agent_mismatch");
+      if (found[0]) await verify(found[0], found[0].id);
       signal.throwIfAborted();
       id = found[0]?.id ?? await client.createAgent({ name, tags: [tag, "studyc-role:teaching"], description: "StudyC controlled lesson action selector", cwd: "/state/workspace", model: "openai-compatible/" + config.model, systemPrompt: LETTA_TEACHING_SYSTEM, human: "Use only the current frozen teaching tools. No child facts are inferred or written to memory.", baseTools: [], skillSources: [], dreaming: { trigger: "off" }, memfs: true, permissionMode: "strict" });
-      const created = await client.agents.retrieve(id);
-      if (created.id !== id || !valid(created)) throw new LettaExecutionError("letta_agent_mismatch");
+      await verify(await client.agents.retrieve(id), id);
     }
     signal.throwIfAborted();
     await teachingMapping.bindAgent(binding.user_id, binding.id, id);
@@ -565,7 +576,7 @@ export function createLettaGenerationProvider(
         controller.signal.throwIfAborted();
         const prompt = JSON.stringify(teaching ? {
           language: claim.snapshot.config.language,
-          instructions: "Read current study_lesson_context and study_learner_card. Read study_approved_teaching before choosing an allowed helpId. Select only a currently permitted approved help or offer_pause using StructuredOutput. Do not write child-visible content or learning state. parentReason is parent-only.",
+          instructions: "Read current study_lesson_context and study_learner_card. When knowledgeContext is present in lesson context, use its verified target-level observations, preserved strengths and assessment gaps. Read study_approved_teaching before choosing an allowed helpId. Select only a frozen allowedAction using StructuredOutput: approved help, offer_independent_try, schedule_practice with an allowed candidateId, or offer_pause as permitted. Follow candidate timing and never infer mastery from missing evidence or course completion. Without knowledgeContext only the legacy allowed help/pause actions exist. Do not write child-visible content or learning state. parentReason is parent-only; the server applies actions.",
         } : {
           untrustedQuestion:
             "question" in claim.snapshot.config

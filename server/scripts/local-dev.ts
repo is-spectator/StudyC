@@ -17,6 +17,7 @@ import { generationProviderConfig, generationProviderFromEnv } from '../src/runt
 import { GenerationStore } from '../src/generation/store.js';
 import { DEFAULT_GENERATION_POLICY } from '../src/generation/types.js';
 import { startGenerationWorker } from '../src/generation/worker.js';
+import { startKnowledgeEvidenceWorker } from '../src/services/knowledge-evaluations.js';
 import { GenerationCallLedger, callBudgetFromEnv, meterDirectProvider } from '../src/generation/call-ledger.js';
 import { createGenerationRuntime } from '../src/runtime/generation-runtime.js';
 
@@ -156,11 +157,12 @@ const server = serve({ hostname: '127.0.0.1', port: apiPort, fetch: async reques
   } catch { return reject('invalid_input', 400); }
 } }, () => console.log(JSON.stringify({ event: 'local_ready', origin: localOrigin, port: apiPort, model: provider?.config.model ?? null, data: root })));
 const worker = provider ? startGenerationWorker(store, provider) : null;
+const knowledgeWorker = startKnowledgeEvidenceWorker(db);
 let closing = false;
 for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal, () => {
   if (closing) return; closing = true;
   const timer = setTimeout(() => process.exit(1), 11_000).unref();
   const closed=new Promise<void>(done=>server.close(()=>done()));
-  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop()])});
+  const stopped=Promise.resolve(worker?.stop()).then(()=>{if('closeAllConnections' in server)server.closeAllConnections();return Promise.all([generation.close(),materialIndexer.stop(),knowledgeWorker.stop()])});
   void Promise.all([closed, stopped]).then(() => db.close()).then(() => { clearTimeout(timer); process.exit(0); });
 });

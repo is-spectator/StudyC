@@ -14,8 +14,8 @@ import { normalizeConfig, PROMPTS } from './kinds.js';
 import { rawFromMiniAppDocument, validateMiniAppDocument, validateMiniAppOutput } from './mini-app.js';
 import { validateAssignmentGradeResult } from './assignment-grade.js';
 import { validateReadArticleResult } from './read-article.js';
-import { TeachingMappings, type TeachingTurnWithJob } from '../letta/teaching-mappings.js';
-import { validateTeachingOutput } from '../teaching/agent-contracts.js';
+import { assertKnowledgeContextCurrent, TeachingMappings, type TeachingTurnWithJob } from '../letta/teaching-mappings.js';
+import { validateTeachingOutput, validateTeachingSnapshot } from '../teaching/agent-contracts.js';
 import { GenerationError, MAX_SOURCES, MAX_SOURCE_BYTES, NOT_SENT_USAGE, UNKNOWN_USAGE,
   type ClaimedGeneration, type GenerationInput, type GenerationOutcome, type GenerationPolicy,
   type GenerationProviderConfig, type GenerationSnapshot, type GenerationStatus, type GenerationUsage, type GenerationKind, type GenerationResult, type LettaGenerationProviderConfig } from './types.js';
@@ -66,6 +66,7 @@ export interface LessonAgentTurnView {
   id:string;jobId:string;sessionId:string;sessionVersion:number;stepId:string;status:GenerationStatus;
   disposition:'active'|'discarded'|'delivered';suggestsPause:boolean;deliveryId:string|null;deliveredSessionVersion:number|null;
   errorCode:string|null;createdAt:string;updatedAt:string;
+  knowledgeAdvice?:{action:'help'|'pause'|'try'|'practice';reason:string;practiceTitle:string|null};
 }
 
 function normalized(input: GenerationInput): GenerationInput {
@@ -370,8 +371,26 @@ export class GenerationStore {
   }
 
   private turnView(t:TeachingTurnWithJob):LessonAgentTurnView {
+    let knowledgeAdvice:LessonAgentTurnView['knowledgeAdvice'];
+    if(t.context_snapshot.knowledgeContext&&t.job_status==='succeeded'&&t.result&&t.disposition!=='discarded'){
+      const context=validateTeachingSnapshot(t.context_snapshot),result=validateTeachingOutput(t.result,context),guidance=context.knowledgeContext!;
+      const action=result.action.type==='show_approved_help'?'help':result.action.type==='offer_pause'?'pause':result.action.type==='offer_independent_try'?'try':'practice';
+      const candidateId=result.action.type==='schedule_practice'?result.action.candidateId:null;
+      knowledgeAdvice={action,reason:guidance.reason,practiceTitle:candidateId?guidance.candidates.find(candidate=>candidate.id===candidateId)!.title:null};
+    }
     return{id:t.id,jobId:t.job_id,sessionId:t.session_id,sessionVersion:t.session_version,stepId:t.question_id,status:t.job_status,disposition:t.disposition,
-      suggestsPause:t.disposition==='active'&&t.job_status==='succeeded'&&t.result?.action?.type==='offer_pause',deliveryId:t.delivery_id,deliveredSessionVersion:t.delivered_session_version,errorCode:t.error_code,createdAt:iso(t.created_at),updatedAt:iso(t.updated_at)};
+      suggestsPause:t.disposition==='active'&&t.job_status==='succeeded'&&t.result?.action?.type==='offer_pause',deliveryId:t.delivery_id,deliveredSessionVersion:t.delivered_session_version,errorCode:t.error_code,createdAt:iso(t.created_at),updatedAt:iso(t.updated_at),...(knowledgeAdvice?{knowledgeAdvice}:{})};
+  }
+  /** Retire unapplied recommendations when another classroom changes the child's
+   * evidence. Keep the completed job/usage as history and never rewrite a delivered
+   * decision. The final apply and execution fences still verify current truth. */
+  private async refreshLessonTurnKnowledge(q:Queryable,t:TeachingTurnWithJob):Promise<TeachingTurnWithJob>{
+    if(t.disposition!=='active'||!t.context_snapshot.knowledgeContext||!['queued','running','succeeded'].includes(t.job_status))return t;
+    try{await assertKnowledgeContextCurrent(q,validateTeachingSnapshot(t.context_snapshot));return t}
+    catch(error){if(!(error instanceof GenerationError)||error.code!=='job_conflict')throw error}
+    const [updated]=await q.query<{disposition:'discarded';updated_at:Date}>("UPDATE study_lesson_agent_turns SET disposition='discarded',updated_at=now() WHERE id=$1 AND user_id=$2 AND disposition='active' RETURNING disposition,updated_at",[t.id,t.user_id]);
+    if(updated)return{...t,...updated};
+    return new TeachingMappings(this.db).getTurnInTransaction(q,t.user_id,t.study_set_id,t.session_id,t.id);
   }
   private async lessonScope(q:Queryable,user:string,set:string,sessionId:string){
     if(!uuid.test(set)||!uuid.test(sessionId))throw invalid();await this.scope(q,user,set);
@@ -388,12 +407,13 @@ export class GenerationStore {
       if(old){
         if(old.kind!=='lesson_turn'||old.request_digest!==requestHash)throw new GenerationError('idempotency_conflict','同一次教学请求的课堂版本已变化，请核对原请求。');
         const [t]=await q.query<{id:string}>('SELECT id FROM study_lesson_agent_turns WHERE job_id=$1 AND user_id=$2',[old.id,user]);
-        if(!t)throw missing();return{turn:this.turnView(await mappings.getTurnInTransaction(q,user,set,sessionId,t.id)),replayed:true};
+        if(!t)throw missing();return{turn:this.turnView(await this.refreshLessonTurnKnowledge(q,await mappings.getTurnInTransaction(q,user,set,sessionId,t.id))),replayed:true};
       }
       if(!this.gates.acceptNew||!this.lessonProviderConfig)throw unavailable();
       if((await q.query('SELECT id FROM study_generation_attempts WHERE user_id=$1 AND client_request_id=$2',[user,key])).length)throw new GenerationError('idempotency_conflict','该请求标识已用于其他生成操作。');
       const context=await mappings.buildContextInTransaction(q,user,set,sessionId,input.expectedSessionVersion);
-      if((await q.query(`SELECT t.id FROM study_lesson_agent_turns t JOIN study_generation_jobs j ON j.id=t.job_id WHERE t.session_id=$1 AND t.user_id=$2 AND t.session_version=$3 AND t.disposition='active' AND j.status IN('queued','running','succeeded') LIMIT 1`,[sessionId,user,input.expectedSessionVersion])).length)throw conflict();
+      const pending=await q.query<TeachingTurnWithJob>(`SELECT t.*,j.status AS job_status,j.result,j.current_attempt_id,j.error_code FROM study_lesson_agent_turns t JOIN study_generation_jobs j ON j.id=t.job_id WHERE t.session_id=$1 AND t.user_id=$2 AND t.session_version=$3 AND t.disposition='active' AND j.status IN('queued','running','succeeded')`,[sessionId,user,input.expectedSessionVersion]);
+      for(const turn of pending)if((await this.refreshLessonTurnKnowledge(q,turn)).disposition==='active')throw conflict();
       const snapshot:GenerationSnapshot={schemaVersion:4,promptVersion:'lesson-turn-v1',sources:[],config:{language:context.learnerCard.fields.language??'zh-CN'},teaching:context},now=this.now();
       const [job]=await q.query<JobRow>(`INSERT INTO study_generation_jobs(user_id,study_set_id,kind,client_request_id,request_digest,input_snapshot,provider_config,status,created_at,updated_at) VALUES($1,$2,'lesson_turn',$3,$4,$5,$6,'queued',$7,$7) RETURNING *`,[user,set,key,requestHash,JSON.stringify(snapshot),JSON.stringify(this.lessonProviderConfig),now.toISOString()]);
       await this.newAttempt(q,job!,key,'create',1,now);
@@ -402,18 +422,19 @@ export class GenerationStore {
     },lock);
   }
   async getLessonTurn(user:string,set:string,sessionId:string,turnId:string):Promise<{turn:LessonAgentTurnView}>{
-    if(!uuid.test(turnId))throw invalid();return this.db.tx(async q=>{await this.lessonScope(q,user,set,sessionId);return{turn:this.turnView(await new TeachingMappings(this.db).getTurnInTransaction(q,user,set,sessionId,turnId))}},lock);
+    if(!uuid.test(turnId))throw invalid();return this.db.tx(async q=>{await this.lessonScope(q,user,set,sessionId);return{turn:this.turnView(await this.refreshLessonTurnKnowledge(q,await new TeachingMappings(this.db).getTurnInTransaction(q,user,set,sessionId,turnId)))}},lock);
   }
   async listLessonTurns(user:string,set:string,sessionId:string):Promise<{items:LessonAgentTurnView[]}>{
     return this.db.tx(async q=>{
       await this.lessonScope(q,user,set,sessionId);
       const rows=await q.query<TeachingTurnWithJob>(`SELECT t.*,j.status AS job_status,j.result,j.current_attempt_id,j.error_code FROM study_lesson_agent_turns t JOIN study_generation_jobs j ON j.id=t.job_id WHERE t.user_id=$1 AND t.study_set_id=$2 AND t.session_id=$3 ORDER BY t.created_at DESC,t.id DESC LIMIT 100`,[user,set,sessionId]);
-      return{items:rows.map(t=>this.turnView(t))};
+      const items:LessonAgentTurnView[]=[];for(const turn of rows)items.push(this.turnView(await this.refreshLessonTurnKnowledge(q,turn)));return{items};
     },lock);
   }
   private async assertLessonRetry(q:Queryable,user:string,set:string,job:JobRow,requireClosedExternal=true){
     const [live]=await q.query(`SELECT t.id FROM study_lesson_agent_turns t JOIN study_memory_epochs e ON e.user_id=t.user_id AND e.epoch=t.epoch JOIN study_lesson_sessions s ON s.id=t.session_id JOIN study_learners k ON k.id=t.learner_id AND k.user_id=t.user_id WHERE t.job_id=$1 AND t.user_id=$2 AND t.study_set_id=$3 AND e.state='active' AND t.disposition='active' AND s.status='active' AND s.version=t.session_version AND s.step_index=t.step_index AND s.mainline->>s.step_index=t.question_id AND k.version=t.learner_card_version`,[job.id,user,set]);
     if(!live)throw conflict();
+    await assertKnowledgeContextCurrent(q,validateTeachingSnapshot(job.input_snapshot.teaching));
     if(requireClosedExternal&&(await q.query("SELECT id FROM study_letta_submissions WHERE job_id=$1 AND status IN('intent','accepted','running','unknown','cancel_requested','quarantined') LIMIT 1",[job.id])).length)throw conflict();
   }
   async retryLessonTurn(user:string,set:string,sessionId:string,turnId:string,raw:unknown):Promise<{turn:LessonAgentTurnView;replayed:boolean}>{
@@ -594,6 +615,7 @@ export class GenerationStore {
   async renewLettaLease(claim:ClaimedGeneration):Promise<boolean> {
     if(claim.providerConfig.provider!=='bailian' || claim.providerConfig.execution!=='letta')return false;
     return this.db.tx(async q=>{
+      if(claim.snapshot.promptVersion==='lesson-turn-v1'){try{await assertKnowledgeContextCurrent(q,validateTeachingSnapshot(claim.snapshot.teaching))}catch{return false}}
       const now=this.now();
       const rows=await q.query(`UPDATE study_generation_attempts a SET lease_expires_at=least($6::timestamptz,a.started_at+interval '90 seconds')
         FROM study_generation_jobs j,users u WHERE a.id=$1 AND a.job_id=$2 AND a.user_id=$3 AND a.lease_token=$4

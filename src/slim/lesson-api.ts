@@ -40,11 +40,13 @@ export type CurrentLessonStep = StudentStep & {
   context: { questionId: string; step: StudentStep; answer: LessonDraft | null } | null;
 };
 export type LessonDelivery = { deliveryId: string; helpId: string; kind: "instruction" | "hint"; level: "P" | "E"; text: string; status: "issued" | "acknowledged" };
+export type KnowledgePracticeSummary = { id: string; title: string; reason: string; kind: "diagnostic" | "practice" | "review"; freshness: "fresh" | "seen" };
 export type LessonSummary = {
   id: string; courseId: string; courseVersion: number; learnerId: string; learnerCardVersion: number;
   version: number; status: "active" | "paused" | "completed"; stepIndex: number; stepCount: number;
   createdAt: string; updatedAt: string; completedAt: string | null;
   purpose?: "formal" | "diagnostic"; preparationId?: string;
+  practice?: KnowledgePracticeSummary;
 };
 export type LessonSession = LessonSummary & {
   currentStep: CurrentLessonStep | null; draft: LessonDraft | null; attempts: LessonAttempt[];
@@ -99,13 +101,22 @@ function parseReceipt(value: unknown): LessonReceipt {
 }
 function parseSummary(value: unknown, expectedId?: string): LessonSummary {
   const adaptive = object(value) && Object.hasOwn(value, "purpose");
+  const shortPractice = object(value) && Object.hasOwn(value, "practice");
+  let practice: KnowledgePracticeSummary | undefined;
+  if (shortPractice) {
+    const p = value.practice;
+    if (adaptive || !object(p) || !only(p, ["id", "title", "reason", "kind", "freshness"]) || !isCourseId(p.id)
+      || !validLearnerText(p.title, 240) || !p.title.trim() || !validLearnerText(p.reason, 2000) || !p.reason.trim()
+      || !["diagnostic", "practice", "review"].includes(String(p.kind)) || !["fresh", "seen"].includes(String(p.freshness))) return invalid();
+    practice = clone(p) as KnowledgePracticeSummary;
+  }
   if (!object(value) || !isCourseId(value.id) || (expectedId && value.id.toLowerCase() !== expectedId.toLowerCase()) || !isCourseId(value.courseId) || value.courseVersion !== 1 ||
       !isCourseId(value.learnerId) || !integer(value.learnerCardVersion, 1) || !integer(value.version, 1) || !["active", "paused", "completed"].includes(String(value.status)) ||
-      (adaptive ? !integer(value.stepCount, 1, 16) || !["formal", "diagnostic"].includes(String(value.purpose)) || !isCourseId(value.preparationId) : value.stepCount !== 7 || Object.hasOwn(value, "preparationId")) || !integer(value.stepIndex, 0, Number(value.stepCount)) || !instant(value.createdAt) || !instant(value.updatedAt) ||
+      (adaptive ? !integer(value.stepCount, 1, 16) || !["formal", "diagnostic"].includes(String(value.purpose)) || !isCourseId(value.preparationId) : (shortPractice ? !integer(value.stepCount, 1, 3) : value.stepCount !== 7) || Object.hasOwn(value, "preparationId")) || !integer(value.stepIndex, 0, Number(value.stepCount)) || !instant(value.createdAt) || !instant(value.updatedAt) ||
       (value.status === "completed" ? !instant(value.completedAt) : value.completedAt !== null)) return invalid();
   return { id: value.id.toLowerCase(), courseId: value.courseId.toLowerCase(), courseVersion: 1, learnerId: value.learnerId.toLowerCase(), learnerCardVersion: value.learnerCardVersion,
     version: value.version, status: value.status as LessonSummary["status"], stepIndex: value.stepIndex, stepCount: value.stepCount as number, createdAt: value.createdAt, updatedAt: value.updatedAt, completedAt: value.completedAt as string | null,
-    ...(adaptive ? { purpose: value.purpose as "formal" | "diagnostic", preparationId: value.preparationId as string } : {}) };
+    ...(adaptive ? { purpose: value.purpose as "formal" | "diagnostic", preparationId: value.preparationId as string } : {}), ...(practice ? { practice } : {}) };
 }
 function parseStep(value: unknown, current = false): StudentStep {
   if (!object(value) || !only(value, ["id", "questionId", "title", "kind", "graph", "prompt", "scaffold", "usesPreviousGraph", ...(Object.hasOwn(value, "presentation") ? ["presentation"] : []), ...(current ? ["responseKind", "context"] : [])]) || !question(value.id) || !question(value.questionId) || value.id !== value.questionId || !text(value.title, 240) || !value.title ||
@@ -138,7 +149,7 @@ function parseAttempt(value: unknown): LessonAttempt {
 }
 export function parseLessonSession(value: unknown, expectedId?: string): LessonSession {
   const base = parseSummary(value, expectedId);
-  if (!object(value) || !only(value, ["id", "courseId", "courseVersion", "learnerId", "learnerCardVersion", "version", "status", "stepIndex", "stepCount", "createdAt", "updatedAt", "completedAt", "currentStep", "draft", "attempts", "feedback", "delivery", "capabilities", "lastOperation", ...(base.purpose ? ["purpose", "preparationId"] : []), ...(Object.hasOwn(value, "adaptation") ? ["adaptation"] : []), ...(Object.hasOwn(value, "conceptClarification") ? ["conceptClarification"] : [])]) || !Array.isArray(value.attempts) || value.attempts.length > 1000 || !object(value.capabilities)) return invalid();
+  if (!object(value) || !only(value, ["id", "courseId", "courseVersion", "learnerId", "learnerCardVersion", "version", "status", "stepIndex", "stepCount", "createdAt", "updatedAt", "completedAt", "currentStep", "draft", "attempts", "feedback", "delivery", "capabilities", "lastOperation", ...(base.purpose ? ["purpose", "preparationId"] : []), ...(base.practice ? ["practice"] : []), ...(Object.hasOwn(value, "adaptation") ? ["adaptation"] : []), ...(Object.hasOwn(value, "conceptClarification") ? ["conceptClarification"] : [])]) || !Array.isArray(value.attempts) || value.attempts.length > 1000 || !object(value.capabilities)) return invalid();
   let currentStep: CurrentLessonStep | null = null;
   if (value.currentStep !== null) {
     const raw = value.currentStep;

@@ -8,6 +8,7 @@ export type LessonTeachingTurn = {
   disposition: "active" | "discarded" | "delivered"; suggestsPause: boolean;
   deliveryId: string | null; deliveredSessionVersion: number | null; errorCode: string | null;
   createdAt: string; updatedAt: string;
+  knowledgeAdvice?: { action: "help" | "pause" | "try" | "practice"; reason: string; practiceTitle: string | null };
 };
 export type TeachingRequest = { clientRequestId: string; expectedSessionVersion: number };
 export type TeachingApplyResult = { status: "stale"; session: LessonSession; turn: LessonTeachingTurn } |
@@ -21,7 +22,7 @@ function invalid(): never { throw new AuthApiError("invalid_response", "小C的�
 function id(v: unknown): string { if (!isCourseId(v)) throw new AuthApiError("invalid_request", "请核对当前课堂。"); return v.toLowerCase(); }
 function input(v: TeachingRequest) { if (!object(v) || !only(v, ["clientRequestId", "expectedSessionVersion"]) || !version(v.expectedSessionVersion)) throw new AuthApiError("invalid_request", "请核对当前课堂版本。"); return { clientRequestId: id(v.clientRequestId), expectedSessionVersion: v.expectedSessionVersion }; }
 export function parseLessonTeachingTurn(value: unknown, sessionId: string, turnId?: string): LessonTeachingTurn {
-  if (!object(value) || !only(value, ["id", "jobId", "sessionId", "sessionVersion", "stepId", "status", "disposition", "suggestsPause", "deliveryId", "deliveredSessionVersion", "errorCode", "createdAt", "updatedAt"]) ||
+  if (!object(value) || !only(value, ["id", "jobId", "sessionId", "sessionVersion", "stepId", "status", "disposition", "suggestsPause", "deliveryId", "deliveredSessionVersion", "errorCode", "createdAt", "updatedAt", ...(Object.hasOwn(value,"knowledgeAdvice") ? ["knowledgeAdvice"] : [])]) ||
       !isCourseId(value.id) || !isCourseId(value.jobId) || value.sessionId !== sessionId || (turnId && value.id !== turnId) || !version(value.sessionVersion) ||
       typeof value.stepId !== "string" || !/^(?:D0[1-4]|G0[1-6]|I0[1-4]|R0[12])$/.test(value.stepId) ||
       !["queued", "running", "succeeded", "failed", "cancelled", "interrupted"].includes(String(value.status)) || !["active", "discarded", "delivered"].includes(String(value.disposition)) ||
@@ -30,6 +31,15 @@ export function parseLessonTeachingTurn(value: unknown, sessionId: string, turnI
   if ((value.disposition === "delivered") !== (value.deliveredSessionVersion !== null) ||
       (value.disposition !== "delivered" && value.deliveryId !== null) ||
       (value.suggestsPause && (value.disposition !== "active" || value.status !== "succeeded"))) return invalid();
+  if (Object.hasOwn(value, "knowledgeAdvice")) {
+    const advice = value.knowledgeAdvice;
+    if (!object(advice) || !only(advice, ["action", "reason", "practiceTitle"]) || !["help", "pause", "try", "practice"].includes(String(advice.action))
+      || typeof advice.reason !== "string" || !advice.reason.trim() || advice.reason.length > 2000 || /[\u0000-\u001f\u007f-\u009f]/.test(advice.reason)
+      || value.status !== "succeeded" || value.disposition === "discarded"
+      || (advice.action === "practice" ? typeof advice.practiceTitle !== "string" || !advice.practiceTitle.trim() || advice.practiceTitle.length > 240 : advice.practiceTitle !== null)
+      || (value.disposition === "active" && value.suggestsPause !== (advice.action === "pause"))
+      || (value.deliveryId !== null && advice.action !== "help")) return invalid();
+  }
   return structuredClone(value) as LessonTeachingTurn;
 }
 export function teachingTurnIsCurrent(turn: LessonTeachingTurn, session: Pick<LessonSession, "id" | "version" | "status" | "currentStep">) {

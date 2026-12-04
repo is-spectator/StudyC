@@ -62,6 +62,27 @@ export async function openTestDb(options: { migrate?: boolean } = {}): Promise<D
 export async function dropAdditionsAfter(db: Db, version: number): Promise<void> {
   const {LEARNING_MIGRATIONS}=await import('../src/db/migrations.js');
   for(const migration of [...LEARNING_MIGRATIONS].reverse().filter(m=>m.version>version)){
+    if(migration.version===42){
+      const {ADAPTIVE_LESSON_GUARD}=await import('../src/db/lesson-preparations-schema.js');
+      const {LEGACY_ADAPTIVE_MAINLINE}=await import('../src/db/knowledge-practices-schema.js');
+      await db.exec(`DELETE FROM study_lesson_sessions WHERE path_version=3;
+        ALTER TABLE study_lesson_sessions DROP CONSTRAINT adaptive_mainline;
+        ALTER TABLE study_lesson_sessions DROP COLUMN practice_id;
+        ALTER TABLE study_lesson_sessions DROP CONSTRAINT study_lesson_sessions_path_version_check;
+        ALTER TABLE study_lesson_sessions ADD CONSTRAINT study_lesson_sessions_path_version_check CHECK(path_version IN(1,2));
+        ALTER TABLE study_lesson_sessions ADD CONSTRAINT adaptive_mainline ${LEGACY_ADAPTIVE_MAINLINE};
+        DROP INDEX lesson_one_open_course;DROP INDEX lesson_one_open_practice;
+        CREATE UNIQUE INDEX lesson_one_open_course ON study_lesson_sessions(user_id,course_id) WHERE status IN('active','paused');
+        CREATE OR REPLACE FUNCTION studyc_lesson_guard() RETURNS trigger AS $$${ADAPTIVE_LESSON_GUARD}$$ LANGUAGE plpgsql;`);
+    }
+    if(migration.version===40){
+      await db.exec(`DROP TRIGGER classroom_learner_required ON study_classroom_sessions;
+        ALTER TABLE study_learners DROP CONSTRAINT learner_profile_identity;
+        ALTER TABLE study_classroom_sessions DROP CONSTRAINT classroom_learner_identity,DROP CONSTRAINT classroom_identity_card_presence;
+        ALTER TABLE study_classroom_sessions ADD CONSTRAINT study_classroom_sessions_learner_id_user_id_fkey FOREIGN KEY(learner_id,user_id) REFERENCES study_learners(id,user_id) ON DELETE CASCADE;
+        ALTER TABLE study_classroom_sessions ADD CONSTRAINT study_classroom_sessions_check CHECK((learner_id IS NULL)=(learner_card_version IS NULL));`);
+    }
+
     if(migration.version===36){
       const {COURSE_GUARD}=await import('../src/db/courses-schema.js'),{LESSON_GUARD}=await import('../src/db/lesson-sessions-schema.js');
       await db.exec(`DELETE FROM study_lesson_preparations;
@@ -116,6 +137,11 @@ export async function dropAdditionsAfter(db: Db, version: number): Promise<void>
     if(migration.version===36)await db.exec('DROP FUNCTION studyc_preparation_guard();');
     if(migration.version===37)await db.exec('DROP FUNCTION studyc_classroom_guard();');
     if(migration.version===38)await db.exec('DROP FUNCTION studyc_classroom_ai_guard();');
+    if(migration.version===40)await db.exec('DROP FUNCTION studyc_learner_identity_guard();');
+    if(migration.version===41)await db.exec('DROP FUNCTION studyc_knowledge_evaluation_guard();');
+    if(migration.version===42)await db.exec('DROP FUNCTION studyc_knowledge_practice_guard();');
+    if(migration.version===43)await db.exec('DROP FUNCTION studyc_curriculum_knowledge_guard();');
+    if(migration.version===39)await db.exec('DROP FUNCTION studyc_knowledge_status_guard();');
     if(migration.version===30)await db.exec('DROP FUNCTION studyc_chapter_guard();');
     if(migration.version===29)await db.exec('DROP FUNCTION studyc_material_index_guard(); DROP FUNCTION studyc_queue_material_index();');
     if(migration.version===28)await db.exec('DROP FUNCTION studyc_memory_reset_guard();');

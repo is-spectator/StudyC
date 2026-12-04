@@ -16,6 +16,7 @@ const enabled = new Set([
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export type SlimRoute = StudyRoute
+  | {kind: 'learner'}
   | {kind: 'market'; courseId?: string}
   | {kind: 'classrooms'}
   | {kind: 'classroom'; sessionId: string};
@@ -30,6 +31,7 @@ export function parseSlimRoute(path: string): SlimRoute {
   const url = new URL(path, "https://study.clyna.ai"),
     space = url.searchParams.get("space");
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/platform/learner') return {kind: 'learner'};
   if (pathname === '/platform/market') return {kind: 'market'};
   if (pathname === '/platform/courses') return {kind: 'classrooms'};
   const market = /^\/platform\/market\/([a-z][a-z0-9-]{0,79})$/.exec(pathname);

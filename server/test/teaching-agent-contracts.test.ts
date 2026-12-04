@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_LEARNER_FIELDS } from "../src/services/learner.js";
 import { EMPTY_LESSON_DRAFT } from "../src/teaching/lesson-session-contracts.js";
 import { reviewedSegmentCourse, studentStep } from "../src/teaching/segment-course-template.js";
+import { buildKnowledgeGuidance } from "../src/teaching/knowledge-guidance.js";
+import { aggregateKnowledgeEvidence } from "../src/teaching/knowledge-state.js";
+import { SEGMENT_QUESTION_EVIDENCE } from "../src/teaching/knowledge-objectives.js";
+import type { QID } from "../src/teaching/segment-lesson-pack.js";
 import { createSegmentLessonPack } from "../src/teaching/segment-lesson-pack.js";
 import { createAdaptiveSegmentPack, deriveAdaptivePlan, type TeachingVariant } from "../src/teaching/adaptive-segment-course.js";
 import {
@@ -251,5 +255,71 @@ describe("teaching read-only tools and safe data", () => {
     const frozen = createTeachingSnapshot(raw);
     expect(() => teachingToolData(frozen, "study_lesson_context", {})).toThrow("tool_response_limit");
     expect(() => teachingToolData(frozen, "study_learner_card", {})).not.toThrow();
+  });
+});
+
+
+describe("knowledge-guided bounded teaching choices", () => {
+  function knowledgeInput(): TeachingSnapshotInput {
+    const raw = input();
+    raw.evidence.currentQuestionExposure = {questionSeen:false,graphSeen:false};
+    raw.knowledgeContext = buildKnowledgeGuidance({ entries: aggregateKnowledgeEvidence([]), sourceDigest: "a".repeat(64),
+      exposure: Object.fromEntries(Object.keys(SEGMENT_QUESTION_EVIDENCE).map(id => [id, "unseen"])) as Record<QID, "unseen">,
+      now: "2026-12-01T00:00:00.000Z", currentQuestionId: raw.scope.questionId });
+    raw.allowedActions.push({type:"offer_independent_try"}, {type:"schedule_practice",candidateId:raw.knowledgeContext.candidates[0]!.id});
+    return raw;
+  }
+  it("preserves exact legacy snapshot shape and refuses new actions without evidence context", () => {
+    const legacy = createTeachingSnapshot(input());
+    expect(legacy).not.toHaveProperty("knowledgeContext");
+    expect(teachingToolData(legacy,"study_lesson_context",{})).not.toHaveProperty("knowledgeContext");
+    for (const action of [{type:"offer_independent_try"}, {type:"schedule_practice",candidateId:"segment.enumeration.observe.d01.v1"}] as const) {
+      const raw = input(); raw.allowedActions.push(action);
+      expect(() => createTeachingSnapshot(raw)).toThrow("invalid_teaching_snapshot");
+      expect(() => validateTeachingOutput({schemaVersion:1,action,parentReason:"先观察实际表现。"},legacy)).toThrow("teaching_action_not_allowed");
+    }
+  });
+  it("exposes unknown states and coverage boundaries read-only in the existing context tool", () => {
+    const frozen = createTeachingSnapshot(knowledgeInput()), context = teachingToolData(frozen,"study_lesson_context",{}) as any;
+    expect(context.knowledgeContext).toEqual(frozen.knowledgeContext);
+    expect(context.knowledgeContext.states.every((state:any) => state.status === "unknown")).toBe(true);
+    expect(context.knowledgeContext.states.some((state:any) => state.criteria.some((criterion:any) => criterion.assessmentCoverage === "not_assessed"))).toBe(true);
+    expect(teachingToolDefinitions(frozen).map(tool => tool.name)).toEqual(["study_lesson_context","study_learner_card","study_approved_teaching"]);
+    context.knowledgeContext.mode = "scaffold";
+    expect((teachingToolData(frozen,"study_lesson_context",{}) as any).knowledgeContext.mode).toBe("observe");
+    const changed = structuredClone(frozen); changed.knowledgeContext!.sourceDigest = "b".repeat(64);
+    expect(() => validateTeachingSnapshot(changed)).toThrow("teaching_snapshot_mismatch");
+  });
+  it("selects only a frozen practice ID, without changing its questions, timing or knowledge state", () => {
+    const frozen = createTeachingSnapshot(knowledgeInput()), candidate = frozen.knowledgeContext!.candidates[0]!;
+    const choice = {schemaVersion:1,action:{type:"schedule_practice",candidateId:candidate.id},parentReason:"按实际记录安排一组短练习。"};
+    expect(validateTeachingOutput(choice,frozen).action).toEqual(choice.action);
+    const schema = teachingResultJsonSchema(frozen) as any;
+    expect(schema.properties.action.anyOf.find((branch:any) => branch.properties.type.const === "schedule_practice")).toEqual({
+      type:"object",additionalProperties:false,required:["type","candidateId"],properties:{type:{type:"string",const:"schedule_practice"},candidateId:{type:"string",const:candidate.id}},
+    });
+    expect(() => validateTeachingOutput({...choice,action:{type:"schedule_practice",candidateId:"segment.invented.v1"}},frozen)).toThrow("teaching_action_not_allowed");
+    for (const extra of [{questionIds:["G04"]},{notBefore:null},{mastered:true},{text:"模型生成的新课"}]) {
+      expect(() => validateTeachingOutput({...choice,action:{...choice.action,...extra}},frozen)).toThrow("invalid_teaching_output");
+    }
+    const bad = knowledgeInput(); bad.allowedActions.push({type:"schedule_practice",candidateId:"segment.invented.v1"});
+    expect(() => createTeachingSnapshot(bad)).toThrow("invalid_teaching_snapshot");
+  });
+  it("offers a first independent try only when observations permit it and no support or answer is already recorded", () => {
+    const valid = createTeachingSnapshot(knowledgeInput());
+    expect(validateTeachingOutput({schemaVersion:1,action:{type:"offer_independent_try"},parentReason:"先让孩子试一试。"},valid).action.type).toBe("offer_independent_try");
+    for (const mode of ["scaffold","review","coverage_gap"] as const) {
+      const raw = knowledgeInput(); raw.knowledgeContext!.mode = mode;
+      expect(() => createTeachingSnapshot(raw)).toThrow("invalid_teaching_snapshot");
+    }
+    for (const exposure of [undefined,{questionSeen:true,graphSeen:false},{questionSeen:false,graphSeen:true}]) {
+      const raw=knowledgeInput();raw.evidence.currentQuestionExposure=exposure;
+      expect(() => createTeachingSnapshot(raw)).toThrow("invalid_teaching_snapshot");
+    }
+    const supported = knowledgeInput(); supported.evidence.helpEvents = [{id:randomUUID(),sequence:1,questionId:"I01",kind:"adult_help_reported",helpId:null,level:null,adultHelp:"math_hint"}];
+    expect(() => createTeachingSnapshot(supported)).toThrow("invalid_teaching_snapshot");
+    const attempted = knowledgeInput(); attempted.lesson.attempts.push({id:randomUUID(),questionId:"I01",number:1,first:true,response:structuredClone(EMPTY_LESSON_DRAFT),
+      helpSnapshot:{adultHelp:"none",acknowledgedLevel:"I",pendingDelivery:false,priorQuestionSeen:false,priorGraphSeen:false,priorExposureLevel:"none",independence:"I"},checks:{},submittedAt:"2026-12-01T00:00:00.000Z"});
+    expect(() => createTeachingSnapshot(attempted)).toThrow("invalid_teaching_snapshot");
   });
 });

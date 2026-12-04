@@ -29,7 +29,7 @@ const code=(e:unknown)=>e instanceof GenerationError?e.code:'service_unavailable
 export class ClassroomAiService {
  private readonly lessons:CourseClassroomService;
  constructor(private readonly db:Db,private readonly store?:GenerationStore){this.lessons=new CourseClassroomService(db)}
- private lock(user:string){return`studyc:classrooms:${user}`}
+ private lock(user:string){return`studyc:lessons:${user}`}
  private available(){if(!this.store?.chatAvailable)throw unavailable();return this.store}
  private async row(q:Queryable,user:string,sid:string,id:string,write=false){const [r]=await q.query<TurnRow>(`SELECT * FROM study_classroom_ai_turns WHERE id=$1 AND user_id=$2 AND session_id=$3${write?' FOR UPDATE':''}`,[id,user,sid]);if(!r)throw missing();return r}
  private async epoch(q:Queryable,user:string){let [e]=await q.query<{epoch:number;state:string}>('SELECT epoch,state FROM study_memory_epochs WHERE user_id=$1 ORDER BY epoch DESC LIMIT 1 FOR SHARE',[user]);if(!e){await q.query("INSERT INTO study_memory_epochs(user_id,epoch,state) VALUES($1,1,'active') ON CONFLICT(user_id,epoch) DO NOTHING",[user]);[e]=await q.query('SELECT epoch,state FROM study_memory_epochs WHERE user_id=$1 ORDER BY epoch DESC LIMIT 1 FOR SHARE',[user])}if(!e||e.state!=='active')throw blocked('学习记忆正在清空，请稍后再提问。');return e.epoch}

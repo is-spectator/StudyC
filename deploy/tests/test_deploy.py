@@ -147,12 +147,12 @@ class ReleaseChecks(unittest.TestCase):
                     self.assertIn('proxy_pass http://127.0.0.1:8789;', auth_location)
                     self.assertNotIn('127.0.0.1:8790', auth_location)
                 self.assertEqual(text.count('proxy_pass http://127.0.0.1:8789;'), len(renderer.AUTH_METHODS))
-                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 132 if enabled else 0)
+                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 138 if enabled else 0)
                 if enabled:
-                    self.assertEqual(len(review['studyApiRoutes']), 132)
+                    self.assertEqual(len(review['studyApiRoutes']), 138)
                     self.assertEqual(text.count('client_max_body_size 2m;'), 3)
                     self.assertEqual(text.count('client_max_body_size 8256k;'), 2)
-                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 175)
+                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 181)
                     self.assertEqual(review['studyApiBodyLimits']['flashcardLocationBytes'], 32 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['experienceLocationBytes'], 512 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['planUnitLocationBytes'], 32 * 1024)
@@ -173,7 +173,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertIn('location ^~ /v1/study/ {', locations)
         self.assertIn('location ~ ^/v1/study/ { return 404; }', locations)
         patterns = re.findall(r'location ~ "([^"]+)"', locations)
-        self.assertEqual(len(patterns), 108)
+        self.assertEqual(len(patterns), 111)
         uuid = '3f623e5a-1111-4111-8111-111111111111'
         base = '/v1/study/sets/' + uuid
         course_paths = ['/v1/study/course-market/compare-quantities-v1',
@@ -228,6 +228,9 @@ class ReleaseChecks(unittest.TestCase):
                       base + '/lesson-sessions/' + uuid + '/actions/' + uuid,
                       base + '/lesson-sessions/' + uuid + '/record'])
         valid.extend(course_paths)
+        valid.extend(['/v1/study/knowledge-practices/' + uuid + '/start',
+                      base + '/materials/' + uuid + '/knowledge',
+                      base + '/materials/' + uuid + '/knowledge/courses'])
         valid.extend(['/v1/study/classroom-sessions/' + uuid + '/ai-turns',
                       '/v1/study/classroom-sessions/' + uuid + '/ai-turns/' + uuid,
                       *['/v1/study/classroom-sessions/' + uuid + '/ai-turns/' + uuid + '/' + action for action in ['apply','cancel','retry']]])
@@ -297,12 +300,12 @@ class ReleaseChecks(unittest.TestCase):
             self.assertFalse(any(re.fullmatch(pattern, path) for pattern in patterns), path)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 28)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH)$) { return 405; }'), 12)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 47)
-        self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 40)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 50)
+        self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 43)
         self.assertEqual(locations.count('if ($request_method !~ ^(PATCH)$) { return 405; }'), 3)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH|DELETE)$) { return 405; }'), 1)
         self.assertEqual(locations.count('if ($request_method !~ ^(PUT|DELETE)$) { return 405; }'), 1)
-        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 132)
+        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 138)
         self.assertIn('location = /v1/study/generation-usage {', locations)
         self.assertIn('location = /v1/study/model-call-usage {', locations)
         self.assertIn('location = /v1/study/learning-profile {', locations)
@@ -326,13 +329,19 @@ class ReleaseChecks(unittest.TestCase):
                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
                           'proxy_cache off;', 'proxy_no_cache 1;', 'proxy_next_upstream off;',
                           'proxy_hide_header Cache-Control;']:
-            self.assertEqual(locations.count(directive), 132)
+            self.assertEqual(locations.count(directive), 138)
 
     def test_new_page_api_allowlist_matches_only_the_reviewed_methods_and_body_limits(self):
         uuid = '3f623e5a-1111-4111-8111-111111111111'
         base = '/v1/study/sets/' + uuid
         expected = {
             '/v1/study/learner': (['GET', 'PATCH'], '16k'),
+            '/v1/study/knowledge-statuses': (['GET'], None),
+            '/v1/study/knowledge-practices': (['GET'], None),
+            '/v1/study/knowledge-practices/start': (['POST'], '2k'),
+            '/v1/study/knowledge-practices/' + uuid + '/start': (['POST'], '2k'),
+            base + '/materials/' + uuid + '/knowledge': (['GET'], None),
+            base + '/materials/' + uuid + '/knowledge/courses': (['POST'], '2k'),
             '/v1/study/course-market': (['GET'], None),
             '/v1/study/course-market/compare-quantities-v1': (['GET'], None),
             '/v1/study/classroom-sessions': (['GET', 'POST'], '2k'),
@@ -411,6 +420,45 @@ class ReleaseChecks(unittest.TestCase):
             self.assertEqual(re.search(r'if \(\$request_method !~ \^\(([^)]+)\)\$\)', block).group(1).split('|'), methods, template)
             used.add(index)
         self.assertEqual(used, set(range(len(blocks))))
+
+    def test_knowledge_routes_do_not_open_status_writes_or_unreviewed_material_actions(self):
+        locations = renderer.study_api_locations()
+        blocks = re.findall(r'location (?:= (\S+)|~ "([^\"]+)") \{\n(.*?)\n[ ]+\}', locations, re.S)
+        uuid = '3f623e5a-1111-4111-8111-111111111111'
+        source = '/v1/study/sets/' + uuid + '/materials/' + uuid
+        valid = {
+            '/v1/study/knowledge-statuses': 'GET',
+            '/v1/study/knowledge-practices': 'GET',
+            '/v1/study/knowledge-practices/start': 'POST',
+            '/v1/study/knowledge-practices/' + uuid.upper() + '/start': 'POST',
+            source + '/knowledge': 'GET',
+            source + '/knowledge/courses': 'POST',
+        }
+        for path, method in valid.items():
+            matched = [body for exact, pattern, body in blocks if exact == path or pattern and re.fullmatch(pattern, path)]
+            self.assertEqual(len(matched), 1, path)
+            body = matched[0]
+            self.assertIn('if ($request_method !~ ^(' + method + ')$) { return 405; }', body)
+            if method == 'POST':
+                self.assertIn('client_max_body_size 2k;', body)
+            for header in ['proxy_set_header X-CSRF-Token $http_x_csrf_token;',
+                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
+                           'proxy_next_upstream off;', 'proxy_cache off;']:
+                self.assertIn(header, body, path)
+        invalid = [
+            '/v1/study/knowledge-statuses/' + uuid,
+            '/v1/study/knowledge-statuses/mark',
+            '/v1/study/knowledge-practices/' + uuid,
+            '/v1/study/knowledge-practices/not-a-uuid/start',
+            '/v1/study/knowledge-practices/start/extra',
+            '/v1/study/knowledge-practices/' + uuid + '/start/extra',
+            source + '/knowledge/mark', source + '/knowledge/courses/extra',
+            source + '/knowledge/courses/' + uuid,
+            '/v1/study/sets/not-a-uuid/materials/' + uuid + '/knowledge',
+            '/v1/study/sets/' + uuid + '/materials/not-a-uuid/knowledge/courses',
+        ]
+        for path in invalid:
+            self.assertFalse(any(exact == path or pattern and re.fullmatch(pattern, path) for exact, pattern, _ in blocks), path)
 
     def test_study_api_surgical_insertion_preserves_existing_config_and_guards_duplicates(self):
         original = '''server { server_name study.clyna.ai; }

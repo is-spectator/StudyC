@@ -5,6 +5,8 @@ import { GenerationStore } from "../src/generation/store.js";
 import { DEFAULT_GENERATION_POLICY } from "../src/generation/types.js";
 import { lettaProviderConfig } from "../src/letta/config.js";
 import { EMPTY_LEARNER_FIELDS, LearnerService } from "../src/services/learner.js";
+import { KnowledgePracticeService } from "../src/services/knowledge-practices.js";
+import { createSegmentLessonPack } from "../src/teaching/segment-lesson-pack.js";
 import { CourseService } from "../src/services/courses.js";
 import { LessonPreparationService } from "../src/services/lesson-preparations.js";
 import { LessonSessionService } from "../src/services/lesson-sessions.js";
@@ -64,6 +66,23 @@ describe("adaptive course and teaching Agent use the same authoritative classroo
     expect((await new LearnerService(db).get(user)).skills.every(skill => skill.status === "unobserved")).toBe(true);
     expect(await db.query("SELECT id FROM study_chat_turns")).toHaveLength(0);
     expect(await db.query("SELECT id FROM study_materials")).toHaveLength(0);
+  });
+
+  it("uses the actual standard teaching pack for short practice sourced from an adaptive course", async () => {
+    const source=await course("show_first"),practices=new KnowledgePracticeService(db),recommendations=await practices.list(user);
+    const candidate=recommendations.recommendations.find(item=>item.questionIds.length===1&&item.kind==="diagnostic")!;
+    expect(candidate).toBeDefined();const question=candidate.questionIds[0]!,standard=createSegmentLessonPack()[question];
+    let short=(await practices.start(user,{clientRequestId:randomUUID(),sourceDigest:recommendations.sourceDigest,candidateId:candidate.id,adultAvailability:"present"})).session;
+    const [stored]=await db.query<any>("SELECT path_version,adaptation_snapshot,content_snapshot,pack_snapshot FROM study_lesson_sessions WHERE id=$1",[short.id]);
+    expect(stored.path_version).toBe(3);expect(stored.adaptation_snapshot).toBeNull();expect(stored.content_snapshot.adaptivePlan).toBeDefined();
+    expect(stored.pack_snapshot[question].hints).toEqual(standard.hints);
+    const frozen=await context(short);
+    expect(frozen).not.toHaveProperty("teachingVariant");expect(frozen.allowedHelp[0]).toEqual(standard.hints[0]);
+    short=await act(short,"request_help");short=await act(short,"ack_help",{deliveryId:short.delivery!.deliveryId});
+    const supported=await context(short);
+    expect(supported).not.toHaveProperty("teachingVariant");expect(supported.lesson.delivery!.text).toBe(short.delivery!.text);
+    expect(supported.allowedHelp[0]).toEqual(standard.hints[1]);
+    expect((await lessons.get(user,set,source.id)).delivery!.status).toBe("issued");
   });
 
   it("keeps late exposure as practice in the child view, current Agent tool and later explanation context", async () => {

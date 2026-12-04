@@ -76,6 +76,7 @@ export interface LessonDelivery {
 }
 export interface LessonSessionSummary {
   purpose?:'formal'|'diagnostic';preparationId?:string;
+  practice?:{id:string;title:string;reason:string;kind:'diagnostic'|'practice'|'review';freshness:'fresh'|'seen'};
   id: string;
   courseId: string;
   courseVersion: number;

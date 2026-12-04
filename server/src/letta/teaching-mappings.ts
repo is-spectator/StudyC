@@ -5,8 +5,10 @@ import { GenerationError, type ClaimedGeneration, type GenerationStatus } from '
 import { requireVisibleSet } from '../services/set-visibility.js';
 import { LettaMappings } from './mappings.js';
 import { courseContentHash, studentStep, type ReviewedCourseTemplate } from '../teaching/segment-course-template.js';
-import { createTeachingSnapshot, validateTeachingSnapshot, type TeachingResult, type TeachingSnapshot } from '../teaching/agent-contracts.js';
+import { canOfferIndependentTry, createTeachingSnapshot, validateTeachingSnapshot, type TeachingResult, type TeachingSnapshot } from '../teaching/agent-contracts.js';
 import type { createSegmentLessonPack, QID } from '../teaching/segment-lesson-pack.js';
+import { readKnowledgeGuidance } from "../services/knowledge-teaching-context.js";
+import type { AdaptivePlan } from "../teaching/adaptive-segment-course.js";
 import type { LearnerFields } from '../services/learner.js';
 import type { LessonAttempt, LessonDelivery, LessonDraft } from '../teaching/lesson-session-contracts.js';
 
@@ -20,7 +22,22 @@ export type TeachingConversationMapping={id:string;user_id:string;epoch:number;r
 export type TeachingTurnMapping={id:string;job_id:string;user_id:string;study_set_id:string;learner_id:string;epoch:number;agent_binding_id:string;session_id:string;session_version:number;course_id:string;course_version:number;learner_card_version:number;step_index:number;question_id:string;context_snapshot:TeachingSnapshot;context_sha256:string;disposition:'active'|'discarded'|'delivered';delivery_id:string|null;delivered_session_version:number|null;created_at:Date|string;updated_at:Date|string};
 export type TeachingTurnWithJob=TeachingTurnMapping&{job_status:GenerationStatus;result:TeachingResult|null;current_attempt_id:string|null;error_code:string|null};
 export type TeachingSubmissionMapping={id:string;user_id:string;epoch:number;runtime_id:string;conversation_id:null;teaching_conversation_id:string;teaching_context_sha256:string;source_scope_sha256:null;execution_kind:'teaching';study_set_id:string;job_id:string;attempt_id:string;otid:string;request_sha256:string;status:string;run_ids:string[];checkpoint:Record<string,unknown>};
-type Session={id:string;user_id:string;study_set_id:string;learner_id:string;learner_card_version:number;course_id:string;course_version:number;version:number;status:'active'|'paused'|'completed';step_index:number;mainline:QID[];context_question_id:'I01'|'I02';content_snapshot:ReviewedCourseTemplate;content_sha256:string;pack_snapshot:ReturnType<typeof createSegmentLessonPack>;pack_sha256:string};
+type Session={id:string;user_id:string;study_set_id:string;learner_id:string;learner_card_version:number;course_id:string;course_version:number;version:number;status:'active'|'paused'|'completed';step_index:number;mainline:QID[];context_question_id:'I01'|'I02';content_snapshot:ReviewedCourseTemplate;content_sha256:string;pack_snapshot:ReturnType<typeof createSegmentLessonPack>;pack_sha256:string;adaptation_snapshot:AdaptivePlan|null};
+
+async function readTeachingQuestionExposure(q:Queryable,user:string,learner:string,session:string,question:QID):Promise<{questionSeen:boolean;graphSeen:boolean}>{
+  // Stored fingerprints reflect the actual classroom prompt/graph. Exclude only
+  // its initial display; another classroom or prior step is a real exposure even
+  // when no answer was submitted. These facts can change without changing the
+  // learner's deduplicated knowledge-evidence digest.
+  const [presented]=await q.query<{id:string;question_fingerprint:string;graph_fingerprint:string|null}>("SELECT id,question_fingerprint,graph_fingerprint FROM study_lesson_events WHERE user_id=$1 AND learner_id=$2 AND session_id=$3 AND question_id=$4 AND kind='step_presented' ORDER BY sequence LIMIT 1",[user,learner,session,question]);
+  if(!presented)throw conflict();
+  const [exposure]=await q.query<{questionSeen:boolean;graphSeen:boolean}>(`SELECT coalesce(bool_or(e.question_fingerprint=$4),false) AS "questionSeen",coalesce(bool_or($5::text IS NOT NULL AND e.graph_fingerprint=$5),false) AS "graphSeen"
+    FROM study_lesson_events e WHERE e.user_id=$1 AND e.learner_id=$2 AND e.id<>$3
+    AND (e.question_fingerprint=$4 OR ($5::text IS NOT NULL AND e.graph_fingerprint=$5))
+    AND (e.exposure_level IS NOT NULL OR e.kind='answer_submitted' OR
+      CASE WHEN e.kind IN('paused','step_skipped') THEN e.data->'draft'->>'adultHelp' ELSE e.data->>'adultHelp' END IN('math_hint','answer','unknown'))`,[user,learner,presented.id,presented.question_fingerprint,presented.graph_fingerprint]);
+  return exposure!;
+}
 
 /** Private teaching identity, independent of the material QA canonical agent. */
 export class TeachingMappings {
@@ -77,15 +94,21 @@ export class TeachingMappings {
     const {LessonSessionService}=await import('../services/lesson-sessions.js');
     const projected=(await new LessonSessionService(this.db).getInTransaction(q,user,set,sessionId)).currentStep;
     if(!projected||projected.id!==question)throw conflict();
+    const exposure=await readTeachingQuestionExposure(q,user,s.learner_id,sessionId,question);
     const lastDelivery=deliveries.at(-1);
-    return createTeachingSnapshot({schemaVersion:1,protocolVersion:'letta-teaching-v1',promptVersion:'lesson-turn-v1',
+    const knowledgeContext=await readKnowledgeGuidance(q,user,s.learner_id,{currentQuestionId:question,now:this.now()});
+    const initial=createTeachingSnapshot({schemaVersion:1,protocolVersion:'letta-teaching-v1',promptVersion:'lesson-turn-v1',
       scope:{userId:user,studySetId:set,learnerId:s.learner_id,epoch,bindingId:bindings.id,sessionId,sessionVersion:s.version,courseId:s.course_id,courseVersion:s.course_version,questionId:question,questionVersion:1,learnerCardVersion:card.version},
-      learnerCard:card,
+      learnerCard:card,knowledgeContext,
       lesson:{status:s.status,step:projected,attempts:attempts.map(a=>({id:a.id,questionId:a.question_id,number:a.number,first:a.number===1,response:a.response,helpSnapshot:a.help_snapshot,checks:a.checks,submittedAt:new Date(a.submitted_at).toISOString()})),delivery:lastDelivery?{deliveryId:lastDelivery.id,helpId:lastDelivery.help_id,kind:lastDelivery.kind,level:lastDelivery.level,text:lastDelivery.text,status:lastDelivery.status}:null},
-      evidence:{throughSequence:seq!.n,helpEvents:events.map(e=>({id:e.id,sequence:e.sequence,questionId:e.question_id,kind:e.kind,helpId:typeof e.data.helpId==='string'?e.data.helpId:null,level:e.kind==='adult_help_reported'?null:e.exposure_level==='P'||e.exposure_level==='E'?e.exposure_level:typeof e.data.level==='string'&&(e.data.level==='P'||e.data.level==='E')?e.data.level:null,adultHelp:typeof e.data.adultHelp==='string'?e.data.adultHelp as LessonDraft['adultHelp']:null}))},
-      ...(s.content_snapshot.adaptivePlan ? {teachingVariant:s.content_snapshot.adaptivePlan.teachingVariant} : {}),
+      evidence:{throughSequence:seq!.n,currentQuestionExposure:exposure,helpEvents:events.map(e=>({id:e.id,sequence:e.sequence,questionId:e.question_id,kind:e.kind,helpId:typeof e.data.helpId==='string'?e.data.helpId:null,level:e.kind==='adult_help_reported'?null:e.exposure_level==='P'||e.exposure_level==='E'?e.exposure_level:typeof e.data.level==='string'&&(e.data.level==='P'||e.data.level==='E')?e.data.level:null,adultHelp:typeof e.data.adultHelp==='string'?e.data.adultHelp as LessonDraft['adultHelp']:null}))},
+      ...(s.adaptation_snapshot ? {teachingVariant:s.adaptation_snapshot.teachingVariant} : {}),
       allowedHelp:next?[next]:[],allowedActions:[...(next?[{type:'show_approved_help' as const,helpId:next.id}]:[]),{type:'offer_pause'}],
     });
+    const {snapshotSha256:_initialHash,...body}=initial;
+    body.allowedActions.push(...knowledgeContext.candidates.map(candidate=>({type:'schedule_practice' as const,candidateId:candidate.id})));
+    if(canOfferIndependentTry(initial))body.allowedActions.push({type:'offer_independent_try'});
+    return createTeachingSnapshot(body);
   }
   async freezeTurnInTransaction(q:Transaction,user:string,set:string,jobId:string,snapshot:TeachingSnapshot):Promise<TeachingTurnMapping>{
     const context=validateTeachingSnapshot(snapshot),s=context.scope;
@@ -105,7 +128,9 @@ export class TeachingMappings {
     const [turn]=await q.query<TeachingTurnMapping>('SELECT * FROM study_lesson_agent_turns WHERE job_id=$1 AND user_id=$2 AND study_set_id=$3',[claim.jobId,claim.userId,claim.studySetId]);
     if(!turn||claim.snapshot.schemaVersion!==4||claim.snapshot.promptVersion!=='lesson-turn-v1'||claim.snapshot.sources.length||context.snapshotSha256!==turn.context_sha256||courseContentHash(context)!==courseContentHash(turn.context_snapshot))throw conflict();
     const [live]=await q.query(`SELECT t.id FROM study_lesson_agent_turns t JOIN study_memory_epochs e ON e.user_id=t.user_id AND e.epoch=t.epoch JOIN study_lesson_sessions l ON l.id=t.session_id JOIN study_learners k ON k.id=t.learner_id AND k.user_id=t.user_id WHERE t.id=$1 AND t.disposition='active' AND e.state='active' AND l.status='active' AND l.version=t.session_version AND l.step_index=t.step_index AND l.mainline->>l.step_index=t.question_id AND k.version=t.learner_card_version`,[turn.id]);
-    if(!live)throw conflict();return turn;
+    if(!live)throw conflict();
+    await assertKnowledgeContextCurrent(q,context);
+    return turn;
   }
   async getFrozen(claim:ClaimedGeneration){return this.db.tx(q=>this.frozenInTransaction(q,claim),lock)}
   async ensureConversation(claim:ClaimedGeneration,options:{rotate?:boolean}={}):Promise<TeachingConversationMapping>{
@@ -146,6 +171,18 @@ export class TeachingMappings {
   }
 }
 
+/** Compare source truth, not the async projection revision. All callers retain
+ * their own session/epoch/ownership gates. Legacy frozen turns have no KS003 data. */
+export async function assertKnowledgeContextCurrent(q:Queryable,context:TeachingSnapshot):Promise<void>{
+  if(!context.knowledgeContext)return;
+  const current=await readKnowledgeGuidance(q,context.scope.userId,context.scope.learnerId,{currentQuestionId:context.scope.questionId});
+  if(current.ruleVersion!==context.knowledgeContext.ruleVersion||current.sourceDigest!==context.knowledgeContext.sourceDigest)throw conflict();
+  if(context.evidence.currentQuestionExposure){
+    const live=await readTeachingQuestionExposure(q,context.scope.userId,context.scope.learnerId,context.scope.sessionId,context.scope.questionId);
+    if(live.questionSeen!==context.evidence.currentQuestionExposure.questionSeen||live.graphSeen!==context.evidence.currentQuestionExposure.graphSeen)throw conflict();
+  }
+}
+
 /** Shared pre-send/tool/gateway fence. It permits intent, never requires a grant
  * before activation, and never treats a stopped model as fresh permission. */
 export async function assertCurrentTeachingInTransaction(q:Queryable,claim:ClaimedGeneration,submissionId:string|null,now:Date):Promise<TeachingTurnMapping>{
@@ -161,6 +198,7 @@ export async function assertCurrentTeachingInTransaction(q:Queryable,claim:Claim
     AND e.state='active' AND t.disposition='active' AND l.user_id=t.user_id AND l.status='active' AND l.version=t.session_version AND l.step_index=t.step_index AND l.mainline->>l.step_index=t.question_id AND k.version=t.learner_card_version
     AND b.user_id=t.user_id AND b.learner_id=t.learner_id AND b.epoch=t.epoch AND b.status='ready' AND b.external_agent_id IS NOT NULL AND r.status='ready' AND r.external_agent_id IS DISTINCT FROM b.external_agent_id`,[claim.jobId,claim.userId,claim.studySetId,claim.attemptId,claim.leaseToken,now.toISOString(),JSON.stringify(claim.snapshot),JSON.stringify(claim.providerConfig),context.snapshotSha256,JSON.stringify(context)]);
   if(!turn)throw conflict();
+  await assertKnowledgeContextCurrent(q,context);
   if(submissionId){
     const [s]=await q.query(`SELECT s.id FROM study_letta_submissions s JOIN study_teaching_conversations c ON c.id=s.teaching_conversation_id
       WHERE s.id=$1 AND s.user_id=$2 AND s.job_id=$3 AND s.attempt_id=$4 AND s.execution_kind='teaching' AND s.status IN('intent','accepted','running') AND s.teaching_context_sha256=$5

@@ -7,7 +7,8 @@ import { courseContentHash, studentStep, validateReviewedCourse, type ReviewedCo
 import { createSegmentLessonPack, type QID, type SegmentLessonHelp } from "../teaching/segment-lesson-pack.js";
 import { assessLessonAnswer, lessonDraftSchema } from "../teaching/lesson-assessment.js";
 import type { LessonAction, LessonAttempt, LessonChecks, LessonDelivery, LessonDraft, LessonHelpSnapshot, LessonReceipt, LessonRecord, LessonSessionSummary, LessonSessionView } from "../teaching/lesson-session-contracts.js";
-import { TeachingMappings } from "../letta/teaching-mappings.js";
+import { TeachingMappings, assertKnowledgeContextCurrent } from "../letta/teaching-mappings.js";
+import { knowledgePracticeCandidateSchema, type KnowledgePracticeCandidate } from "../teaching/knowledge-guidance.js";
 import { TEACHING_PROTOCOL_VERSION, validateTeachingOutput, validateTeachingSnapshot } from "../teaching/agent-contracts.js";
 import { CONCEPT_CLARIFICATION_PROMPT,needsConceptClarification,type AdaptivePlan,type AdaptiveChildChoice } from '../teaching/adaptive-segment-course.js';
 
@@ -34,7 +35,7 @@ type SessionRow = {
   content_snapshot: ReviewedCourseTemplate; content_sha256: string;
   pack_snapshot: ReturnType<typeof createSegmentLessonPack>; pack_sha256: string; draft: LessonDraft | null;
   created_at: Date | string; updated_at: Date | string; completed_at: Date | string | null;
-  purpose:'formal'|'diagnostic';preparation_id:string|null;path_version:1|2;adaptation_snapshot:AdaptivePlan|null;adaptation_sha256:string|null;child_choice:AdaptiveChildChoice|null;adult_availability:'present'|'start_only'|'none'|null;
+  purpose:'formal'|'diagnostic';preparation_id:string|null;path_version:1|2|3;practice_id:string|null;practice_candidate?:KnowledgePracticeCandidate|null;adaptation_snapshot:AdaptivePlan|null;adaptation_sha256:string|null;child_choice:AdaptiveChildChoice|null;adult_availability:'present'|'start_only'|'none'|null;
 };
 type DeliveryRow = { id: string; help_id: string; kind: "instruction" | "hint"; level: "P" | "E"; text: string; status: "issued" | "acknowledged" };
 type AttemptRow = { id: string; question_id: string; number: number; response: LessonDraft; help_snapshot: LessonHelpSnapshot; checks: LessonChecks; submitted_at: Date | string };
@@ -64,15 +65,19 @@ const conflict = () => new GenerationError("version_conflict", "课堂已在另�
 const blocked = (message: string) => new GenerationError("job_conflict", message);
 const iso = (date: Date | string) => new Date(date).toISOString();
 const receipt = (r: CommandRow): LessonReceipt => ({ clientRequestId: r.client_request_id, action: r.action, sessionVersion: r.session_version, appliedAt: iso(r.created_at) });
-const summary = (r: SessionRow): LessonSessionSummary => ({ ...(r.preparation_id?{purpose:r.purpose,preparationId:r.preparation_id}:{}),id: r.id, courseId: r.course_id, courseVersion: r.course_version, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version, version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.mainline.length, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null });
+const summary = (r: SessionRow): LessonSessionSummary => ({ ...(r.preparation_id?{purpose:r.purpose,preparationId:r.preparation_id}:{}),
+  ...(r.practice_id&&r.practice_candidate?{practice:{id:r.practice_id,title:r.practice_candidate.title,reason:r.practice_candidate.reason,kind:r.practice_candidate.kind,freshness:r.practice_candidate.freshness}}:{}),
+  id: r.id, courseId: r.course_id, courseVersion: r.course_version, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version, version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.mainline.length, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null });
 const attemptView = (a: AttemptRow): LessonAttempt => ({ id: a.id, questionId: a.question_id, number: a.number, first: a.number === 1, response: a.response, helpSnapshot: a.help_snapshot, checks: a.checks, submittedAt: iso(a.submitted_at) });
 
 export class LessonSessionService {
   constructor(private readonly db: Db) {}
   private lock(user: string) { return `studyc:lessons:${user}`; }
   private async row(q: Queryable, user: string, set: string, id: string): Promise<SessionRow> {
-    const [r] = await q.query<SessionRow>(`SELECT s.* FROM study_lesson_sessions s JOIN study_courses c ON c.id=s.course_id AND c.user_id=s.user_id AND c.study_set_id=s.study_set_id
-      JOIN study_learners l ON l.id=s.learner_id AND l.user_id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND ((s.purpose='formal' AND c.purpose='formal' AND c.status='confirmed') OR (s.purpose='diagnostic' AND c.purpose='diagnostic' AND c.status='draft' AND s.preparation_id=c.preparation_id))`, [id, user, set]);
+    const [r] = await q.query<SessionRow>(`SELECT s.*,p.candidate AS practice_candidate FROM study_lesson_sessions s JOIN study_courses c ON c.id=s.course_id AND c.user_id=s.user_id AND c.study_set_id=s.study_set_id
+      JOIN study_learners l ON l.id=s.learner_id AND l.user_id=s.user_id
+      LEFT JOIN study_knowledge_practices p ON p.id=s.practice_id AND p.user_id=s.user_id AND p.learner_id=s.learner_id
+      WHERE s.id=$1 AND s.user_id=$2 AND s.study_set_id=$3 AND ((s.purpose='formal' AND c.purpose='formal' AND c.status='confirmed') OR (s.purpose='diagnostic' AND c.purpose='diagnostic' AND c.status='draft' AND s.preparation_id=c.preparation_id))`, [id, user, set]);
     if (!r) throw missing();
     if (courseContentHash(r.content_snapshot) !== r.content_sha256 || courseContentHash(r.pack_snapshot) !== r.pack_sha256) throw blocked("课堂内容需要核对，请保留记录后重试。");
     if(r.adaptation_snapshot&&courseContentHash(r.adaptation_snapshot)!==r.adaptation_sha256)throw blocked('课堂适配快照需要核对。');
@@ -110,7 +115,7 @@ export class LessonSessionService {
   private async enter(q: Queryable, r: SessionRow) {
     const current = this.current(r);
     if (!current) { await this.event(q, r, "completed", { message: "本次记录已保存。" }); return; }
-    if(r.adaptation_snapshot&&['I01','I02'].includes(current.id)){
+    if(r.adaptation_snapshot&&['I01','I02'].includes(current.id)||r.path_version===3&&['assessment','review'].includes(current.step.kind)){
       const fp=this.fingerprints(r);
       const [used]=await q.query('SELECT id FROM study_lesson_events WHERE user_id=$1 AND learner_id=$2 AND graph_fingerprint=$3 LIMIT 1',[r.user_id,r.learner_id,fp.graph]);
       if(used)await this.event(q,r,'assessment_reclassified',{questionId:current.id,reason:'这张图已在此前显示，本次仅作练习，不作独立验收。',status:'no_fresh_question'});
@@ -130,6 +135,9 @@ export class LessonSessionService {
   }
   private async view(q: Queryable, r: SessionRow): Promise<LessonSessionView> {
     const current = this.current(r), attempts = await this.attempts(q, r), deliveries = await this.deliveries(q, r);
+    if(current&&r.practice_candidate?.freshness==='seen'&&['assessment','review'].includes(current.step.kind)){
+      current.step.kind='practice';current.step.title='用见过的图再练一次';
+    }
     const [last] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE session_id=$1 AND user_id=$2 ORDER BY created_at DESC,client_request_id DESC LIMIT 1", [r.id, r.user_id]);
     const delivery = deliveries.at(-1);
     let context = null;
@@ -140,13 +148,14 @@ export class LessonSessionService {
     const pending = deliveries.some((d) => d.status === "issued");
     const instructionReady = !current?.teaching.instruction || deliveries.some((d) => d.kind === "instruction" && d.status === "acknowledged");
     const active = r.status === "active";
-    const [reclassified]=r.adaptation_snapshot?await q.query<{question_id:string}>('SELECT question_id FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND kind=\'assessment_reclassified\' ORDER BY sequence LIMIT 1',[r.id,r.user_id]):[];
+    const reclassifications=r.adaptation_snapshot||r.path_version===3?await q.query<{question_id:string}>('SELECT question_id FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND kind=\'assessment_reclassified\' ORDER BY sequence',[r.id,r.user_id]):[];
+    const reclassified=reclassifications.find(e=>e.question_id===current?.id||e.question_id===context?.questionId);
     if(current&&reclassified?.question_id===current.id){current.step.kind='practice';current.step.title='用见过的图再练一次';if(current.step.presentation)current.step.presentation.notice='这张图已经显示过，本次是练习，不作为独立验收。';}
     if(context&&reclassified?.question_id===context.questionId){context.step.kind='practice';context.step.title='用见过的图再练一次';if(context.step.presentation)context.step.presentation.notice='这张图已经显示过，本次是练习，不作为独立验收。';}
     const [clarification]=r.purpose==='diagnostic'&&current?.id==='D01'?await q.query<{data:{answer:'yes'|'no'|'unsure'}}>('SELECT data FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 AND kind=\'concept_clarification\' ORDER BY sequence LIMIT 1',[r.id,r.user_id]):[];
     const canClarify=r.purpose==='diagnostic'&&current?.id==='D01'&&!!attempts[0]&&needsConceptClarification(attemptView(attempts[0]))&&!clarification;
     return { ...summary(r), currentStep: current ? { ...current.step, responseKind: current.teaching.responseKind, context } : null,
-      ...(r.adaptation_snapshot?{adaptation:{ruleVersion:r.adaptation_snapshot.ruleVersion,route:r.adaptation_snapshot.route,presentation:r.adaptation_snapshot.presentation,assessmentStatus:reclassified?'no_fresh_question' as const:r.adaptation_snapshot.assessment.status==='unavailable'?'no_fresh_question' as const:r.adaptation_snapshot.assessment.status==='deferred'?'deferred' as const:'not_yet_assessed' as const}}:{}),
+      ...(r.adaptation_snapshot?{adaptation:{ruleVersion:r.adaptation_snapshot.ruleVersion,route:r.adaptation_snapshot.route,presentation:r.adaptation_snapshot.presentation,assessmentStatus:reclassifications.length?'no_fresh_question' as const:r.adaptation_snapshot.assessment.status==='unavailable'?'no_fresh_question' as const:r.adaptation_snapshot.assessment.status==='deferred'?'deferred' as const:'not_yet_assessed' as const}}:{}),
       ...(r.purpose==='diagnostic'&&current?.id==='D01'&&(canClarify||clarification)?{conceptClarification:{prompt:CONCEPT_CLARIFICATION_PROMPT,answer:clarification?.data.answer??null}}:{}),
       draft: r.draft, attempts: attempts.map(attemptView), feedback: attempts.length ? this.feedback(attempts.at(-1)!.checks) : null,
       delivery: delivery ? { deliveryId: delivery.id, helpId: delivery.help_id, kind: delivery.kind, level: delivery.level, text: delivery.text, status: delivery.status } : null,
@@ -215,7 +224,7 @@ export class LessonSessionService {
       if (course.version !== input.expectedCourseVersion) throw conflict();
       if (!diagnostic&&course.status !== "confirmed") throw blocked("请先由家长确认课程，再开始课堂。");
       if(input.childChoice&&(!course.preparation_id||diagnostic))throw new GenerationError('invalid_input','只有正式适配课程可在首次开课前选择学习方式。');
-      const [open] = await q.query<{ id: string }>("SELECT id FROM study_lesson_sessions WHERE user_id=$1 AND course_id=$2 AND status IN('active','paused')", [user, courseId]);
+      const [open] = await q.query<{ id: string }>("SELECT id FROM study_lesson_sessions WHERE user_id=$1 AND course_id=$2 AND path_version<>3 AND status IN('active','paused')", [user, courseId]);
       if (open) {
         const r = await this.row(q, user, set, open.id);
         if(input.childChoice&&courseContentHash(input.childChoice)!==courseContentHash(r.child_choice))throw blocked('这次课堂已经开始，原题和记录已保留；不能改变已显示内容的学习方式。');
@@ -243,15 +252,45 @@ export class LessonSessionService {
       await this.outbox(q, r);
       return { session: await this.view(q, r), receipt: saved, replayed: false };
   }
+  /** Internal short-class entry. Only a persisted, owned recommendation can
+   * select a path; the client and model cannot submit arbitrary question IDs. */
+  async startKnowledgePracticeInTransaction(q:Transaction,user:string,practiceId:string,adult:'present'|'start_only'|'none') {
+    const [practice]=await q.query<{id:string;study_set_id:string;learner_id:string;course_id:string;session_id:string|null;candidate:KnowledgePracticeCandidate;candidate_sha256:string;
+      learner_card_version:number;course_version:number;content_snapshot:ReviewedCourseTemplate;content_sha256:string}>(`SELECT p.*,c.learner_card_version,c.version AS course_version,v.content_snapshot,v.content_sha256
+      FROM study_knowledge_practices p JOIN study_courses c ON c.id=p.course_id AND c.user_id=p.user_id AND c.study_set_id=p.study_set_id AND c.learner_id=p.learner_id
+      JOIN study_course_versions v ON v.course_id=c.id AND v.version=c.version AND v.user_id=c.user_id AND v.study_set_id=c.study_set_id
+      WHERE p.id=$1 AND p.user_id=$2 AND c.status='confirmed' AND c.purpose='formal' FOR UPDATE OF p`,[uuid.parse(practiceId),user]);
+    if(!practice)throw missing();await requireVisibleSet(q,user,practice.study_set_id);
+    if(practice.session_id)return this.getInTransaction(q,user,practice.study_set_id,practice.session_id);
+    const [open]=await q.query("SELECT id FROM study_lesson_sessions WHERE user_id=$1 AND learner_id=$2 AND path_version=3 AND status IN('active','paused')",[user,practice.learner_id]);
+    if(open)throw blocked('已经有一节短练习正在进行，请先从学习卡继续完成它。');
+    if(courseContentHash(practice.candidate)!==practice.candidate_sha256||courseContentHash(practice.content_snapshot)!==practice.content_sha256)throw blocked('练习内容需要核对，请保留记录后重试。');
+    const candidate=knowledgePracticeCandidateSchema.parse(practice.candidate),sequence=candidate.questionIds;
+    validateReviewedCourse(practice.content_snapshot);
+    await this.requireReader(q,user,practice.learner_id,adult,true);
+    const contextId=sequence.includes('I02')?'I02':'I01';
+    if(sequence.some(id=>id==='I03'||id==='I04')&&!sequence.includes(contextId))throw blocked('练习缺少前面的独立题，请重新安排。');
+    const pack=createSegmentLessonPack(contextId),id=randomUUID();
+    await q.query(`INSERT INTO study_lesson_sessions(id,user_id,study_set_id,course_id,course_version,learner_id,learner_card_version,version,status,step_index,mainline,context_question_id,content_snapshot,content_sha256,pack_snapshot,pack_sha256,purpose,path_version,practice_id,adult_availability)
+      VALUES($1,$2,$3,$4,$5,$6,$7,1,'active',0,$8,$9,$10,$11,$12,$13,'formal',3,$14,$15)`,[id,user,practice.study_set_id,practice.course_id,practice.course_version,practice.learner_id,practice.learner_card_version,JSON.stringify(sequence),contextId,JSON.stringify(practice.content_snapshot),practice.content_sha256,JSON.stringify(pack),courseContentHash(pack),practice.id,adult]);
+    const r=await this.row(q,user,practice.study_set_id,id);
+    await this.event(q,r,'started',{courseVersion:r.course_version,learnerCardVersion:r.learner_card_version,practiceId:practice.id,goal:candidate.reason});
+    await this.enter(q,r);await this.outbox(q,r);
+    return this.view(q,r);
+  }
+  // READ COMMITTED starts a new snapshot for every statement. Coordinate these
+  // projections with writers so a receipt/attempt cannot overtake its session row.
   async get(user: string, set: string, id: string) {
     uuid.parse(set); uuid.parse(id);
-    return this.db.tx(q=>this.getInTransaction(q,user,set,id));
+    return this.db.tx(q=>this.getInTransaction(q,user,set,id),this.lock(user));
   }
+  /** Caller must already serialize with lesson writers or lock the session row. */
   async getInTransaction(q:Queryable,user:string,set:string,id:string){await requireVisibleSet(q,user,set);return this.view(q,await this.row(q,user,set,id));}
   async operation(user: string, set: string, id: string, key: string) {
     uuid.parse(set); uuid.parse(id); key = uuid.parse(key);
-    return this.db.tx(q=>this.operationInTransaction(q,user,set,id,key));
+    return this.db.tx(q=>this.operationInTransaction(q,user,set,id,key),this.lock(user));
   }
+  /** Caller must already serialize with lesson writers or lock the session row. */
   async operationInTransaction(q:Queryable,user:string,set:string,id:string,key:string){
       await requireVisibleSet(q, user, set); const r = await this.row(q, user, set, id);
       const [op] = await q.query<CommandRow>("SELECT * FROM study_lesson_commands WHERE user_id=$1 AND session_id=$2 AND client_request_id=$3", [user, id, key]);
@@ -264,7 +303,7 @@ export class LessonSessionService {
       await requireVisibleSet(q, user, set); const r = await this.row(q, user, set, id);
       const events = await q.query<{ id: string; sequence: number; kind: string; question_id: string | null; created_at: Date | string; data: Record<string, unknown> }>("SELECT id,sequence,kind,question_id,created_at,data FROM study_lesson_events WHERE session_id=$1 AND user_id=$2 ORDER BY sequence", [id, user]);
       return { session: summary(r), attempts: (await this.attempts(q, r, true)).map(attemptView), events: events.map((e) => ({ id: e.id, sequence: e.sequence, kind: e.kind, questionId: e.question_id, createdAt: iso(e.created_at), data: e.data })) };
-    });
+    }, this.lock(user));
   }
   /** A model chooses an allowed action. Only this transaction can deliver its
    * reviewed text, under the frozen lesson/card/epoch and normal exposure log. */
@@ -300,6 +339,7 @@ export class LessonSessionService {
       if (r.status !== "active" || !current || snapshot.scope.sessionVersion !== r.version || snapshot.scope.questionId !== current.id
         || snapshot.scope.courseId !== r.course_id || snapshot.scope.courseVersion !== r.course_version
         || snapshot.scope.learnerCardVersion !== learner?.version || snapshot.snapshotSha256 !== turn.context_sha256) return stale();
+      try { await assertKnowledgeContextCurrent(q,snapshot); } catch { return stale(); }
       const result = validateTeachingOutput(turn.result, snapshot);
       let deliveryId: string | null = null;
       if (result.action.type === "show_approved_help") {
@@ -309,6 +349,12 @@ export class LessonSessionService {
         const next = current.teaching.hints.find((help) => !deliveries.some((delivery) => delivery.help_id === help.id));
         if (deliveries.some((delivery) => delivery.status === "issued") || !next || next.id !== chosen.id || next.level !== chosen.level || next.text !== chosen.text) return stale();
         deliveryId = await this.issue(q, r, next, "hint", { teachingTurnId: turnId, protocolVersion: TEACHING_PROTOCOL_VERSION });
+      }
+      if(result.action.type==='schedule_practice') {
+        if(!snapshot.knowledgeContext)return stale();
+        const {scheduleKnowledgePracticeInTransaction}=await import('./knowledge-practices.js');
+        await scheduleKnowledgePracticeInTransaction(q,{user,learner:r.learner_id,studySetId:set,courseId:r.course_id,sourceSessionId:id,
+          sourceKey:`agent:${turnId}`,source:'agent',guidance:snapshot.knowledgeContext,candidateId:result.action.candidateId});
       }
       // The reason is a parent-only tentative proposal. It never enters the
       // student view, learner facts, or a mathematical delivery body.
@@ -374,7 +420,7 @@ export class LessonSessionService {
         await this.reportAdultHelp(q, r, input.draft, "pause");
         await this.event(q, r, "paused", { draft: input.draft });
       } else if (input.action === "resume") {
-        await this.requireReader(q,user,r.learner_id,input.adultAvailability,!!r.preparation_id);
+        await this.requireReader(q,user,r.learner_id,input.adultAvailability,!!r.preparation_id||r.path_version===3);
         adultAvailability=input.adultAvailability??r.adult_availability;
         status = "active"; await this.event(q, r, "resumed", {...(input.adultAvailability?{adultAvailability:input.adultAvailability}:{})});
       } else {

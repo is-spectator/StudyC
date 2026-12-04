@@ -4,6 +4,15 @@ import { createCourseMarketApi, parseMarketCourse, parseClassroomSession, parseC
 import { answerFitsStep, courseHelpChunks, reconcileClassroomAnswer } from "./course-market-interaction.ts";
 import { cmIds, cmDate, cmCourse, cmSession, cmStep, cmReceipt } from "./course-market-fixtures.mjs";
 
+test("a stable child identity does not require parent profile facts, while an orphan profile version is rejected", () => {
+  const session = {...cmSession(), learnerId: cmIds.other, learnerCardVersion: null};
+  const parsed = parseClassroomSession(session);
+  assert.equal(parsed.learnerId, cmIds.other);
+  assert.equal(parsed.learnerCardVersion, null);
+  assert.equal(parseClassroomSession({...session, learnerId:null}).learnerId, null, "legacy unattributed sessions remain readable");
+  assert.throws(() => parseClassroomSession({...session, learnerId:null, learnerCardVersion:1}));
+});
+
 test("public market/detail and student projection reject private answers or future steps", () => {
   assert.equal(parseMarketCourse(cmCourse()).title, "比一比谁多");
   const detail = { ...cmCourse(), objectives: ["分辨多和少"], prerequisites: ["愿意点选"], selfLearningBoundary: "需要时请家长帮助操作", stepPreviews: [{ id: "compare-quantities-v1:try", title: "试一试", phase: "practice" }] };

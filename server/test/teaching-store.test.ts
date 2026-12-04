@@ -8,6 +8,9 @@ import {DEFAULT_GENERATION_POLICY,NOT_SENT_USAGE,type ClaimedGeneration,type Gen
 import {lettaProviderConfig} from '../src/letta/config.js';
 import {LettaMappings} from '../src/letta/mappings.js';
 import {TeachingMappings,assertCurrentTeachingInTransaction} from '../src/letta/teaching-mappings.js';
+import {KnowledgeEvaluationService} from '../src/services/knowledge-evaluations.js';
+import {readKnowledgeGuidance} from '../src/services/knowledge-teaching-context.js';
+import {teachingToolData} from '../src/teaching/agent-contracts.js';
 import {LearnerService,EMPTY_LEARNER_FIELDS} from '../src/services/learner.js';
 import {CourseService} from '../src/services/courses.js';
 import {LessonSessionService} from '../src/services/lesson-sessions.js';
@@ -83,7 +86,51 @@ describe('teaching queue, immutable scoped context and historical QA compatibili
   await store.cancelLessonTurn(user,set,session.id,first.turn.id);
   await act('request_help');await act('ack_help',{deliveryId:session.delivery!.deliveryId});
   const second=await enqueue();[frozen]=await db.query('SELECT context_snapshot FROM study_lesson_agent_turns WHERE id=$1',[second.turn.id]);
-  expect(frozen!.context_snapshot.allowedHelp).toEqual([]);expect(frozen!.context_snapshot.allowedActions).toEqual([{type:'offer_pause'}]);
+  expect(frozen!.context_snapshot.allowedHelp).toEqual([]);expect(frozen!.context_snapshot.allowedActions).toContainEqual({type:'offer_pause'});expect(frozen!.context_snapshot.allowedActions.some(action=>action.type==='show_approved_help'||action.type==='offer_independent_try')).toBe(false);expect(frozen!.context_snapshot.allowedActions.some(action=>action.type==='schedule_practice')).toBe(true);
+ });
+ it('freezes verified states without waiting for the asynchronous projection and revokes a turn after another classroom answer',async()=>{
+  const courses=new CourseService(db),otherCourse=(await courses.create(user,set,{clientRequestId:randomUUID(),templateId:'segment-counting-v1',expectedLearnerVersion:1})).course;
+  await courses.confirm(user,set,otherCourse.id,{clientRequestId:randomUUID(),expectedVersion:1});
+  const sibling=(await lessons.start(user,set,otherCourse.id,{clientRequestId:randomUUID(),expectedCourseVersion:1})).session;
+  const {turn}=await enqueue(),claim=(await store.claim())!,context=claim.snapshot.teaching!,guidance=context.knowledgeContext!;
+  expect(guidance.states.every(state=>state.status==='unknown')).toBe(true);
+  expect((teachingToolData(context,'study_lesson_context',{}) as any).knowledgeContext.sourceDigest).toBe(guidance.sourceDigest);
+  expect(context.evidence.currentQuestionExposure).toEqual({questionSeen:true,graphSeen:true});
+  expect(context.allowedActions.some(action=>action.type==='offer_independent_try')).toBe(false);
+  expect(context.allowedActions).toContainEqual({type:'schedule_practice',candidateId:guidance.candidates[0]!.id});
+  expect(await db.query('SELECT * FROM study_knowledge_projections')).toHaveLength(0);
+  // Projection work alone must not stale a frozen turn: the source digest owns validity.
+  await new KnowledgeEvaluationService(db).rebuild(user);
+  expect(await store.shouldCancel(claim)).toBe(false);
+  await lessons.act(user,set,sibling.id,{clientRequestId:randomUUID(),expectedVersion:sibling.version,stepId:'D01',action:'submit',answer:{...structuredClone(EMPTY_LESSON_DRAFT),adultHelp:'none',pairs:[{from:'A',to:'B'}]}});
+  expect((await lessons.get(user,set,session.id)).version).toBe(context.scope.sessionVersion);
+  const current=await readKnowledgeGuidance(db,user,context.scope.learnerId,{currentQuestionId:'D01'});
+  expect(current.sourceDigest).not.toBe(guidance.sourceDigest);expect(current.mode).toBe('scaffold');
+  expect(current.states.find(state=>state.knowledgeId==='studyc-count-segments')).toMatchObject({observedAttempts:1,status:'needs_practice'});
+  expect(await store.shouldCancel(claim)).toBe(true);expect(await store.renewLettaLease(claim)).toBe(false);
+  await expect(new TeachingMappings(db).getFrozen(claim)).rejects.toMatchObject({code:'job_conflict'});
+  await store.settle(claim,{status:'interrupted',result:null,errorCode:'test_stopped',usage:NOT_SENT_USAGE});
+  await expect(store.retryLessonTurn(user,set,session.id,turn.id,{clientRequestId:randomUUID()})).rejects.toMatchObject({code:'job_conflict'});
+  // A newly frozen turn immediately uses the committed answer, even before projection refresh.
+  const fresh=await enqueue(),[row]=await db.query<any>('SELECT context_snapshot FROM study_lesson_agent_turns WHERE id=$1',[fresh.turn.id]);
+  expect(row.context_snapshot.knowledgeContext.mode).toBe('scaffold');
+  expect(row.context_snapshot.allowedActions.some((action:any)=>action.type==='offer_independent_try')).toBe(false);
+  expect(row.context_snapshot.knowledgeContext.candidates[0].id).toMatch(/^segment.enumeration.scaffold/);
+ });
+ it('excludes the current first presentation but disables independent try after the same graph appears in another classroom',async()=>{
+  const first=await enqueue(),[initial]=await db.query<any>('SELECT context_snapshot FROM study_lesson_agent_turns WHERE id=$1',[first.turn.id]);
+  expect(initial.context_snapshot.evidence.currentQuestionExposure).toEqual({questionSeen:false,graphSeen:false});
+  expect(initial.context_snapshot.allowedActions).toContainEqual({type:'offer_independent_try'});
+  await store.cancelLessonTurn(user,set,session.id,first.turn.id);
+  const courses=new CourseService(db),other=(await courses.create(user,set,{clientRequestId:randomUUID(),templateId:'segment-counting-v1',expectedLearnerVersion:1})).course;
+  await courses.confirm(user,set,other.id,{clientRequestId:randomUUID(),expectedVersion:1});
+  await lessons.start(user,set,other.id,{clientRequestId:randomUUID(),expectedCourseVersion:1});
+  const next=await enqueue(),[frozen]=await db.query<any>('SELECT context_snapshot FROM study_lesson_agent_turns WHERE id=$1',[next.turn.id]);
+  expect(frozen.context_snapshot.knowledgeContext.mode).toBe('observe');
+  expect(frozen.context_snapshot.evidence.currentQuestionExposure).toEqual({questionSeen:true,graphSeen:true});
+  expect(frozen.context_snapshot.allowedActions.some((action:any)=>action.type==='offer_independent_try')).toBe(false);
+  expect(frozen.context_snapshot.allowedActions.map((action:any)=>action.type)).toEqual(expect.arrayContaining(['offer_pause','show_approved_help','schedule_practice']));
+  expect(await db.query('SELECT id FROM study_lesson_attempts')).toHaveLength(0);
  });
  it('reserves under the existing budget and makes failed reservation atomic',async()=>{
   store=build({userDailyTokens:10});await expect(enqueue()).rejects.toMatchObject({code:'quota_exceeded'});

@@ -5,6 +5,17 @@ import { createLessonApi, parseLessonDraft, parseLessonSession } from "./lesson-
 import { ids, time, graph, empty, step, session, receipt, attempt } from "./lesson-test-fixtures.mjs";
 const root = `/v1/study/sets/${ids.set}`, base = `${root}/lesson-sessions/${ids.session}`;
 
+test("knowledge-driven short lessons require an explicit practice identity and keep existing lesson bounds", () => {
+  const practice={id:ids.event,title:"再试一张小图",reason:"根据本次漏数记录，练习完整列举。",kind:"practice",freshness:"fresh"};
+  const value=session({stepCount:2,practice});
+  assert.deepEqual(parseLessonSession(value).practice,practice);
+  for(const changed of [session({stepCount:2}),session({stepCount:4,practice}),session({stepCount:2,practice:{...practice,id:"other"}}),
+    session({stepCount:2,practice:{...practice,answer:"AB"}}),session({stepCount:2,practice,purpose:"formal",preparationId:ids.course})]){
+    assert.throws(()=>parseLessonSession(changed),{code:"invalid_response"});
+  }
+  assert.equal(parseLessonSession(session()).stepCount,7);
+});
+
 test("the student DTO contains only the current step and no implicit mathematics help", () => {
   const value = parseLessonSession(session(), ids.session);
   assert.equal(value.currentStep.questionId, "D01"); assert.equal(value.delivery, null);

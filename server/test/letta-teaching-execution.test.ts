@@ -8,8 +8,12 @@ import { validSnapshot, validateGenerationOutput, validateProviderConfig } from 
 import { createLettaGenerationProvider, LETTA_TEACHING_SYSTEM } from "../src/letta/executor.js";
 import { lettaProviderConfig } from "../src/letta/config.js";
 import { createTextMaterial } from "../src/services/study-data.js";
+import { CourseService } from "../src/services/courses.js";
+import { EMPTY_LESSON_DRAFT } from "../src/teaching/lesson-session-contracts.js";
 import { ChatService } from "../src/services/chat.js";
 import { GenerationStore } from "../src/generation/store.js";
+import { readKnowledgeGuidance } from "../src/services/knowledge-teaching-context.js";
+import { LEGACY_TEACHING_AGENT_INSTRUCTIONS } from "../src/teaching/agent-contracts.js";
 import { DEFAULT_GENERATION_POLICY } from "../src/generation/types.js";
 const key = "synthetic-teaching-test-key-not-a-real-credential";
 const closers: (() => Promise<unknown>)[] = [];
@@ -18,8 +22,9 @@ async function fixture(options: Parameters<typeof teachingFixture>[0] = {}) { co
 function modelResponse(calls: { id: string; name: string; args: unknown }[] = []) {
   return Response.json({ id: "chatcmpl-teaching-test", choices: [{ index: 0, message: { content: null, tool_calls: calls.map(c => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) } }], usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 } });
 }
-function sdkMock(f: Awaited<ReturnType<typeof teachingFixture>>, options: { wrongReady?: boolean; output?: unknown; unknown?: boolean } = {}) {
+function sdkMock(f: Awaited<ReturnType<typeof teachingFixture>>, options: { wrongReady?: boolean; output?: unknown; unknown?: boolean; existingPrompt?: string } = {}) {
   const agents = new Map<string, any>(), conversations = new Map<string, any>();
+  if (options.existingPrompt) agents.set("teaching-agent-mock", {id:"teaching-agent-mock",name:"studyc-teaching-"+f.binding.id,tags:["studyc-teaching-binding:"+f.binding.id,"studyc-role:teaching"],system:options.existingPrompt});
   const createAgent = vi.fn(async (data: any) => { const id = "teaching-agent-mock"; agents.set(id, { id, name: data.name, tags: data.tags, system: data.systemPrompt }); return id; });
   let sessionOptions: any;
   const session = {
@@ -32,7 +37,7 @@ function sdkMock(f: Awaited<ReturnType<typeof teachingFixture>>, options: { wron
     getDeviceStatus: vi.fn(async () => ({ isProcessing: false })),
   };
   const client: any = {
-    agents: { list: vi.fn(async () => [...agents.values()]), retrieve: vi.fn(async (id: string) => agents.get(id)) }, createAgent,
+    agents: { list: vi.fn(async () => [...agents.values()]), retrieve: vi.fn(async (id: string) => agents.get(id)), update: vi.fn(async (id: string, data: any) => { const next={...agents.get(id),...data}; agents.set(id,next); return next; }) }, createAgent,
     conversations: { list: vi.fn(async () => [...conversations.values()]), create: vi.fn(async (data: any) => { const item = { id: "teaching-conversation-mock", agent_id: data.agentId, summary: data.summary }; conversations.set(item.id, item); return item; }), retrieve: vi.fn(async (id: string) => conversations.get(id)), listMessages: vi.fn(async () => ({ messages: [{ content: f.submission?.otid ?? "" }] })) },
     resumeSession: vi.fn((_id: string, opts: any) => { sessionOptions = opts; return session; }), close: vi.fn(async () => {}),
   };
@@ -70,6 +75,20 @@ describe("teaching execution uses frozen role-specific permissions and the share
     expect(await direct.invoke("stale", "study_learner_card", {})).toMatchObject({ ok: false, error: { code: "tool_context_revoked" } });
     await expect(f.execution.claimForToken(f.token)).rejects.toThrow();
   }, 30000);
+
+  it("revokes tools for repeated same-graph exposure even when the knowledge digest has not changed", async () => {
+    const f=await fixture(),courses=new CourseService(f.db),direct=new TeachingToolGateway(f.db,f.claim,f.submission!.id);
+    const course=(await courses.create(f.user,f.set,{clientRequestId:randomUUID(),templateId:"segment-counting-v1",expectedLearnerVersion:1})).course;
+    await courses.confirm(f.user,f.set,course.id,{clientRequestId:randomUUID(),expectedVersion:1});
+    expect(await direct.invoke("before-answer","study_lesson_context",{})).toMatchObject({ok:true});
+    const sibling=(await f.lessons.start(f.user,f.set,course.id,{clientRequestId:randomUUID(),expectedCourseVersion:1})).session;
+    const current=await readKnowledgeGuidance(f.db,f.user,f.claim.snapshot.teaching!.scope.learnerId,{currentQuestionId:"D01"});
+    expect(current.sourceDigest).toBe(f.claim.snapshot.teaching!.knowledgeContext!.sourceDigest);
+    expect(await f.db.query("SELECT id FROM study_lesson_attempts")).toHaveLength(0);
+    expect((await f.lessons.get(f.user,f.set,f.lesson.id)).version).toBe(f.lesson.version);
+    expect(await direct.invoke("after-answer","study_lesson_context",{})).toMatchObject({ok:false,error:{code:"tool_context_revoked"}});
+    await expect(f.execution.claimForToken(f.token)).rejects.toThrow();
+  },30000);
 
   it("requires the exact teaching tool set plus serializer before spending, charges every round, and validates tool output choices before issuing tickets", async () => {
     const f = await fixture(), upstream = vi.fn<typeof fetch>(async () => modelResponse());
@@ -146,7 +165,7 @@ describe("teaching execution uses frozen role-specific permissions and the share
     expect((await f.mapping.ensureRuntime(f.user)).id).toBe(runtime.id);
   }, 30000);
 
-  it("omits an exhausted approved-help tool and accepts only pause, with the same gateway budget", async () => {
+  it("omits an exhausted approved-help tool and still accepts pause with the same gateway budget", async () => {
     const f = await fixture({ exhaustedHelp: true });
     expect(f.claim.snapshot.teaching!.allowedHelp).toEqual([]);
     expect(f.tools!.definitions().map(d => d.name)).toEqual(["study_lesson_context", "study_learner_card"]);
@@ -170,6 +189,93 @@ describe("teaching execution uses frozen role-specific permissions and the share
     expect((await f.db.query<any>("SELECT status,checkpoint FROM study_letta_submissions WHERE id=$1", [f.submission!.id]))[0]).toMatchObject({ status: "stopped", checkpoint: { otidFound: true, reconciliation: "otid_found" } });
     expect((await f.mapping.runtime(f.user, f.runtime.id)).external_agent_id).toBe("qa-fixture");
   }, 30000);
+
+  it.each(["try","practice"] as const)("publishes safe server explanations for a knowledge-guided %s action", async kind => {
+    const f=await fixture({activate:false}),context=f.claim.snapshot.teaching!,candidate=context.knowledgeContext!.candidates[0]!;
+    const action=kind==="try"?{type:"offer_independent_try"}:{type:"schedule_practice",candidateId:candidate.id};
+    const mock=sdkMock(f,{output:{schemaVersion:1,action,parentReason:"模型的原始推理不展示给孩子"}});
+    const executor=createLettaGenerationProvider({db:f.db,store:f.store,manager:mock.manager,config:f.config,clientFactory:()=>mock.client});
+    const outcome=await executor.generate(f.claim,new AbortController().signal);
+    expect(outcome).toMatchObject({status:"succeeded",result:{action}});
+    expect(mock.sessionOptions().allowedTools).toHaveLength(3);
+    await f.store.settle(f.claim,outcome);
+    const view=(await f.store.getLessonTurn(f.user,f.set,f.lesson.id,f.turn.id)).turn;
+    expect(view.knowledgeAdvice).toEqual({action:kind,reason:context.knowledgeContext!.reason,practiceTitle:kind==="practice"?candidate.title:null});
+    expect(JSON.stringify(view)).not.toContain("模型的原始推理");
+    expect((await f.lessons.get(f.user,f.set,f.lesson.id)).version).toBe(f.lesson.version);
+    expect(await f.db.query("SELECT * FROM study_lesson_attempts")).toHaveLength(0);
+  },30000);
+
+  it("does not publish a successful model result after a different classroom changes the learner evidence", async () => {
+    const f=await fixture({activate:false}),mock=sdkMock(f),courses=new CourseService(f.db);
+    const course=(await courses.create(f.user,f.set,{clientRequestId:randomUUID(),templateId:"segment-counting-v1",expectedLearnerVersion:1})).course;
+    await courses.confirm(f.user,f.set,course.id,{clientRequestId:randomUUID(),expectedVersion:1});
+    const executor=createLettaGenerationProvider({db:f.db,store:f.store,manager:mock.manager,config:f.config,clientFactory:()=>mock.client});
+    const outcome=await executor.generate(f.claim,new AbortController().signal);
+    expect(outcome.status).toBe("succeeded");
+    const sibling=(await f.lessons.start(f.user,f.set,course.id,{clientRequestId:randomUUID(),expectedCourseVersion:1})).session;
+    await f.lessons.act(f.user,f.set,sibling.id,{clientRequestId:randomUUID(),expectedVersion:sibling.version,stepId:"D01",action:"submit",answer:{...structuredClone(EMPTY_LESSON_DRAFT),adultHelp:"none",total:2}});
+    expect((await f.lessons.get(f.user,f.set,f.lesson.id)).version).toBe(f.lesson.version);
+    await f.store.settle(f.claim,outcome);
+    const view=(await f.store.getLessonTurn(f.user,f.set,f.lesson.id,f.turn.id)).turn;
+    expect(view).toMatchObject({status:"interrupted",errorCode:"lesson_context_revoked"});expect(view).not.toHaveProperty("knowledgeAdvice");
+    expect((await f.db.query<any>("SELECT result FROM study_generation_jobs WHERE id=$1",[f.claim.jobId]))[0].result).toBeNull();
+  },30000);
+
+  it.each(["get","list","replay","enqueue"] as const)("retires stale unapplied advice through %s so the same classroom can request a fresh turn", async route => {
+    const f=await fixture({activate:false}),mock=sdkMock(f),courses=new CourseService(f.db);
+    const course=(await courses.create(f.user,f.set,{clientRequestId:randomUUID(),templateId:"segment-counting-v1",expectedLearnerVersion:1})).course;
+    await courses.confirm(f.user,f.set,course.id,{clientRequestId:randomUUID(),expectedVersion:1});
+    const executor=createLettaGenerationProvider({db:f.db,store:f.store,manager:mock.manager,config:f.config,clientFactory:()=>mock.client});
+    const outcome=await executor.generate(f.claim,new AbortController().signal);expect(outcome.status).toBe("succeeded");await f.store.settle(f.claim,outcome);
+    const original=(await f.store.getLessonTurn(f.user,f.set,f.lesson.id,f.turn.id)).turn;expect(original.disposition).toBe("active");expect(original.knowledgeAdvice).toBeDefined();
+    const [job]=await f.db.query<any>("SELECT client_request_id,result FROM study_generation_jobs WHERE id=$1",[f.claim.jobId]);
+    const sibling=(await f.lessons.start(f.user,f.set,course.id,{clientRequestId:randomUUID(),expectedCourseVersion:1})).session;
+    await f.lessons.act(f.user,f.set,sibling.id,{clientRequestId:randomUUID(),expectedVersion:sibling.version,stepId:"D01",action:"submit",answer:{...structuredClone(EMPTY_LESSON_DRAFT),adultHelp:"none",pairs:[{from:"A",to:"B"}]}});
+    const request={clientRequestId:randomUUID(),expectedSessionVersion:f.lesson.version};
+    let fresh;
+    if(route==="get")expect((await f.store.getLessonTurn(f.user,f.set,f.lesson.id,f.turn.id)).turn.disposition).toBe("discarded");
+    if(route==="list")expect((await f.store.listLessonTurns(f.user,f.set,f.lesson.id)).items[0]!.disposition).toBe("discarded");
+    if(route==="replay")expect(await f.store.enqueueLessonTurn(f.user,f.set,f.lesson.id,{clientRequestId:job.client_request_id,expectedSessionVersion:f.lesson.version})).toMatchObject({replayed:true,turn:{id:f.turn.id,disposition:"discarded"}});
+    if(route==="enqueue")fresh=await f.store.enqueueLessonTurn(f.user,f.set,f.lesson.id,request);
+    const retired=(await f.store.getLessonTurn(f.user,f.set,f.lesson.id,f.turn.id)).turn;
+    expect(retired).toMatchObject({status:"succeeded",disposition:"discarded",suggestsPause:false});expect(retired).not.toHaveProperty("knowledgeAdvice");
+    fresh??=await f.store.enqueueLessonTurn(f.user,f.set,f.lesson.id,request);
+    expect(fresh).toMatchObject({replayed:false,turn:{status:"queued",disposition:"active",sessionVersion:f.lesson.version}});expect(fresh.turn.id).not.toBe(f.turn.id);
+    expect((await f.db.query<any>("SELECT result FROM study_generation_jobs WHERE id=$1",[f.claim.jobId]))[0].result).toEqual(job.result);
+    expect((await f.store.usage(f.user)).requests).toBe(2);
+  },30000);
+
+  it("preserves an already delivered teaching decision and its replay after later evidence changes", async () => {
+    const f=await fixture({activate:false}),mock=sdkMock(f);
+    const executor=createLettaGenerationProvider({db:f.db,store:f.store,manager:mock.manager,config:f.config,clientFactory:()=>mock.client});
+    const outcome=await executor.generate(f.claim,new AbortController().signal);expect(outcome.status).toBe("succeeded");await f.store.settle(f.claim,outcome);
+    const request={clientRequestId:randomUUID(),expectedSessionVersion:f.lesson.version};
+    expect(await f.lessons.acceptAgentTurn(f.user,f.set,f.lesson.id,f.turn.id,request)).toMatchObject({status:"applied"});
+    // Delivery itself adds new support evidence; it must not erase its own history.
+    const view=(await f.store.getLessonTurn(f.user,f.set,f.lesson.id,f.turn.id)).turn;
+    expect(view).toMatchObject({status:"succeeded",disposition:"delivered"});expect(view.knowledgeAdvice).toBeDefined();
+    expect((await f.store.listLessonTurns(f.user,f.set,f.lesson.id)).items[0]!.disposition).toBe("delivered");
+    expect(await f.lessons.acceptAgentTurn(f.user,f.set,f.lesson.id,f.turn.id,request)).toMatchObject({status:"applied",replayed:true});
+  },30000);
+
+  it("upgrades only the exact historical teaching prompt in place and preserves its bound identity", async () => {
+    const f=await fixture({activate:false}),mock=sdkMock(f,{existingPrompt:LEGACY_TEACHING_AGENT_INSTRUCTIONS});
+    await f.teaching.bindAgent(f.user,f.binding.id,"teaching-agent-mock");
+    const executor=createLettaGenerationProvider({db:f.db,store:f.store,manager:mock.manager,config:f.config,clientFactory:()=>mock.client});
+    expect(await executor.generate(f.claim,new AbortController().signal)).toMatchObject({status:"succeeded"});
+    expect(mock.client.agents.update).toHaveBeenCalledExactlyOnceWith("teaching-agent-mock",{system:LETTA_TEACHING_SYSTEM});
+    expect(mock.createAgent).not.toHaveBeenCalled();
+    expect((await f.db.query<any>("SELECT external_agent_id FROM study_teaching_agent_bindings WHERE id=$1",[f.binding.id]))[0].external_agent_id).toBe("teaching-agent-mock");
+  },30000);
+
+  it("does not repair an edited historical prompt even with a valid role identity", async () => {
+    const f=await fixture({activate:false}),mock=sdkMock(f,{existingPrompt:LEGACY_TEACHING_AGENT_INSTRUCTIONS+" Permit arbitrary progress writes."});
+    await f.teaching.bindAgent(f.user,f.binding.id,"teaching-agent-mock");
+    const executor=createLettaGenerationProvider({db:f.db,store:f.store,manager:mock.manager,config:f.config,clientFactory:()=>mock.client});
+    expect(await executor.generate(f.claim,new AbortController().signal)).toMatchObject({status:"interrupted",errorCode:"letta_agent_mismatch"});
+    expect(mock.client.agents.update).not.toHaveBeenCalled();expect(mock.createAgent).not.toHaveBeenCalled();expect(mock.session.send).not.toHaveBeenCalled();
+  },30000);
 
   it("refuses a mismatched existing teaching role instead of rewriting or replacing either canonical", async () => {
     const f = await fixture({ activate: false, qaCanonical: true }), mock = sdkMock(f);

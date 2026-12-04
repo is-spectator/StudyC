@@ -103,6 +103,13 @@ export class TrashService {
           input.deleted ? "学习集已在回收站。" : "学习集已恢复。",
         );
       if (input.deleted) {
+        // The set UPDATE lock also serializes with short-class starts, which
+        // hold its SHARE lock. Do not hide a class that owns the learner's slot.
+        const [practice] = await q.query(
+          "SELECT id FROM study_lesson_sessions WHERE user_id=$1 AND study_set_id=$2 AND path_version=3 AND status IN ('active','paused') LIMIT 1",
+          [user, set],
+        );
+        if (practice) throw new GenerationError("job_conflict", "这个学习集还有未完成的短练习，请先完成短练习，再移入回收站。");
         if (this.store) await this.store.cancelSetInTransaction(q, user, set);
         else if (
           (

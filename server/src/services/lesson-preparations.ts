@@ -74,7 +74,9 @@ export async function derivePreparationInTransaction(q:Queryable,user:string,set
 
 export class LessonPreparationService {
  constructor(private readonly db:Db){}
- private lock(user:string){return`studyc:preparations:${user}`}
+ // Diagnostics and plan derivation share lesson state; use the same outer lock
+ // as answer writes without opening a nested transaction.
+ private lock(user:string){return`studyc:lessons:${user}`}
  private async row(q:Queryable,user:string,set:string,id:string,write=false):Promise<PreparationRow>{
   const [r]=await q.query<PreparationRow>(`SELECT * FROM study_lesson_preparations WHERE id=$1 AND user_id=$2 AND study_set_id=$3${write?' FOR UPDATE':''}`,[id,user,set]);if(!r)throw missing();return r;
  }

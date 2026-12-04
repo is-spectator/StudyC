@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {COURSE_MARKET_VERSION,type CourseDetail,type CourseOptions,type CoursePlan,type CourseSummary,type StudentStep,type StepHelp} from './contracts.js';
+import {COURSE_MARKET_VERSION,type CourseId,type CourseDetail,type CourseOptions,type CoursePlan,type CourseSummary,type StudentStep,type StepHelp} from './contracts.js';
 import {courseDefinitions,getCourseDefinition} from './catalog.js';
 import {gradeStepAnswer} from './assessment.js';
 export * from './contracts.js';
@@ -8,7 +8,7 @@ export {gradeStepAnswer,parseStepAnswer} from './assessment.js';
 
 export function listCourseSummaries():CourseSummary[]{return courseDefinitions().map(c=>structuredClone(c.summary))}
 export function getCourseDetail(id:string):CourseDetail|null{const c=getCourseDefinition(id);return c?{...c.summary,objectives:c.objectives,prerequisites:c.prerequisites,selfLearningBoundary:c.selfLearningBoundary,stepPreviews:c.steps.map(s=>({id:s.id,title:s.title,phase:s.phase}))}:null}
-export function buildCoursePlan(id:string,raw:CourseOptions):CoursePlan{
+export function buildCoursePlan(id:string,raw:CourseOptions):CoursePlan & {courseId:CourseId}{
  const options=z.object({presentationPreference:z.enum(['show_first','try_first']),density:z.enum(['one_action','compact'])}).strict().parse(raw),c=getCourseDefinition(id);if(!c)throw Error('course_not_found');
  const follow=c.steps.filter(s=>!['try','example'].some(name=>s.id===`${id}:${name}`));
  const order=options.presentationPreference==='show_first'?['example','try']:['try','example'];

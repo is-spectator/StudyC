@@ -7,6 +7,20 @@ const turn = (changes = {}) => ({ id: ids.event, jobId: ids.attempt, sessionId: 
 const applied = (changes = {}) => ({ status: "applied", session: session({ version: 2, delivery: { deliveryId: ids.delivery, helpId: "D01-P", kind: "hint", level: "P", text: "本步审核提示", status: "issued" } }), turn: turn({ status: "succeeded", disposition: "delivered", deliveryId: ids.delivery, deliveredSessionVersion: 2 }), receipt: receipt("request_help", 2), replayed: false, ...changes });
 const base = `/v1/study/sets/${ids.set}/lesson-sessions/${ids.session}/teaching-turns`;
 
+test("knowledge advice distinguishes independent attempts and scheduled practice from mathematical help",()=>{
+  for(const action of ["try","practice","help","pause"]){
+    const advice={action,reason:"保留已有端点表现，再观察完整列举。",practiceTitle:action==="practice"?"换一张图再练":null};
+    const value=turn({status:"succeeded",suggestsPause:action==="pause",knowledgeAdvice:advice});
+    assert.deepEqual(parseLessonTeachingTurn(value,ids.session).knowledgeAdvice,advice);
+    assert.equal(parseTeachingApplyResult(applied({session:session({version:2}),turn:turn({status:"succeeded",disposition:"delivered",deliveredSessionVersion:2,knowledgeAdvice:advice})}),ids.session,ids.event).turn.knowledgeAdvice.action,action);
+  }
+  const advice={action:"practice",reason:"先核查核心目标",practiceTitle:"小图练习"};
+  for(const value of [turn({knowledgeAdvice:advice}),turn({status:"succeeded",disposition:"discarded",knowledgeAdvice:advice}),turn({status:"succeeded",knowledgeAdvice:{...advice,action:"mastered"}}),
+    turn({status:"succeeded",knowledgeAdvice:{...advice,practiceTitle:null}}),turn({status:"succeeded",knowledgeAdvice:{...advice,parentReason:"原模型文字"}})]){
+    assert.throws(()=>parseLessonTeachingTurn(value,ids.session),{code:"invalid_response"});
+  }
+});
+
 test("safe teaching turns reject model prose, private card, protocol and future answers", () => {
   assert.deepEqual(parseLessonTeachingTurn(turn(), ids.session), turn());
   for (const extra of [{ parentReason: "推断" }, { text: "55" }, { snapshot: {} }, { learnerCard: {} }, { protocolVersion: "private" }, { futureSteps: [] }]) {

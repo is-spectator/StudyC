@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthProvider";
-import { AuthApiError } from "../auth/api";
+import { isDefiniteStudyMutationRejection } from "./pending-operation-errors";
 import { captureStorageSession } from "../lib/account-storage";
 import type { LessonSession } from "./lesson-api";
 import { createLessonTeachingApi, teachingTurnIsCurrent, type LessonTeachingTurn, type TeachingApplyResult } from "./lesson-teaching-api";
@@ -13,6 +13,7 @@ type Props = {
   acquire: () => boolean; release: () => void;
   onAccepted: (result: TeachingApplyResult, operation: PendingTeachingOperation) => void;
   onConflict: () => void;
+  onViewPractice: () => void;
 };
 const errorText = (cause: unknown) => cause instanceof Error ? cause.message : "小C暂时没有完成请求，可以使用标准提示。";
 
@@ -25,11 +26,12 @@ export default function LessonTeachingPanel(props: Props) {
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0), [storageWarning, setStorageWarning] = useState(false);
   const [pollTick, setPollTick] = useState(0);
+  const [practiceScheduled, setPracticeScheduled] = useState(false);
   const live = useRef(props); live.current = props;
   const scope = useRef<AbortController | null>(null), working = useRef(false);
   const current = turn && teachingTurnIsCurrent(turn, session) ? turn : null;
   const waiting = current?.status === "queued" || current?.status === "running";
-  const available = !props.disabled && session.status === "active" && session.capabilities.canRequestHelp;
+  const available = !props.disabled && session.status === "active" && session.delivery?.status !== "issued";
 
   useEffect(() => {
     const controller = new AbortController(); scope.current = controller;
@@ -79,20 +81,26 @@ export default function LessonTeachingPanel(props: Props) {
         const result = await api.apply(operation.turnId!, input, signal);
         if (signal?.aborted || !stillAccount()) return;
         setTurn(result.turn); live.current.onAccepted(result, operation);
-        setNotice(result.status === "stale" ? "课堂已变化，这次没有再次应用旧建议；原有帮助记录和作答草稿仍保留。" : result.turn.deliveryId === null ? "小C建议先休息。你可以使用“暂停并保存”，也可以继续当前任务。" : "这一步的审核帮助已经取回。查看正文，实际显示后才会记录帮助。");
+        const advice = result.turn.knowledgeAdvice?.action;
+        setPracticeScheduled(result.status === "applied" && advice === "practice");
+        setNotice(result.status === "stale" ? "课堂或学习记录已变化，这次没有再次应用旧建议；原有帮助记录和作答草稿仍保留。"
+          : advice === "practice" ? "后续练习已安排在学习卡里。可以完成当前题目，也可以保存后去看看。"
+          : advice === "try" ? "先按自己的想法继续试一试。这次没有显示数学提示，需要时仍可以请求帮助。"
+          : result.turn.deliveryId === null ? "小C建议先休息。你可以使用“暂停并保存”，也可以继续当前任务。"
+          : "这一步的审核帮助已经取回。查看正文，实际显示后才会记录帮助。");
       } else {
         const result = operation.kind === "create" ? await api.create(input, signal)
           : operation.kind === "retry" ? await api.retry(operation.turnId!, operation.clientRequestId, signal)
           : await api.cancel(operation.turnId!, signal);
         if (signal?.aborted || !stillAccount()) return;
         setTurn(result.turn);
-        setNotice(operation.kind === "cancel" ? "这次小C请求已取消。你可以继续作答或使用标准提示。" : !teachingTurnIsCurrent(result.turn, live.current.session) ? "原请求已核对，课堂已经变化，旧建议不会在当前任务显示。" : "请求已保存，正在等待小C；这还不代表提示已经显示。");
+        setNotice(operation.kind === "cancel" ? "这次小C请求已取消。你可以继续作答或使用标准提示。" : !teachingTurnIsCurrent(result.turn, live.current.session) ? "原请求已核对，课堂已经变化，旧建议不会在当前任务显示。" : "");
       }
       clearTeachingOperation(operation); setPending(null); live.current.onPending(null); setStorageWarning(false);
     } catch (cause) {
       if (signal?.aborted || !stillAccount()) return;
       setError(errorText(cause));
-      if (cause instanceof AuthApiError && [400, 403, 404, 409, 422].includes(cause.status)) {
+      if (isDefiniteStudyMutationRejection(cause)) {
         clearTeachingOperation(operation); setPending(null); live.current.onPending(null);
         if (cause.status === 409 && operation.kind === "apply") live.current.onConflict();
         setRefresh((v) => v + 1);
@@ -111,13 +119,21 @@ export default function LessonTeachingPanel(props: Props) {
   // Disabled installations preserve the original standard-help flow without a dead Agent button.
   if (!enabled && !pending) return error ? <div className="lesson-teaching-status"><p className="cloud-field-hint">小C状态暂时无法读取；标准提示仍可使用。</p><button className="btn" disabled={busy} onClick={() => setRefresh((v) => v + 1)}>重新读取小C状态</button></div> : null;
   return <section className="lesson-teaching-panel" aria-label="小C课堂帮助">
-    <div><h3>让小C帮你选下一步</h3><p className="cloud-field-hint">小C会从这一步的审核提示中选择帮助，也可能建议休息。标准提示始终可以直接使用。</p></div>
+    <div><h3>让小C帮你选下一步</h3><p className="cloud-field-hint">小C结合已有的答题记录，选择继续尝试、合适的提示或后续练习。标准提示仍可直接使用。</p></div>
     {error ? <p role="alert">{error}</p> : null}
     {notice ? <p role="status">{notice}</p> : null}
+    {practiceScheduled ? <button className="btn" disabled={busy || props.disabled} onClick={props.onViewPractice}>保存并查看后续练习</button> : null}
     {storageWarning ? <p role="alert">请求尚未发送，请勿以为已收到帮助。</p> : null}
     {pending ? <div className="lesson-teaching-recovery"><p>有一次小C{pending.kind === "apply" ? "建议应用" : "请求"}需要核对。原请求和作答草稿仍保留。</p><button className="btn" disabled={busy} onClick={() => void execute(pending)}>{pending.kind === "apply" ? "核对并恢复原应用结果" : "按原小C请求重试"}</button><button className="btn" disabled={busy} onClick={() => setRefresh((v) => v + 1)}>读取小C最新状态</button></div> : null}
     {!pending && waiting ? <><p role="status">{current.status === "queued" ? "小C请求已排队，尚未收到帮助。" : "小C正在选择本步帮助，尚未收到提示正文。"}</p><button className="btn" disabled={busy || props.disabled} onClick={() => start("cancel")}>取消这次小C请求</button></> : null}
-    {!pending && current?.status === "succeeded" ? <><p>{current.suggestsPause ? "小C建议先休息一下。是否暂停由你决定。" : "小C选好了这一步的审核帮助。确认后才会显示正文。"}</p><button className="btn btn-black" disabled={!available || busy} onClick={() => start("apply")}>{current.suggestsPause ? "记录这条休息建议" : "使用这一步的帮助"}</button></> : null}
+    {!pending && current?.status === "succeeded" ? <>
+      <p>{current.knowledgeAdvice?.action === "practice" ? `小C建议接下来练习：${current.knowledgeAdvice.practiceTitle}`
+        : current.knowledgeAdvice?.action === "try" ? "小C建议先保留自己的想法，继续独立试一试。"
+        : current.suggestsPause ? "小C建议先休息一下。是否暂停由你决定。" : "小C选好了这一步的审核帮助。确认后才会显示正文。"}</p>
+      {current.knowledgeAdvice ? <p className="cloud-field-hint">{current.knowledgeAdvice.reason}</p> : null}
+      <button className="btn btn-black" disabled={!available || busy} onClick={() => start("apply")}>{current.knowledgeAdvice?.action === "practice" ? "安排这次练习"
+        : current.knowledgeAdvice?.action === "try" ? "继续自己试一试" : current.suggestsPause ? "记录这条休息建议" : "使用这一步的帮助"}</button>
+    </> : null}
     {!pending && current && ["failed", "interrupted"].includes(current.status) ? <><p>小C这次没有完成请求。作答记录没有改变，可以使用标准提示。</p><button className="btn" disabled={!available || busy} onClick={() => start("retry")}>重试这次小C请求</button></> : null}
     {!pending && (!current || current.status === "cancelled") ? <button className="btn" disabled={!loaded || !enabled || !available || busy} onClick={() => start("create")}>请小C帮我看看</button> : null}
     {error && !pending ? <button className="btn" disabled={busy} onClick={() => setRefresh((v) => v + 1)}>读取小C最新状态</button> : null}
