@@ -124,8 +124,8 @@ export class CourseClassroomService {
   const intrinsic=template?curriculumTaskDefinition(r.content_snapshot,template,input.stepId)?.intrinsicHelp:'I';
   const helpFacts=[...deliveries,...taught,...directHistory,...shapeTeaching];
   const systemLevel:ClassroomAttempt['helpLevel']=helpFacts.some(d=>d.status==='acknowledged'&&d.level==='E')?'E':helpFacts.some(d=>d.status==='issued'&&d.level==='E')?'unknown':helpFacts.some(d=>d.status==='acknowledged'&&d.level==='P')?'P':helpFacts.some(d=>d.status==='issued')||prior?.answer||shownBefore||!!count?.n?'unknown':'I';
-  const previousAdult=await q.query<{data:{adultHelp?:string}}>("SELECT data FROM study_classroom_events WHERE user_id=$1 AND session_id=$2 AND step_index=$3 AND kind='adult_help_reported'",[user,id,r.step_index]);
-  const adultHelp=input.adultHelp??'unknown',adultFacts=[adultHelp,...previousAdult.map(e=>e.data.adultHelp??'unknown')];
+  const previousAdult=await q.query<{data:{adultHelp?:string}}>("SELECT data FROM study_classroom_events WHERE user_id=$1 AND session_id=$2 AND step_index=$3 AND kind IN('adult_help_reported','answer_submitted')",[user,id,r.step_index]);
+  const adultHelp=input.adultHelp??'unknown',adultFacts=[adultHelp,...previousAdult.map(e=>{const fact=adultHelpSchema.safeParse(e.data.adultHelp);return fact.success?fact.data:'unknown';})];
   const level:ClassroomAttempt['helpLevel']=systemLevel==='E'||adultFacts.includes('answer')?'E':systemLevel==='P'||adultFacts.includes('math_hint')||intrinsic==='P'?'P':systemLevel==='unknown'||adultFacts.includes('unknown')?'unknown':'I';
   const grade=gradeStepAnswer(r.content_snapshot,input.stepId,parsed),number=(count?.n??0)+1;
   const [a]=await q.query<{id:string}>('INSERT INTO study_classroom_attempts(user_id,session_id,step_index,step_id,number,response,grade,help_level) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[user,id,r.step_index,input.stepId,number,JSON.stringify(answer),JSON.stringify(grade),level]);

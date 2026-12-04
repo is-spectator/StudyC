@@ -53,6 +53,29 @@ describe('KS-004 trusted market and material classroom evidence',()=>{
   expect(read.evidence).toMatchObject([{grade:{status:'incorrect'},helpLevel:'I',independent:true},{grade:{status:'correct'},helpLevel:'P',independent:false}]);
   expect(read.histories['math-1a-u01-05']![1]!.exclusionReasons).toContain('repeated_attempt');
  });
+ it.each([['answer','E'],['math_hint','P'],[undefined,'unknown']] as const)('rebuilds submitted adult help %s through corrections and another source course as %s',async(adultHelp,level)=>{
+  const body='5以内加法的初步认识。把两组物体合起来，求一共有多少。';
+  let first=await material('add-within-five-v1',body);
+  first=await act(first,'submit',{answer:await correct(first),...(adultHelp?{adultHelp}:{})});
+  const firstAttempt=first.attempts[0]!.id;
+  first=await act(first,'submit',{answer:await correct(first),adultHelp:'none'});
+  let repeated=await material('add-within-five-v1',body);
+  repeated=await act(repeated,'submit',{answer:await correct(repeated),adultHelp:'none'});
+  // Model historical rows saved before the fix: reconstruction must use raw
+  // owned events, even when stored attempt classifications have lost the help.
+  const historical=changed((rows,sql)=>{
+   if(sql.startsWith('SELECT a.*'))for(const r of rows)r.help_level='I';
+   if(adultHelp===undefined&&sql.startsWith('SELECT e.*'))for(const r of rows)if(r.kind==='answer_submitted'&&r.data.attemptId===firstAttempt){delete r.data.adultHelp;delete r.data.evidenceVersion;}
+  });
+  const read=await readCurriculumEvidence(historical,user,first.learnerId!);
+  expect(read.excludedAttempts).toBe(0);expect(read.evidence).toHaveLength(3);
+  expect(new Set(read.evidence.map(e=>e.questionFingerprint)).size).toBe(1);
+  expect(read.evidence.map(e=>e.helpLevel)).toEqual([level,level,level]);
+  expect(read.evidence.every(e=>e.independent===false)).toBe(true);
+  expect(read.evidence[1]).toMatchObject({adultHelp:'none',source:{attemptNumber:2}});
+  expect(read.evidence[2]).toMatchObject({adultHelp:'none',priorQuestionSeen:true,source:{attemptNumber:1,sessionId:repeated.id}});
+  expect(await readCurriculumEvidence(historical,user,first.learnerId!)).toEqual(read);
+ });
  it('honors actual instruction and model delivery time, not their later mutable ACK status',async()=>{
   let s=await begin('add-within-five-v1');s=await act(s,'submit',{answer:await correct(s),adultHelp:'none'});
   s=(await service.issueExternalExplanation(user,s.id,{clientRequestId:randomUUID(),expectedVersion:s.version,stepId:s.currentStep!.id,text:'合并两组来数。',turnId:randomUUID()})).session;

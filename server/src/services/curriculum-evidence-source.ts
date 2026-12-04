@@ -13,6 +13,10 @@ type Verified={session:Session;template:CourseId;tasks:Map<string,CurriculumTask
 const iso=(value:Date|string)=>new Date(value).toISOString();
 const same=(a:unknown,b:unknown)=>courseContentHash(a)===courseContentHash(b);
 const adultTypes=new Set(['none','access_only','math_hint','answer','unknown']);
+function adultDeclaration(event:Event){
+ if(event.kind==='answer_submitted'&&event.data.evidenceVersion!==CURRICULUM_KNOWLEDGE_STANDARD_VERSION)return'unknown';
+ return typeof event.data.adultHelp==='string'&&adultTypes.has(event.data.adultHelp)?event.data.adultHelp:'unknown';
+}
 
 /** The immutable answer remains the authority. We regrade its owned, registered
  * plan and reconstruct help at the answer's time rather than trust old grades. */
@@ -71,8 +75,10 @@ export async function readCurriculumEvidence(q:Queryable,user:string,learner:str
      &&curriculumInstructionExposes(previous.session.content_snapshot,e.step_id,plan,attempt.step_id,e.session_id===event.session_id);
    });
    const seen=prior.some(e=>e.kind==='step_presented'&&e.id!==present[0]!.id);
-   const adult=event.data.evidenceVersion===CURRICULUM_KNOWLEDGE_STANDARD_VERSION&&typeof event.data.adultHelp==='string'&&adultTypes.has(event.data.adultHelp)?event.data.adultHelp:'unknown';
-   const adultFacts=[adult,...prior.filter(e=>e.kind==='adult_help_reported').map(e=>typeof e.data.adultHelp==='string'&&adultTypes.has(e.data.adultHelp)?e.data.adultHelp:'unknown')];
+   const adult=adultDeclaration(event);
+   // A later neutral declaration cannot undo help recorded on an earlier answer
+   // or pause, including another owned course presenting the same mathematics.
+   const adultFacts=[adult,...prior.filter(e=>e.kind==='adult_help_reported'||e.kind==='answer_submitted').map(adultDeclaration)];
    let acknowledged:'I'|'P'|'E'='I',pending=false,unreliableHelp=false;
    for(const issued of prior.filter(e=>e.kind==='help_issued')){
     const delivery=deliveries.find(d=>d.id===issued.data.deliveryId&&d.user_id===user&&d.session_id===issued.session_id&&d.step_index===issued.step_index&&d.step_id===issued.step_id);
