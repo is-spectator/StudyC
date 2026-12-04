@@ -149,5 +149,5 @@ describe('KS-003 committed Agent decisions create actions, not model-authored ta
   await act(stale,sibling,'submit',{answer:{...structuredClone(EMPTY_LESSON_DRAFT),adultHelp:'none',pairs:[{from:'A',to:'B'}]}});
   const rejected=await stale.lessons.acceptAgentTurn(stale.user,stale.set,stale.lesson.id,stale.turn.id,{clientRequestId:randomUUID(),expectedSessionVersion:1});
   expect(rejected.status).toBe('stale');expect(await stale.db.query('SELECT id FROM study_knowledge_practices')).toHaveLength(0);
- });
+ },30000); // Includes two independently migrated teaching databases.
 });
