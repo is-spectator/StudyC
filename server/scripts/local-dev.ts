@@ -24,11 +24,22 @@ process.umask(0o077);
 if (process.env.NODE_ENV !== 'development' || process.env.STUDYC_LOCAL_ACCEPTANCE !== '1') throw new Error('Explicit development environment required');
 const args = process.argv.slice(2);
 if (args.length !== 0 && (args.length !== 2 || !['--planplan-config', '--bailian-secrets','--letta-config'].includes(args[0]!) || !args[1]?.startsWith('/'))) throw new Error('Invalid local arguments');
-const slim=process.env.STUDYC_SLIM==='1',cookieName=slim?'studyc-slim-session':'studyc-local-session';
-const localOrigin = slim?'http://127.0.0.1:5190':'http://127.0.0.1:5180';
-const allowedHosts = new Set(slim?['127.0.0.1:5190','127.0.0.1:18791']:['127.0.0.1:5180','127.0.0.1:18790']);
+const slim=process.env.STUDYC_SLIM==='1';
+function localPort(name: string, fallback: number): number {
+  const value = process.env[name];
+  if (value === undefined) return fallback;
+  if (!/^[1-9]\d{3,4}$/.test(value) || Number(value) < 1024 || Number(value) > 65535) throw new Error(`Invalid ${name}`);
+  return Number(value);
+}
+const apiPort = localPort('STUDYC_LOCAL_PORT', slim ? 18791 : 18790);
+const webPort = localPort('STUDYC_LOCAL_WEB_PORT', slim ? 5190 : 5180);
+const localOrigin = `http://127.0.0.1:${webPort}`;
+const allowedHosts = new Set([`127.0.0.1:${webPort}`, `127.0.0.1:${apiPort}`]);
 const profile = process.env.STUDYC_LOCAL_PROFILE ?? (slim?'slim':'acceptance');
-if (!['acceptance', 'automated-qa','slim'].includes(profile)) throw new Error('Invalid local profile');
+if (!['acceptance', 'automated-qa','slim','teaching-qa'].includes(profile)) throw new Error('Invalid local profile');
+// Loopback cookies are shared across ports. Isolate the teaching acceptance profile.
+const cookieName = profile === 'teaching-qa' ? 'studyc-teaching-learner-session'
+  : slim ? 'studyc-slim-session' : 'studyc-local-session';
 const root = resolve(import.meta.dirname, '../../.local', profile);
 await mkdir(root, { recursive: true, mode: 0o700 }); await chmod(root, 0o700);
 const marker = resolve(root, 'local-only.json');
@@ -103,7 +114,7 @@ const app = createApp(db, {
   },
 });
 await mkdir(resolve(root, 'files'), { recursive: true, mode: 0o700 });
-const server = serve({ hostname: '127.0.0.1', port: slim?18791:18790, fetch: async request => {
+const server = serve({ hostname: '127.0.0.1', port: apiPort, fetch: async request => {
   try {
     const url = new URL(request.url);
     if (!allowedHosts.has(request.headers.get('host') ?? url.host)) return reject('origin_forbidden', 403);
@@ -137,7 +148,7 @@ const server = serve({ hostname: '127.0.0.1', port: slim?18791:18790, fetch: asy
     if (url.pathname === '/readyz' || url.pathname === '/healthz') return app.fetch(request);
     return reject('not_found', 404);
   } catch { return reject('invalid_input', 400); }
-} }, () => console.log(JSON.stringify({ event: 'local_ready', origin: localOrigin, model: provider?.config.model ?? null, data: root })));
+} }, () => console.log(JSON.stringify({ event: 'local_ready', origin: localOrigin, port: apiPort, model: provider?.config.model ?? null, data: root })));
 const worker = provider ? startGenerationWorker(store, provider) : null;
 let closing = false;
 for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal, () => {

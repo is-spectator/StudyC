@@ -147,12 +147,12 @@ class ReleaseChecks(unittest.TestCase):
                     self.assertIn('proxy_pass http://127.0.0.1:8789;', auth_location)
                     self.assertNotIn('127.0.0.1:8790', auth_location)
                 self.assertEqual(text.count('proxy_pass http://127.0.0.1:8789;'), len(renderer.AUTH_METHODS))
-                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 102 if enabled else 0)
+                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 103 if enabled else 0)
                 if enabled:
-                    self.assertEqual(len(review['studyApiRoutes']), 102)
+                    self.assertEqual(len(review['studyApiRoutes']), 103)
                     self.assertEqual(text.count('client_max_body_size 2m;'), 3)
                     self.assertEqual(text.count('client_max_body_size 8256k;'), 2)
-                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 139)
+                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 141)
                     self.assertEqual(review['studyApiBodyLimits']['flashcardLocationBytes'], 32 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['experienceLocationBytes'], 512 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['planUnitLocationBytes'], 32 * 1024)
@@ -261,16 +261,17 @@ class ReleaseChecks(unittest.TestCase):
                      '/v1/study/admin', '/v1/planplan/apps/' + uuid]:
             self.assertFalse(any(re.fullmatch(pattern, path) for pattern in patterns), path)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 23)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH)$) { return 405; }'), 11)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH)$) { return 405; }'), 12)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 35)
         self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 28)
         self.assertEqual(locations.count('if ($request_method !~ ^(PATCH)$) { return 405; }'), 3)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH|DELETE)$) { return 405; }'), 1)
         self.assertEqual(locations.count('if ($request_method !~ ^(PUT|DELETE)$) { return 405; }'), 1)
-        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 102)
+        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 103)
         self.assertIn('location = /v1/study/generation-usage {', locations)
         self.assertIn('location = /v1/study/model-call-usage {', locations)
         self.assertIn('location = /v1/study/learning-profile {', locations)
+        self.assertIn('location = /v1/study/learner {', locations)
         self.assertIn('location = /v1/study/learning-events {', locations)
         self.assertIn('location = /v1/study/learning-memory/reset {', locations)
         self.assertNotIn('/internal/runtimes/',locations)
@@ -290,12 +291,13 @@ class ReleaseChecks(unittest.TestCase):
                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
                           'proxy_cache off;', 'proxy_no_cache 1;', 'proxy_next_upstream off;',
                           'proxy_hide_header Cache-Control;']:
-            self.assertEqual(locations.count(directive), 102)
+            self.assertEqual(locations.count(directive), 103)
 
     def test_new_page_api_allowlist_matches_only_the_reviewed_methods_and_body_limits(self):
         uuid = '3f623e5a-1111-4111-8111-111111111111'
         base = '/v1/study/sets/' + uuid
         expected = {
+            '/v1/study/learner': (['GET', 'PATCH'], '16k'),
             '/v1/study/review-center': (['GET'], None),
             '/v1/study/review-center/decks': (['GET'], None),
             base + '/image-text': (['POST'], '8256k'),
