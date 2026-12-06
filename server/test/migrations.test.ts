@@ -16,6 +16,7 @@ async function restoreV3(db: Awaited<ReturnType<typeof openTestDb>>) {
   await db.exec('DROP FUNCTION IF EXISTS studyc_knowledge_status_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_knowledge_evaluation_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_knowledge_practice_guard(); DROP FUNCTION IF EXISTS studyc_curriculum_knowledge_guard();');
+  await db.exec('DROP FUNCTION IF EXISTS studyc_course_context_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_course_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_lesson_guard();');
   await db.exec('DROP FUNCTION IF EXISTS studyc_teaching_guard();');
