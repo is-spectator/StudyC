@@ -44,7 +44,11 @@ const adultTypes = ["none", "access_only", "math_hint", "answer", "unknown"] as 
 function exposureView(stream: CourseExposureObservation["stream"], row: ExposureRow): CourseExposureObservation {
   const draft = row.data.draft && typeof row.data.draft === "object" ? row.data.draft as Record<string, unknown> : null;
   const adult = row.data.adultHelp ?? draft?.adultHelp;
-  const level = row.exposure_level ?? row.data.level;
+  const feedback = row.kind === "grading_feedback_issued";
+  // Corrective feedback is issued after submission, but its visible delivery is
+  // not confirmed by this event. It must not become a viewed hint or rewrite
+  // the assistance frozen on the answer just submitted.
+  const level = feedback ? "unknown" : row.exposure_level ?? row.data.level;
   return {
     stream, eventId: row.id, sessionId: row.session_id, stepId: row.task_id,
     sequence: row.sequence, kind: row.kind, occurredAt: iso(row.created_at),
@@ -52,7 +56,7 @@ function exposureView(stream: CourseExposureObservation["stream"], row: Exposure
     deliveryId: row.delivery_id ?? (typeof row.data.deliveryId === "string" ? row.data.deliveryId : null),
     helpLevel: level === "P" || level === "E" || level === "unknown" ? level : null,
     adultHelp: adultTypes.includes(adult as typeof adultTypes[number]) ? adult as typeof adultTypes[number] : null,
-    display: row.kind === "help_issued" ? "issued" : row.kind === "help_acknowledged" ? "acknowledged" : "not_applicable",
+    display: row.kind === "help_issued" || feedback ? "issued" : row.kind === "help_acknowledged" ? "acknowledged" : "not_applicable",
   };
 }
 
@@ -63,7 +67,7 @@ async function readExposure(q: Queryable, user: string, learner: string): Promis
   const segment = await q.query<ExposureRow>(`SELECT e.id,e.session_id,e.sequence,e.step_index,e.question_id AS task_id,e.kind,e.data,e.created_at,
     e.question_fingerprint,e.graph_fingerprint,e.exposure_level,e.delivery_id
     FROM study_lesson_events e JOIN study_lesson_sessions s ON s.id=e.session_id AND s.user_id=e.user_id AND s.learner_id=e.learner_id AND s.study_set_id=e.study_set_id
-    WHERE e.user_id=$1 AND e.learner_id=$2 AND e.kind=ANY($3::text[]) ORDER BY e.created_at,e.session_id,e.sequence,e.id`, [user, learner, exposureKinds]);
+    WHERE e.user_id=$1 AND e.learner_id=$2 AND (e.exposure_level IS NOT NULL OR e.kind=ANY($3::text[])) ORDER BY e.created_at,e.session_id,e.sequence,e.id`, [user, learner, exposureKinds]);
   const curriculum = await q.query<ExposureRow & { content_snapshot: CoursePlan; content_sha256: string; step_ids: string[] }>(`SELECT e.id,e.session_id,e.sequence,e.step_index,e.step_id AS task_id,e.kind,e.data,e.created_at,
     NULL::text AS question_fingerprint,NULL::text AS graph_fingerprint,NULL::text AS exposure_level,NULL::uuid AS delivery_id,
     s.content_snapshot,s.content_sha256,s.step_ids

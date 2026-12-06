@@ -45,6 +45,8 @@ export interface CourseExposureObservation {
   deliveryId: string | null;
   helpLevel: "P" | "E" | "unknown" | null;
   adultHelp: "none" | "access_only" | "math_hint" | "answer" | "unknown" | null;
+  /** Delivery state, not a hint counter. A grading_feedback_issued event is
+   * unconfirmed corrective feedback, distinct from help_acknowledged. */
   display: "issued" | "acknowledged" | "not_applicable";
 }
 

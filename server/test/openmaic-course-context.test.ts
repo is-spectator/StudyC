@@ -123,6 +123,32 @@ describe("OM-001 owned immutable generation contexts", () => {
     expect(await service.get(user, issued.id)).toEqual(issued);
   });
 
+  it("retains legacy grading feedback exposure without counting it as a displayed hint", async () => {
+    await card();
+    const courses = new CourseService(db), lessons = new LessonSessionService(db);
+    const course = (await courses.create(user, set, { clientRequestId: randomUUID(), templateId: "segment-counting-v1", expectedLearnerVersion: 1 })).course;
+    await courses.confirm(user, set, course.id, { clientRequestId: randomUUID(), expectedVersion: 1 });
+    let lesson = (await lessons.start(user, set, course.id, { clientRequestId: randomUUID(), expectedCourseVersion: 1 })).session;
+    const before = await service.create(user, input());
+    lesson = (await lessons.act(user, set, lesson.id, { clientRequestId: randomUUID(), expectedVersion: lesson.version, stepId: lesson.currentStep!.id,
+      action: "submit", answer: { ...structuredClone(EMPTY_LESSON_DRAFT), adultHelp: "none", pairs: [{ from: "A", to: "B" }] } })).session;
+    const submitted = await service.create(user, input());
+    const events = submitted.snapshot.exposure.recentEvents.filter(event => event.sessionId === lesson.id);
+    expect(events.filter(event => event.kind === "grading_feedback_issued")).toEqual([expect.objectContaining({
+      stream: "segment", kind: "grading_feedback_issued", display: "issued", helpLevel: "unknown", deliveryId: null,
+    })]);
+    expect(events.filter(event => event.kind === "help_issued" || event.kind === "help_acknowledged")).toHaveLength(0);
+    expect(events.at(-1)!.kind).toBe("grading_feedback_issued");
+    expect(submitted.snapshot.exposure.sourceDigest).not.toBe(before.snapshot.exposure.sourceDigest);
+    expect(submitted.snapshot.knowledge.recentVerifiedAttempts[0]!.observations.every(observation => observation.helpLevel === "I")).toBe(true);
+    lesson = (await lessons.act(user, set, lesson.id, { clientRequestId: randomUUID(), expectedVersion: lesson.version, stepId: lesson.currentStep!.id, action: "request_help" })).session;
+    const requested = await service.create(user, input());
+    expect(requested.snapshot.exposure.recentEvents.filter(event => event.kind === "help_issued")).toHaveLength(1);
+    expect(requested.snapshot.exposure.recentEvents.filter(event => event.kind === "help_acknowledged")).toHaveLength(0);
+    expect(requested.snapshot.exposure.recentEvents.filter(event => event.kind === "grading_feedback_issued")).toHaveLength(1);
+    expect(requested.snapshot.knowledge.recentVerifiedAttempts).toEqual(submitted.snapshot.knowledge.recentVerifiedAttempts);
+  });
+
   it("rejects foreign, stale and spoofed inputs before creating an identity or snapshot", async () => {
     await expect(service.create(other, input())).rejects.toMatchObject({ code: "not_found" });
     await expect(service.create(user, { ...input(), learnerId: randomUUID() })).rejects.toThrow();
