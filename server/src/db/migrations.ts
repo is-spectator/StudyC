@@ -1,4 +1,5 @@
 import {CLASSROOM_AI_TABLES,CLASSROOM_AI_SQL,CLASSROOM_AI_GUARD} from './classroom-ai-schema.js';
+import {COURSE_CONTEXT_TABLES,COURSE_CONTEXT_SQL,COURSE_CONTEXT_GUARD} from './course-context-schema.js';
 import {CLASSROOM_TABLES,CLASSROOM_SQL,CLASSROOM_GUARD} from './course-classrooms-schema.js';
 import {METRICS_SQL,METRICS_TABLES,METRICS_GUARD} from './slim-metrics-schema.js';
 import {CHAPTER_SQL,CHAPTER_TABLES,CHAPTER_GUARD} from './chapter-plan-schema.js';
@@ -308,6 +309,7 @@ export const LEARNING_MIGRATIONS = [
   {version:41,name:'studyc_knowledge_evidence_evaluations',sql:KNOWLEDGE_EVALUATION_SQL,tables:KNOWLEDGE_EVALUATION_TABLES},
   {version:42,name:'studyc_knowledge_guided_practice',sql:KNOWLEDGE_PRACTICE_SQL,tables:KNOWLEDGE_PRACTICE_TABLES},
   {version:43,name:'studyc_curriculum_knowledge',sql:CURRICULUM_KNOWLEDGE_SQL,tables:CURRICULUM_KNOWLEDGE_TABLES},
+  {version:44,name:'studyc_course_context_snapshots',sql:COURSE_CONTEXT_SQL,tables:COURSE_CONTEXT_TABLES},
 ];
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function legacyLessonShape(q:Queryable) {
@@ -368,6 +370,11 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
       }
     }
     tables[table]=shape;
+  }
+  if (migration.version === 44) {
+    const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_course_context_guard()')`);
+    if(!fn||fn.security_definer||fn.language!=='plpgsql'||fn.result!=='trigger'||whitespace(fn.body)!==whitespace(COURSE_CONTEXT_GUARD))throw Error('StudyC course context function drift');
+    return{tables,guard:{...fn,body:whitespace(fn.body)}};
   }
   if (migration.version === 43) {
     const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_curriculum_knowledge_guard()')`);
