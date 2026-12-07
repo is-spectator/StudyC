@@ -397,3 +397,9 @@
     display: none;
   }
 }
+
+/* Desktop navigation collapses to the existing icon rail; mobile keeps its drawer. */
+.cloud-sidebar-brand .cloud-collapse-nav { width: 36px; height: 36px; color: #b9b9b1; flex-shrink: 0; border-radius: 10px; }
+.cloud-sidebar-brand .cloud-collapse-nav:hover { background: #3b3b38; color: #fff; }
+.cloud-collapse-nav:focus-visible, .cloud-context-toggle:focus-visible { outline: 2px solid #aab797; outline-offset: 3px; }
+@media (max-width: 760px) { .cloud-sidebar-brand .cloud-collapse-nav { display: none; } }

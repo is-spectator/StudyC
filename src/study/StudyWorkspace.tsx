@@ -49,7 +49,8 @@ import {
   Trash2,
   ChevronDown,
   Home,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightOpen,
   Upload,
   AppWindow,
@@ -300,7 +301,17 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
   const selectedEpoch = useRef(0);
   const [setRevision, setSetRevision] = useState(0);
   const [libraryRevision, setLibraryRevision] = useState(0);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    const saved = appStorage.getItem('sf-k12:sidebar-collapsed');
+    return saved === null ? route.kind === 'material' : saved === 'true';
+  });
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    requestAnimationFrame(() => sidebarToggleRef.current?.focus());
+    try { appStorage.setItem('sf-k12:sidebar-collapsed', String(next)); } catch { /* Still works when browser storage is unavailable. */ }
+  }
   const [mobile, setMobile] = useState(false);
   const [assistantVisible, setAssistantVisible] = useState(true);
   const [lastChatThreads, setLastChatThreads] = useState<Record<string,string|undefined>>({});
@@ -384,7 +395,10 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
     setSlimUpload(slim && route.kind === 'materials' && new URLSearchParams(path.split('?')[1]).get('upload') === '1');
     document.querySelector(".cloud-main-scroll")?.scrollTo(0, 0);
   }, [path]);
-  useEffect(() => { setSidebarCollapsed(route.kind === 'material'); }, [route.kind]);
+  useEffect(() => {
+    const saved = appStorage.getItem('sf-k12:sidebar-collapsed');
+    setSidebarCollapsed(saved === null ? route.kind === 'material' : saved === 'true');
+  }, [auth.user?.id]);
   useEffect(() => { setAssistantDraft(null); }, [auth.user?.id]);
   useEffect(() => {
     const title =
@@ -589,12 +603,16 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
       ) : null}
       {!isLessonFocus && (((setId || route.kind === 'home' || route.kind === 'learner' || route.kind === 'market' || route.kind === 'classrooms') && !sidebarCollapsed) || mobile) ? (
         <aside
+          id="study-space-navigation"
           className={`set-sidebar cloud-sidebar ${mobile ? "is-open" : ""}`}
           aria-label="学习空间导航"
           inert={assistantMobile}
         >
           <div className="cloud-sidebar-brand">
             <span>StudyC</span>
+            <button className="icon-button cloud-collapse-nav" aria-label="收起导航" title="收起导航" aria-expanded={true} aria-controls="study-space-navigation" onClick={toggleSidebar}>
+              <PanelLeftClose size={19} />
+            </button>
             <button
               className="icon-button cloud-close-nav"
               aria-label="关闭导航"
@@ -746,19 +764,25 @@ export default function StudyWorkspace({slim = false}: {slim?:boolean}) {
             <button
               className="icon-button cloud-mobile-menu"
               aria-label="打开导航"
+              aria-expanded={mobile}
+              aria-controls="study-space-navigation"
               onClick={() => setMobile(true)}
             >
               <Menu />
             </button>
             {setId || route.kind === 'home' || route.kind === 'learner' || route.kind === 'market' || route.kind === 'classrooms' ? (
               <button
+                ref={sidebarToggleRef}
                 className="icon-button cloud-context-toggle"
                 aria-label={
-                  sidebarCollapsed ? "展开学习集导航" : "收起学习集导航"
+                  sidebarCollapsed ? "展开导航" : "收起导航"
                 }
-                onClick={() => setSidebarCollapsed((v) => !v)}
+                title={sidebarCollapsed ? "展开导航" : "收起导航"}
+                aria-expanded={!sidebarCollapsed}
+                aria-controls="study-space-navigation"
+                onClick={toggleSidebar}
               >
-                <PanelLeft size={18} />
+                {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
               </button>
             ) : null}
             {route.kind === 'home' ? <span>首页</span> : <a
