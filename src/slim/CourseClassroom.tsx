@@ -94,7 +94,7 @@ function CourseClassroomContent({ sessionId, onNavigate, renderAiChat }: CourseC
   const lastPage = !chunked || page >= chunks.length - 1;
   function showHelpPage(page: number) { if (instructionDelivery && step) setInstructionReading({ id: step.id, page }); else if (delivery) setReading({ id: delivery.id, page }); }
   const oldDrafts = session ? otherClassroomDrafts(sessionId, step?.id ?? null) : [];
-  function back() { if (!session) return onNavigate("/platform/market"); if (!dirty && !pending) leaveSaved(); onNavigate(isMarketCourseId(session.courseId) ? `/platform/market/${session.courseId}` : "/platform/courses"); }
+  function back() { if (!session) return onNavigate("/platform/market"); if (!dirty && !pending) leaveSaved(); onNavigate("/platform/courses"); }
   return <section ref={classroomRoot} className="cm-classroom" aria-label="自主学习课堂">
     <header className="cm-classroom-header"><button className="btn" onClick={back}><ArrowLeft size={16} />返回课程</button><div><span>StudyC 课堂</span><strong>{session?.title ?? "正在读取课堂"}</strong></div>{session ? <span className="cm-step-count">{session.status === "completed" ? "本次结束" : `第 ${session.stepIndex + 1} / ${session.stepCount} 步`}</span> : null}</header>
     {loading ? <p className="cm-loading" role="status">正在找回你的课堂…</p> : null}

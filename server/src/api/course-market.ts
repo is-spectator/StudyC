@@ -32,18 +32,17 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
   const runtime = async (user: string, id: string) => await isReviewedClassroom(db, user, id) ? reviewed : legacy;
   const nativeReady = () => { try { nativeOrigin(); return true; } catch { return false; } };
   app.get(market, async c => {
-    const standard = await legacy.market(c.get("userId"));
-    if (c.req.query("runtime") !== "all") return c.json(standard);
+    await db.tx(q => requireActiveUser(q, c.get("userId")));
+    if (c.req.query("runtime") !== "all") return c.json({ items: [] });
     c.header("Cache-Control", "private, no-store");
     const courses = await publishedReviewedMarketCourses(nativeReady());
-    return c.json({ items: [...standard.items.map(course => ({ runtime: "legacy" as const, course })),
-      ...courses.map(course => ({ runtime: "reviewed_market" as const, course }))] });
+    return c.json({ items: courses.map(course => ({ runtime: "reviewed_market" as const, course })) });
   });
   app.get(market + "/:courseId", async c => {
     const id = z.string().parse(c.req.param("courseId")), user = c.get("userId");
     await db.tx(q => requireActiveUser(q, user));
     const course = (await publishedReviewedMarketCourses(nativeReady())).find(item => item.id === id);
-    if (!course) return c.json(await legacy.course(user, id));
+    if (!course) throw new GenerationError("not_found", "这门课程已下架或不存在，请从市场重新选择。");
     c.header("Cache-Control", "private, no-store");
     return c.json({ runtime: "reviewed_market" as const, course });
   });
@@ -66,7 +65,9 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
     const service = input && typeof input === "object" && "source" in input ? reviewed : legacy;
     const result = service === reviewed ? await reviewed.start(c.get("userId"), input, { beforeCreate: () => {
       if (!nativeReady()) throw new GenerationError("service_unavailable", "原生课堂服务暂时不可用，请稍后再试。");
-    } }) : await legacy.start(c.get("userId"), input);
+    } }) : await legacy.start(c.get("userId"), input, { beforeCreate: () => {
+      throw new GenerationError("not_found", "这门课程已下架，请从市场选择其他课程。");
+    } });
     return c.json(result, result.replayed ? 200 : 201);
   });
   app.get(sessions + "/:sessionId", async c => {

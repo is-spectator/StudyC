@@ -23,11 +23,11 @@ const req = (path: string, method = "GET", body?: unknown, owner = user, token =
   ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const apply = (body = { clientRequestId: randomUUID(), source }, owner = user) => req(root, "POST", body, owner);
 
-it("publishes the native course in an opt-in market without changing four-course legacy responses or exposing content", async () => {
-  const old = await (await req(market)).json(); expect(old.items).toHaveLength(4);
+it("publishes only the two native courses and removes legacy market detail entry points", async () => {
+  const old = await (await req(market)).json(); expect(old.items).toHaveLength(0);
   const response = await req(market + "?runtime=all"), all = await response.json();
   expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toContain("no-store");
-  expect(all.items).toHaveLength(6);
+  expect(all.items).toHaveLength(2);
   expect(all.items.filter((item: any) => item.runtime === "legacy").map((item: any) => item.course)).toEqual(old.items);
   const native = all.items.find((item: any) => item.runtime === "reviewed_market");
   expect(native.course).toMatchObject({ id: "fraction-garden", source, level: "六年级上册", estimatedMinutes: 12, availability: "ready", unavailableReason: null });
@@ -35,7 +35,8 @@ it("publishes the native course in an opt-in market without changing four-course
   const bottles = all.items.find((item: any) => item.course.id === "fraction-bottles");
   expect(bottles).toMatchObject({ runtime: "reviewed_market", course: { id: "fraction-bottles", coverKind: "fraction_bottles", availability: "ready" } });
   expect(await (await req(market + "/fraction-bottles")).json()).toEqual(bottles);
-  const legacyDetail = await (await req(market + "/" + old.items[0].id)).json(); expect(Object.keys(legacyDetail)).toEqual(["course"]);
+  for (const course of (await new CourseClassroomService(db).market(user)).items)
+    expect((await req(market + "/" + course.id)).status).toBe(404);
   for (const privateKey of ["tasks", "hints", "assets", "packageDirectory", "selectedCells", "generationRunId", "learnerId", "parentDescription", "answer"])
     expect(JSON.stringify(all)).not.toContain('"' + privateKey + '"');
   expect((await req(market + "/not-a-course")).status).toBe(404);
@@ -66,7 +67,7 @@ it("shows native unavailability and rejects new starts before creating any class
     const start = await apply(); expect(start.status).toBe(503);
   }
   expect(await db.query("SELECT id FROM study_classroom_sessions WHERE user_id=$1", [user])).toEqual([]);
-  expect((await (await req(market)).json()).items).toHaveLength(4);
+  expect((await (await req(market)).json()).items).toHaveLength(0);
   const invalid = await apply({ clientRequestId: randomUUID(), source: { ...source, contentSha256: "f".repeat(64) } });
   expect(invalid.status).toBe(400);
   vi.stubEnv("STUDYC_NATIVE_ORIGIN", "http://127.0.0.1:3312"); expect((await apply()).status).toBe(201);
@@ -140,3 +141,14 @@ it("keeps authentication, CSRF and exact query parameters on public-entry routes
   expect((await apply({ clientRequestId: randomUUID(), source: { ...source, releaseId: "unknown" } })).status).toBe(400);
   expect(await db.query("SELECT id FROM study_classroom_sessions WHERE user_id=$1", [user])).toEqual([]);
 });
+
+ it("blocks new legacy starts but retains saved classrooms and original request retries", async () => {
+  const service = new CourseClassroomService(db), courses = (await service.market(user)).items;
+  for (const course of courses) expect((await req(root, "POST", {clientRequestId: randomUUID(), courseId: course.id})).status).toBe(404);
+  expect(await db.query("SELECT id FROM study_classroom_sessions WHERE user_id=$1", [user])).toEqual([]);
+  const input = {clientRequestId:randomUUID(),courseId:courses[0]!.id};
+  const existing = await service.start(user,input);
+  expect((await (await req(root + "/" + existing.session.id)).json()).session).toEqual(existing.session);
+  expect((await (await req(root,"POST",input)).json()).session).toEqual(existing.session);
+  expect((await (await req(root + "?runtime=all")).json()).items.some((s:any)=>s.id===existing.session.id)).toBe(true);
+ });
