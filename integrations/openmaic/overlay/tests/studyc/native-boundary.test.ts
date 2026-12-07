@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 import type { StatelessChatRequest } from '@/lib/types/chat';
 import { prepareStudyCChat, studyCExposureGate } from '@/lib/studyc/chat';
-import { buildStudyCPracticeTool } from '@/lib/studyc/practice-tool';
+import { buildStudyCPracticeTool, STUDYC_PRACTICE_DIRECTOR_RULES } from '@/lib/studyc/practice-tool';
 import { configuredOrigin, readStudyCSession } from '@/lib/studyc/server';
 
 const id = '2734b51d-4490-4432-b833-3b51c63d7479';
@@ -14,8 +14,14 @@ const request = { headers } as NextRequest;
 const current = { sessionId: id, sessionVersion: 8, stepId: 'practice', courseTitle: '分数课程',
   step: { id: 'practice', title: '现在这道题', prompt: '请观察整个图形。' },
   currentDraft: { status: 'unsubmitted_not_evidence', revision: 2, answer: null },
-  currentAnswers: [], deliveredHelp: [], profile: { readingSupport: 'step-by-step' },
+  currentAnswers: [], deliveredHelp: [], profile: { readingSupport: 'step-by-step', strengths: ['愿意尝试'] },
+  knowledge: [{ knowledgeId: 'nested-reference', status: 'needs_consolidation', evidenceCount: 2 }],
+  learningHistory: { originalAttempts: [{ correct: false, helpLevel: 'I' }], recentPractices: [{ correct: true, helpLevel: 'E' }] },
   policy: '不要报出最后的答案。' };
+const proposal = { version: 1 as const, wholeLabel: '整块农场', partLabels: ['蔬菜区域', '番茄区域', '采收区域'],
+  factors: [{ numerator: 3, denominator: 4 }, { numerator: 2, denominator: 3 }, { numerator: 1, denominator: 2 }],
+  focus: 'reference' as const, support: 'standard' as 'guided' | 'standard', reason: '孩子明确要求挑战；当前参照范围仍需观察，先保留可视结构。' };
+const harder = () => ({ direction: 'harder' as const, proposal: structuredClone(proposal) });
 const input = () => ({ studycRequestId: nativeRequestId, apiKey: 'browser-key-must-not-travel', baseUrl: 'https://untrusted.example',
   providerType: 'malicious-provider', model: 'browser-model',
   userProfile: { bio: 'future-answer-copy' },
@@ -58,6 +64,9 @@ describe('StudyC native identity and current scene boundary', () => {
     expect(context).toMatchObject({ sessionId: id, stepId: 'practice', expectedVersion: 8 });
     expect(context.evidenceNote).toContain('SERVER-AUTHORITATIVE CURRENT LEARNING STATE');
     expect(context.evidenceNote).toContain('unsubmitted_not_evidence');
+    expect(context.evidenceNote).toContain('needs_consolidation');
+    expect(context.evidenceNote).toContain('learningHistory');
+    expect(context.evidenceNote).toContain('Helped success is not independent mastery');
     expect(context.evidenceNote).not.toContain('future-answer-copy');
     expect(body.storeState.scenes).toHaveLength(1);
     expect(body.storeState.currentSceneId).toBe(`studyc-${id}-scene-0`);
@@ -125,14 +134,14 @@ describe('controlled Director difficulty tool', () => {
       throw new Error('Unexpected URL');
     });
     const tool = buildStudyCPracticeTool({ request, body, context, onApplied });
-    const result = await tool.execute('test', { direction: 'harder' });
+    const result = await tool.execute('test', harder());
     expect(result.details).toMatchObject({ changed: true, practiceId, sessionVersion: 9 });
     expect(onApplied).toHaveBeenCalledWith({ sessionId: id, requestId: nativeRequestId, practiceId, sessionVersion: 9 });
     expect(context.practiceId).toBe(practiceId);
     expect(context.evidenceNote).toContain('三层挑战');
     expect(JSON.stringify(body.storeState)).not.toContain('请观察整个图形');
     const mutation = fetched.mock.calls.find(call => call[0].endsWith('/native-practice'));
-    expect(JSON.parse(mutation![1].body)).toMatchObject({ expectedVersion: 8, stepId: 'practice', direction: 'harder', practiceId: null, draftRevision: null });
+    expect(JSON.parse(mutation![1].body)).toMatchObject({ expectedVersion: 8, stepId: 'practice', direction: 'harder', practiceId: null, draftRevision: null, proposal });
     const exposure = await studyCExposureGate(request, context)({ type: 'text_delta', data: { content: '先读新的三层条件。' } });
     expect(exposure).toMatchObject({ practiceId, nativeRequestId });
     const issue = fetched.mock.calls.find(call => call[0].endsWith('/native-exposure'));
@@ -145,25 +154,25 @@ describe('controlled Director difficulty tool', () => {
       if (url.endsWith('/native-practice')) return Response.json({ changed: false, replayed: true, receipt: { sessionVersion: 9 }, session: { id, version: 9, practice: { id: practiceId } } });
       return Response.json({ aiContext: { ...current, practiceId, sessionVersion: 9 } });
     });
-    const result = await buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', { direction: 'harder' });
+    const result = await buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', harder());
     expect(result.details).toMatchObject({ changed: false, practiceId, sessionVersion: 9 });
     expect(context.practiceId).toBe(practiceId);
     expect(onApplied).toHaveBeenCalledOnce();
   });
-  it('keeps the preset boundary and existing input when already at that level', async () => {
+  it('keeps current input when original is already active and the server confirms no change', async () => {
     const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
     const original = fetched.getMockImplementation()! as (url: string, init?: unknown) => Promise<Response>;
     fetched.mockImplementation((url: string, init: unknown) => url.endsWith('/native-practice')
-      ? Promise.resolve(Response.json({ changed: false, reason: '已经是最高挑战级别。', session: { id, version: 8, practice: null } })) : original(url, init));
-    const result = await buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', { direction: 'harder' });
-    expect(result.details).toMatchObject({ changed: false, reason: '已经是最高挑战级别。' });
+      ? Promise.resolve(Response.json({ changed: false, reason: '当前已经是原题。', session: { id, version: 8, practice: null } })) : original(url, init));
+    const result = await buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', { direction: 'original' });
+    expect(result.details).toMatchObject({ changed: false, reason: '当前已经是原题。' });
     expect(onApplied).not.toHaveBeenCalled();
     expect(context.expectedVersion).toBe(8);
   });
   it('does not switch an activity after a teaching output has already started', async () => {
     const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
     context.visibleOutputStarted = true;
-    const result = await buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', { direction: 'harder' });
+    const result = await buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', harder());
     expect(result).toMatchObject({ isError: true });
     expect(fetched.mock.calls.filter(call => call[0].endsWith('/native-practice'))).toHaveLength(0);
   });
@@ -174,8 +183,87 @@ describe('controlled Director difficulty tool', () => {
       if (url.endsWith('/native-practice')) return Response.json({ changed: true, session: { id, version: 9, practice: { id: practiceId } } });
       return Response.json({}, { status: 409 });
     });
-    await expect(buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', { direction: 'harder' })).rejects.toThrow();
+    await expect(buildStudyCPracticeTool({ request, body, context, onApplied }).execute('test', harder())).rejects.toThrow();
     expect(onApplied).toHaveBeenCalled();
     await expect(studyCExposureGate(request, context)({ type: 'text_delta', data: { content: '不应显示的旧题说明' } })).rejects.toThrow('练习已经变化');
+  });
+});
+
+
+describe('model-proposed exercise revisions', () => {
+  it('exposes real proposal fields and evidence rules, never a canned-level instruction', () => {
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('YOU design the structured proposal');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('Ordinary questions');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('knowledge');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('Semantic validity is required');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('ONE additive measurement');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('complete, unambiguous noun phrase');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('停车场 → 小汽车');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('已售出的红色电动玩具汽车');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('not a fixed exercise');
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).not.toContain('two reviewed difficulty presets');
+  });
+  it('passes model-chosen context, fractions, scaffolding and rationale unchanged, allowing validated correction with a new key', async () => {
+    const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
+    let mutations = 0;
+    fetched.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/auth/web/session')) return Response.json({ userId, csrfToken: 'a'.repeat(43) });
+      if (url.endsWith('/native-practice')) {
+        mutations += 1;
+        return mutations === 1 ? Response.json({ error: { code: 'invalid_practice_proposal', message: '网格太大', issues: [{ path: 'proposal.factors', code: 'grid_limit', message: '约分后格数必须不超过96。' }] } }, { status: 400 })
+          : Response.json({ changed: true, session: { id, version: 9, practice: { id: practiceId } } });
+      }
+      return Response.json({ aiContext: { ...current, practiceId, sessionVersion: 9 } });
+    });
+    const tool = buildStudyCPracticeTool({ request, body, context, onApplied });
+    const first = harder(); first.proposal.factors = [{ numerator: 1, denominator: 11 }, { numerator: 1, denominator: 12 }, { numerator: 1, denominator: 2 }];
+    const rejected = await tool.execute('bad', first);
+    expect(rejected.details).toMatchObject({ changed: false, retry: 'correct_proposal', correctionsRemaining: 2, issues: [{ code: 'grid_limit' }] });
+    const revised = { direction: 'adapt' as const, proposal: { ...structuredClone(proposal), wholeLabel: '全部汽车', partLabels: ['红色汽车', '电动汽车'], factors: [{ numerator: 2, denominator: 3 }, { numerator: 1, denominator: 4 }], support: 'guided' as const, reason: '孩子要求汽车例子并表示读题困难；保留两层并逐步展示。' } };
+    expect((await tool.execute('fixed', revised)).details).toMatchObject({ changed: true });
+    const calls = fetched.mock.calls.filter(call => call[0].endsWith('/native-practice')).map(call => JSON.parse(call[1].body));
+    expect(calls[1].proposal).toEqual(revised.proposal);
+    expect(calls[0].clientRequestId).not.toBe(calls[1].clientRequestId);
+    await tool.execute('second commit', harder());
+    expect(fetched.mock.calls.filter(call => call[0].endsWith('/native-practice'))).toHaveLength(2);
+  });
+  it('stops after the initial rejected proposal plus two corrections and never uses a fallback', async () => {
+    const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
+    const original = fetched.getMockImplementation()! as (url: string, init?: unknown) => Promise<Response>;
+    fetched.mockImplementation((url: string, init: unknown) => url.endsWith('/native-practice')
+      ? Promise.resolve(Response.json({ error: { code: 'invalid_practice_proposal', issues: [{ path: 'proposal', code: 'difficulty_mismatch', message: '未比当前题增加挑战。' }] } }, { status: 400 })) : original(url, init));
+    const tool = buildStudyCPracticeTool({ request, body, context, onApplied });
+    for (let i = 0; i < 3; i++) { const data = harder(); data.proposal.reason = '修正依据' + i; await tool.execute('try-' + i, data); }
+    expect((await tool.execute('over limit', harder())).details).toMatchObject({ changed: false, retry: 'stop' });
+    expect(fetched.mock.calls.filter(call => call[0].endsWith('/native-practice'))).toHaveLength(3);
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(context.practiceId).toBeNull();
+  });
+  it('retries an uncertain commit only with identical parameters and the same idempotency key', async () => {
+    const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
+    let mutations = 0;
+    fetched.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/auth/web/session')) return Response.json({ userId, csrfToken: 'a'.repeat(43) });
+      if (url.endsWith('/native-practice')) { if (++mutations === 1) throw new Error('timeout'); return Response.json({ changed: false, replayed: true, receipt: { sessionVersion: 9 }, session: { id, version: 9, practice: { id: practiceId } } }); }
+      return Response.json({ aiContext: { ...current, practiceId, sessionVersion: 9 } });
+    });
+    const tool = buildStudyCPracticeTool({ request, body, context, onApplied });
+    expect((await tool.execute('uncertain', harder())).details?.retry).toBe('same_proposal');
+    const other = harder(); other.proposal.support = 'guided';
+    expect((await tool.execute('different', other)).details?.retry).toBe('same_proposal');
+    await tool.execute('exact retry', harder());
+    const calls = fetched.mock.calls.filter(call => call[0].endsWith('/native-practice')).map(call => JSON.parse(call[1].body));
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(calls[1]);
+    expect(context.practiceId).toBe(practiceId);
+    expect(context.contextInvalid).toBe(false);
+  });
+  it('rejects missing proposals and arbitrary executable or grading fields before mutation', async () => {
+    const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
+    const tool = buildStudyCPracticeTool({ request, body, context, onApplied });
+    expect((await tool.execute('missing', { direction: 'adapt' })).details?.changed).toBe(false);
+    const unsafe = { ...harder(), proposal: { ...proposal, html: '<script>bad()</script>', answer: '1/4' } };
+    expect((await tool.execute('extra', unsafe)).details?.changed).toBe(false);
+    expect(fetched.mock.calls.filter(call => call[0].endsWith('/native-practice'))).toHaveLength(0);
   });
 });

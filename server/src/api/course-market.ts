@@ -8,6 +8,7 @@ import { readJson } from "./study.js";
 import { CourseClassroomService } from "../services/course-classrooms.js";
 import { ReviewedMarketClassroomService, isReviewedClassroom } from "../services/reviewed-market-classrooms.js";
 import { NativeOpenMaicClassrooms } from "../services/native-openmaic-classrooms.js";
+import { PracticeProposalError } from "../market-courses/practice.js";
 
 export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: SharedRateLimiter) {
   const legacy = new CourseClassroomService(db), reviewed = new ReviewedMarketClassroomService(db);
@@ -60,7 +61,12 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
   app.post(sessions + "/:sessionId/native-practice", async c => {
     await limits.consume("write", c.get("userId"), 120);
     c.header("Cache-Control", "private, no-store");
-    return c.json(await reviewed.selectPractice(c.get("userId"), uuid.parse(c.req.param("sessionId")), await readJson(c, 2048)));
+    try {
+      return c.json(await reviewed.selectPractice(c.get("userId"), uuid.parse(c.req.param("sessionId")), await readJson(c, 8192)));
+    } catch (error) {
+      if (error instanceof PracticeProposalError) return c.json({ error: { code: error.code, message: error.message, issues: error.issues } }, 400);
+      throw error;
+    }
   });
   app.post(sessions + "/:sessionId/actions", async c => {
     const id = uuid.parse(c.req.param("sessionId")), user = c.get("userId");

@@ -11,7 +11,7 @@ import {
   chooseInitialPath, chooseDiagnosticPath, type PathDecision, type ReviewedSessionPlan, type ReviewedReceipt,
   selectPracticeSchema,
 } from "../market-courses/session-contracts.js";
-import { reviewedPractice, readPractice, publicPractice, practiceSource, practiceFingerprint, gradePractice, type PracticeState } from "../market-courses/practice.js";
+import { compilePractice, validatePracticeChange, PracticeProposalError, practiceDifficulty, practiceDefinitionSchema, readPractice, publicPractice, practiceSource, practiceFingerprint, practiceMathFingerprint, practiceOriginalVariationFingerprint, gradePractice, type PracticeState } from "../market-courses/practice.js";
 import { learnerFields, EMPTY_LEARNER_FIELDS, type LearnerFields } from "./learner.js";
 import { requireActiveUser } from "./identity.js";
 import { ensureLearnerIdentity } from "./learner-identity.js";
@@ -217,7 +217,40 @@ export class ReviewedMarketClassroomService {
   }
 
 
-  /** Only already-visible current content and frozen reading needs cross the model boundary. */
+  private learningContext(r: Row, facts: { attempts: Attempt[]; deliveries: Delivery[]; events: Event[] }) {
+    const fields = r.content_snapshot.learner.fields;
+    const independence = (level: unknown) => level === "I" ? "recorded_independent" : level === "P" || level === "E" ? "assisted" : "unknown";
+    const originalAttempt = (a: Attempt) => ({ stepId: a.step_id, number: a.number, first: a.number === 1,
+      answer: a.response, grade: { status: a.grade.status, checks: a.grade.checks }, helpLevel: a.help_level,
+      independence: independence(a.help_level), createdAt: iso(a.created_at) });
+    const selected = facts.events.filter(e => e.kind === "practice_selected");
+    const recentPractices = selected.slice(-5).map(e => {
+      const definition = practiceDefinitionSchema.parse(e.data.definition), id = String(e.data.practiceId);
+      const events = facts.events.filter(item => item.data.practiceId === id), submissions = events.filter(item => item.kind === "practice_submitted");
+      const submission = (item: Event, index: number) => ({ number: index + 1, first: index === 0, answer: item.data.answer, grade: item.data.grade,
+        helpLevel: item.data.helpLevel, independence: independence(item.data.helpLevel), createdAt: iso(item.created_at) });
+      return { practiceId: id, direction: definition.direction, task: definition.task,
+        presentation: "issued_not_proof_of_learning", closed: events.some(item => item.kind === "practice_closed"),
+        firstAttempt: submissions[0] ? submission(submissions[0], 0) : null,
+        attempts: submissions.map(submission).slice(-6), submissionCount: submissions.length,
+        attemptsTruncated: submissions.length > 6, issuedHelpCount: events.filter(item => item.kind === "practice_help_issued").length,
+        acknowledgedHelpCount: events.filter(item => item.kind === "practice_help_acknowledged").length };
+    });
+    return {
+      profile: { source: "frozen_parent_reported_card", cardVersion: r.learner_card_version,
+        ageMonths: fields.ageMonths, language: fields.language, readingSupport: fields.readingSupport, responseMode: fields.responseMode,
+        sessionMinutes: fields.sessionMinutes, presentationPreference: fields.presentationPreference, learningGoal: fields.learningGoal,
+        density: r.content_snapshot.presentation.density },
+      knowledge: { state: "frozen_at_classroom_start", sourceDigest: r.content_snapshot.knowledge.sourceDigest,
+        entries: r.content_snapshot.relatedKnowledge },
+      learningHistory: { originalFirstAttempts: facts.attempts.filter(a => a.number === 1).map(originalAttempt),
+        originalAttempts: facts.attempts.slice(-12).map(originalAttempt), originalAttemptsTruncated: facts.attempts.length > 12,
+        recentPractices, recentPracticesTruncated: selected.length > 5,
+        interpretation: "只有提交才是作答；草稿、打开题目和请求更难都不是掌握证据。I为记录中的独立条件，P/E有帮助，unknown不可当作独立。" },
+    };
+  }
+
+  /** Current task plus bounded owned evidence; no future answers or private family description. */
   async getAiContext(user: string, id: string) {
     user = uuid.parse(user); id = uuid.parse(id);
     return this.db.tx(async q => {
@@ -226,6 +259,10 @@ export class ReviewedMarketClassroomService {
       if (r.status !== "active" || !view.currentStep) throw blocked("请先恢复当前课堂，再提问。");
       const current = view.practice ?? view;
       if (current.deliveries.some(d => d.status === "issued")) throw blocked("请先确认当前讲解已经显示，再向 AI 提问。");
+      const facts = await this.facts(q, r), learning = this.learningContext(r, facts);
+      const originalTask = this.task(r), practiceState = readPractice(facts.events, this.stepId(r));
+      const currentFactors = practiceState?.definition.task.factors ?? (originalTask ? [originalTask.wholePortion, originalTask.partPortion] : []);
+      const currentSupport = practiceState?.definition.version === 2 ? practiceState.definition.proposal.support : "standard";
       const body = { runtime: REVIEWED_CLASSROOM_VERSION, sessionId: id, courseId: r.course_id, courseVersion: r.course_version,
         courseTitle: view.title, sessionVersion: r.version, stepId: view.currentStep.id as string,
         practiceId: view.practice?.id ?? null,
@@ -233,8 +270,11 @@ export class ReviewedMarketClassroomService {
         currentAnswers: current.attempts,
         currentDraft: { status: current.draft.answer !== null && current.attempts.length > 0 && !current.capabilities.canSubmit ? "matches_submitted_answer" : "unsubmitted_not_evidence", revision: current.draft.revision, answer: current.draft.answer },
         deliveredHelp: current.deliveries.filter(d => d.status === "acknowledged").map(d => ({ id: d.id, level: d.level, text: d.text, source: d.source })),
-        profile: { ageMonths: r.content_snapshot.learner.fields.ageMonths, readingSupport: r.content_snapshot.learner.fields.readingSupport,
-          density: r.content_snapshot.presentation.density },
+        ...learning,
+        practiceGeneration: { scope: "fraction_of_fraction", available: r.course_id === "fraction-garden" && r.course_version === 1 && ["practice", "transfer"].includes(this.name(r) ?? ""),
+          currentDifficulty: currentFactors.length ? practiceDifficulty(currentFactors, currentSupport) : null,
+          constraints: { layers: [2, 3], denominatorMin: 2, denominatorMax: 12, maxGridCells: 96, maxGridDimension: 12 },
+          policy: "仅为当前分数课编写结构化参数；不提交答案、HTML或判分。调整情境或支架用adapt；请求更难不代表已经掌握。" },
         policy: "只围绕当前步骤解释。首次错误、订正和未提交草稿必须区分。不要给出本题最终答案、预告后续题、替孩子作答、改判或宣布掌握。一次只给一个思考提示。" };
       return { ...body, sha256: courseContentHash(body) };
     }, this.lock(user));
@@ -296,17 +336,27 @@ export class ReviewedMarketClassroomService {
       if (r.status !== "active" || !["practice", "transfer"].includes(this.name(r) ?? "")) throw blocked("先进入练习并继续课堂，再调整难度。");
       if (r.course_id !== "fraction-garden" || r.course_version !== 1) throw blocked("这节课暂时没有其他难度的练习。");
       if ((current ?? view).deliveries.some(d => d.status === "issued")) throw blocked("请先确认当前讲解已显示，再切换题目。");
-      if (current?.direction === input.direction || !current && input.direction === "original") {
-        const reason = input.direction === "harder" ? "已是这节样课现有最高挑战级别。" : input.direction === "easier" ? "已是这节样课现有最简练习级别。" : "当前已经是原题。";
-        return { session: view, receipt: await this.saveCommand(q, r, input.clientRequestId, "select_practice", digest), replayed: false, changed: false, reason };
+      if (input.direction === "original" && input.proposal !== undefined) throw new PracticeProposalError([{ path: "proposal", code: "unexpected_proposal", message: "返回原题不需要新题参数。" }]);
+      if (!current && input.direction === "original") {
+        return { session: view, receipt: await this.saveCommand(q, r, input.clientRequestId, "select_practice", digest), replayed: false, changed: false, reason: "当前已经是原题。" };
       }
+      const facts = await this.facts(q, r);
+      const selectionContext = { ...this.learningContext(r, facts), stepId: input.stepId, currentPracticeId: current?.id ?? null,
+        currentDraft: current?.draft ?? view.draft };
       if (current) await this.event(q, r, "practice_closed", { practiceId: current.id, reason: input.direction === "original" ? "return_original" : "switch_variant", draftRevision: current.draft.revision });
       if (input.direction !== "original") {
         const history = (await this.facts(q, r)).events;
         if (history.filter(e => e.kind === "practice_selected").length >= 30) throw blocked("这次课堂的加练已很多，请先休息一下。");
-        const definition = reviewedPractice(input.direction);
+        const definition = compilePractice(input.proposal, input.direction);
+        // The prior state may already have a closure event in this transaction;
+        // use the frozen public current projection for difficulty comparison.
+        const originalTask = this.task(r)!;
+        const previousSupport = current && "presentation" in current.task ? current.task.presentation.mode : "standard";
+        validatePracticeChange(definition, { factors: current?.task.factors ?? [originalTask.wholePortion, originalTask.partPortion],
+          support: previousSupport, ...(current ? { task: current.task } : {}) }, input.direction);
         await this.event(q, r, "practice_selected", { practiceId: randomUUID(), definition, contentSha256: practiceSource(definition).contentSha256,
-          practiceFingerprint: practiceFingerprint(definition), presentation: "issued" });
+          practiceFingerprint: practiceFingerprint(definition), originalVariationFingerprint: practiceOriginalVariationFingerprint(definition), presentation: "issued", selectedAtSessionVersion: r.version,
+          learnerCardVersion: r.learner_card_version, selectionContext, selectionContextSha256: courseContentHash(selectionContext) });
       }
       r = await this.update(q, r, {});
       return { session: await this.view(q, r), receipt: await this.saveCommand(q, r, input.clientRequestId, "select_practice", digest), replayed: false, changed: true,
@@ -323,20 +373,20 @@ export class ReviewedMarketClassroomService {
     await this.event(q, r, "practice_help_issued", { practiceId: practice.id, deliveryId, ordinal, source: input.source,
       level: input.source === "model" ? "E" : "P", text: input.source === "model" ? input.text : practice.definition.hints[ordinal! - 1],
       helpId: input.source === "model" ? `model:${input.turnId}` : `practice:${practice.definition.variantId}:hint:${ordinal}`,
-      ...(input.source === "model" ? { turnId: input.turnId } : {}), practiceFingerprint: practiceFingerprint(practice.definition) });
+      ...(input.source === "model" ? { turnId: input.turnId } : {}), practiceFingerprint: practiceFingerprint(practice.definition), originalVariationFingerprint: practiceOriginalVariationFingerprint(practice.definition) });
     return deliveryId;
   }
 
   private async practiceExposure(q: Queryable, r: Row, practice: PracticeState, adultHelp: string): Promise<Attempt["help_level"]> {
     const history = await q.query<Event & { session_id: string }>(`SELECT e.* FROM study_classroom_events e
       JOIN study_classroom_sessions s ON s.id=e.session_id AND s.user_id=e.user_id
-      WHERE e.user_id=$1 AND s.learner_id=$2 AND e.data->>'practiceFingerprint'=$3 ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, practiceFingerprint(practice.definition)]);
-    const delivered = history.filter(e => e.kind === "practice_help_acknowledged");
-    const adults = [adultHelp, ...history.filter(e => e.kind === "practice_submitted").map(e => e.data.adultHelp ?? "unknown")];
+      WHERE e.user_id=$1 AND s.learner_id=$2 AND (e.data->>'practiceFingerprint'=$3 OR ($4::text IS NOT NULL AND e.data->>'variationFingerprint'=$4)) ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, practiceFingerprint(practice.definition), practiceOriginalVariationFingerprint(practice.definition)]);
+    const delivered = history.filter(e => e.kind === "practice_help_acknowledged" || e.kind === "help_acknowledged");
+    const adults = [adultHelp, ...history.filter(e => e.kind === "practice_submitted" || e.kind === "answer_submitted").map(e => e.data.adultHelp ?? "unknown")];
     if (adults.includes("answer") || delivered.some(e => e.data.level === "E")) return "E";
     if (adults.includes("math_hint") || delivered.some(e => e.data.level === "P")) return "P";
-    if (adults.includes("unknown") || history.some(e => e.kind === "practice_submitted" || e.kind === "practice_selected" && e.data.practiceId !== practice.id
-      || e.kind === "practice_help_issued" && !history.some(a => a.kind === "practice_help_acknowledged" && a.data.deliveryId === e.data.deliveryId))) return "unknown";
+    if (adults.includes("unknown") || history.some(e => ["practice_submitted", "answer_submitted", "step_presented"].includes(e.kind) || e.kind === "practice_selected" && e.data.practiceId !== practice.id
+      || ["practice_help_issued", "help_issued"].includes(e.kind) && !history.some(a => ["practice_help_acknowledged", "help_acknowledged"].includes(a.kind) && a.data.deliveryId === e.data.deliveryId))) return "unknown";
     return "I";
   }
 
@@ -349,16 +399,16 @@ export class ReviewedMarketClassroomService {
     return this.row(q, r.user_id, r.id);
   }
   private async exposure(q: Queryable, r: Row, adultHelp: string): Promise<Attempt["help_level"]> {
-    const fingerprint = fractionTaskFingerprints(this.task(r)!).taskFingerprint;
+    const task = this.task(r)!, { taskFingerprint: fingerprint, variationFingerprint } = fractionTaskFingerprints(task);
     const history = await q.query<Event & { session_id: string }>(`SELECT e.* FROM study_classroom_events e
       JOIN study_classroom_sessions s ON s.id=e.session_id AND s.user_id=e.user_id
-      WHERE e.user_id=$1 AND s.learner_id=$2 AND e.data->>'taskFingerprint'=$3 ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, fingerprint]);
-    const delivered = history.filter(e => e.kind === "help_acknowledged");
-    const adults = [adultHelp, ...history.filter(e => e.kind === "answer_submitted").map(e => e.data.adultHelp ?? "unknown")];
+      WHERE e.user_id=$1 AND s.learner_id=$2 AND (e.data->>'taskFingerprint'=$3 OR e.data->>'originalVariationFingerprint'=$4 OR e.data->>'practiceFingerprint'=$5) ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, fingerprint, variationFingerprint, practiceMathFingerprint([task.wholePortion, task.partPortion])]);
+    const delivered = history.filter(e => e.kind === "help_acknowledged" || e.kind === "practice_help_acknowledged");
+    const adults = [adultHelp, ...history.filter(e => e.kind === "answer_submitted" || e.kind === "practice_submitted").map(e => e.data.adultHelp ?? "unknown")];
     if (adults.includes("answer") || delivered.some(e => e.data.level === "E")) return "E";
     if (adults.includes("math_hint") || delivered.some(e => e.data.level === "P")) return "P";
-    if (adults.includes("unknown") || history.some(e => e.kind === "answer_submitted" || e.kind === "step_presented" && e.session_id !== r.id
-      || e.kind === "help_issued" && !history.some(a => a.kind === "help_acknowledged" && a.data.deliveryId === e.data.deliveryId))) return "unknown";
+    if (adults.includes("unknown") || history.some(e => ["answer_submitted", "practice_submitted", "practice_selected"].includes(e.kind) || e.kind === "step_presented" && e.session_id !== r.id
+      || ["help_issued", "practice_help_issued"].includes(e.kind) && !history.some(a => ["help_acknowledged", "practice_help_acknowledged"].includes(a.kind) && a.data.deliveryId === e.data.deliveryId))) return "unknown";
     return "I";
   }
 
@@ -390,7 +440,7 @@ export class ReviewedMarketClassroomService {
           const adultHelp = input.adultHelp ?? "unknown", helpLevel = await this.practiceExposure(q, r, practice, adultHelp);
           const { graderVersion, ...publicGrade } = grade;
           await this.event(q, r, "practice_submitted", { practiceId: practice.id, attemptId: randomUUID(), draftRevision: practice.draft.revision,
-            answer: input.answer, grade: publicGrade, graderVersion, adultHelp, helpLevel, practiceFingerprint: practiceFingerprint(practice.definition),
+            answer: input.answer, grade: publicGrade, graderVersion, adultHelp, helpLevel, practiceFingerprint: practiceFingerprint(practice.definition), originalVariationFingerprint: practiceOriginalVariationFingerprint(practice.definition),
             helpSeenBeforeSubmit: practice.deliveries.filter(d => d.status === "acknowledged").map(d => ({ deliveryId: d.id, level: d.level })) });
         } else if (input.action === "practice_request_help") {
           await this.issuePracticeHelp(q, r, practice, { source: "reviewed_course" });
@@ -398,7 +448,7 @@ export class ReviewedMarketClassroomService {
           const delivery = practice.deliveries.find(d => d.id === input.deliveryId && d.status === "issued");
           if (!delivery) throw blocked("这段讲解与当前练习不一致，请重新打开当前讲解。");
           await this.event(q, r, "practice_help_acknowledged", { practiceId: practice.id, deliveryId: delivery.id, level: delivery.level,
-            ordinal: delivery.ordinal, practiceFingerprint: practiceFingerprint(practice.definition) });
+            ordinal: delivery.ordinal, practiceFingerprint: practiceFingerprint(practice.definition), originalVariationFingerprint: practiceOriginalVariationFingerprint(practice.definition) });
         }
         r = await this.update(q, r, {});
       } else if (input.action === "save_draft") {

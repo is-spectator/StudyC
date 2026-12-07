@@ -17,10 +17,11 @@ export type ReviewedDelivery = { id: string; helpId: string; ordinal: number | n
 export type PracticeDraft = { kind: "nested_fraction"; referenceId: "whole" | "vegetable" | "tomato" | null; operation: "multiply" | "add" | "divide" | null; numerator: string; denominator: string };
 export type NativeDraft = ReviewedDraft | PracticeDraft;
 export type ReviewedPractice = {
-  id: string; sourceStepId: string; source: { variantId: string; version: number; contentSha256: string; graderVersion: string }; direction: "harder" | "easier";
+  id: string; sourceStepId: string; source: { variantId: string; version: number; contentSha256: string; graderVersion: string }; direction: "harder" | "easier" | "adapt";
   task: { id: string; kind: "nested_fraction"; title: string; prompt: string; factors: { numerator: number; denominator: number; label: string }[];
     referencePrompt: string; referenceOptions: { id: "whole" | "vegetable" | "tomato"; label: string }[]; operations: ("multiply" | "add" | "divide")[];
-    diagram: { rows: number; columns: number; layers: { id: string; label: string; cells: number[] }[] } };
+    diagram: { rows: number; columns: number; layers: { id: string; label: string; cells: number[] }[] };
+    wholeLabel?: string; answerPrompt?: string; presentation?: { mode: "guided" | "standard"; focus: "reference" | "calculation" | "transfer" } };
   draft: { revision: number; answer: PracticeDraft | null };
   attempts: { id: string; practiceId: string; stepId: string; number: number; first: boolean; answer: PracticeDraft; grade: { status: "correct" | "incorrect"; checks: Record<string, "correct" | "incorrect">; feedback: string }; helpLevel: "I" | "P" | "E" | "unknown"; createdAt: string }[];
   deliveries: ReviewedDelivery[];
@@ -77,14 +78,23 @@ function validDelivery(d: unknown): boolean {
   return exact(d, ["id", "helpId", "ordinal", "level", "text", "status", "source", "createdAt", "acknowledgedAt"]) && isClassroomId(d.id) && text(d.helpId, 120) && one(d.source, ["reviewed_course", "model"]) && (d.source === "model" ? d.ordinal === null : integer(d.ordinal, 1, 3)) && one(d.level, ["P", "E"]) && text(d.text) && one(d.status, ["issued", "acknowledged"]) && date(d.createdAt) && (d.status === "issued" ? d.acknowledgedAt === null : date(d.acknowledgedAt));
 }
 export function validReviewedPractice(v: unknown, stepId: unknown): v is ReviewedPractice {
-  if (!exact(v, ["id", "sourceStepId", "source", "direction", "task", "draft", "attempts", "deliveries", "capabilities"]) || !isClassroomId(v.id) || v.sourceStepId !== stepId || !one(v.direction, ["harder", "easier"])) return false;
+  if (!exact(v, ["id", "sourceStepId", "source", "direction", "task", "draft", "attempts", "deliveries", "capabilities"]) || !isClassroomId(v.id) || v.sourceStepId !== stepId || !one(v.direction, ["harder", "easier", "adapt"])) return false;
   const s = v.source, t = v.task;
   if (!exact(s, ["variantId", "version", "contentSha256", "graderVersion"]) || !text(s.variantId, 80) || !integer(s.version, 1) || typeof s.contentSha256 !== "string" || !/^[a-f0-9]{64}$/.test(s.contentSha256) || !text(s.graderVersion, 100)) return false;
-  if (!exact(t, ["id", "kind", "title", "prompt", "factors", "referencePrompt", "referenceOptions", "operations", "diagram"]) || !text(t.id, 80) || t.kind !== "nested_fraction" || !text(t.title, 2000) || !text(t.prompt, 2000) || !text(t.referencePrompt, 2000)) return false;
+  if (!obj(t) || !keys(t, ["id", "kind", "title", "prompt", "factors", "referencePrompt", "referenceOptions", "operations", "diagram", ...["wholeLabel", "answerPrompt", "presentation"].filter(k => Object.hasOwn(t, k))]) || !text(t.id, 80) || t.kind !== "nested_fraction" || !text(t.title, 2000) || !text(t.prompt, 2000) || !text(t.referencePrompt, 2000)) return false;
+  if (s.version === 2 && !["wholeLabel", "answerPrompt", "presentation"].every(k => Object.hasOwn(t, k))) return false;
+  if (Object.hasOwn(t, "wholeLabel") && !text(t.wholeLabel, 200) || Object.hasOwn(t, "answerPrompt") && !text(t.answerPrompt, 2000) || Object.hasOwn(t, "presentation") && (!exact(t.presentation, ["mode", "focus"]) || !one(t.presentation.mode, ["guided", "standard"]) || !one(t.presentation.focus, ["reference", "calculation", "transfer"]))) return false;
   if (!Array.isArray(t.factors) || t.factors.length < 2 || t.factors.length > 3 || !t.factors.every(f => exact(f, ["numerator", "denominator", "label"]) && integer(f.numerator, 1, 99) && integer(f.denominator, 2, 99) && f.numerator < f.denominator && text(f.label, 200))) return false;
   if (!Array.isArray(t.referenceOptions) || t.referenceOptions.length < 2 || t.referenceOptions.length > 3 || !t.referenceOptions.every(o => exact(o, ["id", "label"]) && one(o.id, ["whole", "vegetable", "tomato"]) && text(o.label, 200)) || new Set(t.referenceOptions.map(o => o.id)).size !== t.referenceOptions.length || JSON.stringify(t.operations) !== '["multiply","add","divide"]') return false;
   const d = t.diagram;
   if (!exact(d, ["rows", "columns", "layers"]) || !integer(d.rows, 1, 12) || !integer(d.columns, 1, 12) || !Array.isArray(d.layers) || d.layers.length < 1 || d.layers.length > 3 || !d.layers.every(l => exact(l, ["id", "label", "cells"]) && text(l.id, 80) && text(l.label, 200) && Array.isArray(l.cells) && l.cells.length > 0 && l.cells.length <= Number(d.rows) * Number(d.columns) && l.cells.every(c => integer(c, 0, Number(d.rows) * Number(d.columns) - 1)) && new Set(l.cells).size === l.cells.length)) return false;
+  if (d.layers.length !== t.factors.length - 1 || new Set(d.layers.map(l => l.id)).size !== d.layers.length || !t.referenceOptions.some(o => o.id === "whole")) return false;
+  let parentCells: number[] = Array.from({ length: d.rows * d.columns }, (_, i) => i);
+  for (let i = 0; i < d.layers.length; i++) {
+    const layer = d.layers[i], factor = t.factors[i];
+    if (!layer.cells.every((c: number) => parentCells.includes(c)) || layer.cells.length * factor.denominator !== parentCells.length * factor.numerator) return false;
+    parentCells = layer.cells;
+  }
   if (!exact(v.draft, ["revision", "answer"]) || !integer(v.draft.revision) || !(v.draft.answer === null || validPracticeDraft(v.draft.answer))) return false;
   if (!list(v.attempts, a => exact(a, ["id", "practiceId", "stepId", "number", "first", "answer", "grade", "helpLevel", "createdAt"]) && isClassroomId(a.id) && a.practiceId === v.id && a.stepId === stepId && integer(a.number, 1, 50) && a.first === (a.number === 1) && validPracticeDraft(a.answer) && exact(a.grade, ["status", "checks", "feedback"]) && one(a.grade.status, ["correct", "incorrect"]) && obj(a.grade.checks) && Object.keys(a.grade.checks).every(k => one(k, ["reference", "representation", "value"]) && one((a.grade as { checks: Record<string, unknown> }).checks[k], ["correct", "incorrect"])) && text(a.grade.feedback) && one(a.helpLevel, ["I", "P", "E", "unknown"]) && date(a.createdAt), 50)) return false;
   return list(v.deliveries, validDelivery, 23) && exact(v.capabilities, ["canSaveDraft", "canSubmit", "canRequestHelp", "canClose"]) && Object.values(v.capabilities).every(b => typeof b === "boolean");

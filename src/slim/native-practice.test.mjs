@@ -8,6 +8,7 @@ import { activeDraft, restoreNativeDraft, saveNativeDraft } from "./native-pract
 import { setStorageAccount } from "../lib/account-storage.ts";
 const opening = JSON.parse(readFileSync(new URL("./fixtures/reviewed-classroom-opening.json", import.meta.url), "utf8"));
 const practice = JSON.parse(readFileSync(new URL("./fixtures/reviewed-practice.json", import.meta.url), "utf8"));
+const generatedPractice = JSON.parse(readFileSync(new URL("./fixtures/generated-practice.json", import.meta.url), "utf8"));
 const original = { ...opening, version: 6, stepIndex: 3, practice: null, currentStep: { id: "fraction-garden:practice", name: "practice", phase: "tasks", title: opening.title,
   task: { id: "practice", title: "原题", prompt: "蔬菜地的一半", kind: "area_fraction", wholePortion: { numerator: 2, denominator: 3 }, partPortion: { numerator: 1, denominator: 2 },
     diagram: { rows: 2, columns: 3, indexing: "row_major", baseCells: [0, 1, 3, 4], figures: [{ id: "A", label: "图A", selectedCells: [0, 1] }, { id: "B", label: "图B", selectedCells: [0, 1, 3, 4] }, { id: "C", label: "图C", selectedCells: [0, 1, 2] }] } } },
@@ -23,6 +24,34 @@ test("native practice projection validates separately and does not replace the o
   for (const mutate of [v => v.practice.expectedReference = "tomato", v => v.practice.sourceStepId = "other", v => v.practice.task.diagram.layers[0].cells.push(999), v => v.practice.task.factors[0].numerator = 100]) {
     const v = structuredClone(variant); mutate(v); assert.throws(() => parseReviewedSession(v));
   }
+});
+test("dynamic themes and guided presentation remain public data with no answers or private rationale", () => {
+  const dynamic = { ...structuredClone(variant), practice: structuredClone(generatedPractice) };
+  const parsed = parseReviewedSession(dynamic);
+  assert.equal(parsed.practice.direction, "adapt");
+  assert.equal(parsed.practice.task.presentation.mode, "guided");
+  assert.equal(parsed.practice.draft.answer, null);
+  assert.equal(parsed.practice.task.wholeLabel, "整张彩纸");
+  for (const mutate of [v => v.practice.task.presentation.reason = "private learner rationale", v => v.practice.task.presentation.focus = "mastered", v => v.practice.task.presentation.mode = "autofill", v => delete v.practice.task.presentation, v => v.practice.task.answer = { numerator: 1, denominator: 4 }]) {
+    const value = structuredClone(dynamic); mutate(value); assert.throws(() => parseReviewedSession(value));
+  }
+});
+test("variable diagrams must preserve each fraction and strict nesting without painting the final answer", () => {
+  const dynamic = structuredClone(variant);
+  Object.assign(dynamic.practice.task, {
+    factors: [{ numerator: 3, denominator: 5, label: "蓝色部分占整张纸" }, { numerator: 1, denominator: 2, label: "贴纸部分占蓝色部分" }, { numerator: 2, denominator: 3, label: "星星占贴纸部分" }],
+    diagram: { rows: 6, columns: 5, layers: [
+      { id: "vegetable", label: "蓝色部分", cells: Array.from({ length: 30 }, (_, i) => i).filter(i => i % 5 < 3) },
+      { id: "tomato", label: "贴纸部分", cells: Array.from({ length: 15 }, (_, i) => i).filter(i => i % 5 < 3) },
+    ] },
+  });
+  assert.equal(parseReviewedSession(dynamic).practice.task.diagram.columns, 5);
+  for (const mutate of [
+    v => v.practice.task.diagram.layers[1].cells[0] = 4,
+    v => v.practice.task.diagram.layers[0].cells.pop(),
+    v => v.practice.task.diagram.layers.push({ id: "answer", label: "最终答案", cells: [0, 1, 2, 5, 6, 7] }),
+    v => v.practice.task.diagram.layers[1].id = v.practice.task.diagram.layers[0].id,
+  ]) { const value = structuredClone(dynamic); mutate(value); assert.throws(() => parseReviewedSession(value)); }
 });
 test("new answers require scoped practice commands; the old grader contract rejects them", () => {
   assert.equal(validPracticeDraft(answer), true);

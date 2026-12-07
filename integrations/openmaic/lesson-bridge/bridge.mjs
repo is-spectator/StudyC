@@ -40,7 +40,7 @@ function installBridge(config) {
   const choices = { whole: "整块地", base: "蔬菜地", outside: "没有种菜的部分" };
   const formulas = { add: "3/5+2/3", multiply: "3/5×2/3", divide: "3/5÷2/3" };
   let session = null, pending = null, dirty = false, error = "", saveTimer = null, hostBlocked = false;
-  let selectedHelpId = null, closeAfterAck = false, nextAfterAck = false, adultHelp = "unknown", practiceAnswer = null;
+  let selectedHelpId = null, closeAfterAck = false, nextAfterAck = false, adultHelp = "unknown", practiceAnswer = null, guideStep = 0;
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const post = data => window.parent.postMessage({ protocol: config.protocol, sessionId: config.sessionId, nonce: config.nonce, ...data }, "*");
   const active = () => session?.practice ?? session;
@@ -110,7 +110,7 @@ function installBridge(config) {
     const last = session?.attempts.at(-1);
     return escape(last?.grade.feedback ?? "");
   };
-  function practiceDiagram(diagram) {
+  function practiceDiagram(diagram, wholeLabel) {
     const colors = ["var(--teal)", "var(--focus)", "var(--pink)"], w = 440 / diagram.columns, h = 220 / diagram.rows;
     let cells = "";
     for (let i = 0; i < diagram.rows * diagram.columns; i++) {
@@ -120,16 +120,16 @@ function installBridge(config) {
       cells += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${layer < 0 ? "var(--surface)" : colors[layer]}" stroke="var(--border)" stroke-width="1.5"/>`;
       if (layer > 0) cells += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#variant-hatch)"/>`;
     }
-    const tomatoIndex = diagram.layers.findIndex(l => l.id === "tomato");
     const legend = diagram.layers.map((l, i) => {
-      const includesTomato = l.id === "vegetable" && tomatoIndex >= 0;
-      const background = includesTomato ? `linear-gradient(90deg,${colors[i]} 50%,${colors[tomatoIndex]} 50%)` : colors[i];
-      const label = includesTomato ? `${l.label}（含番茄区域）` : l.label;
+      const inside = diagram.layers.map((child, n) => ({ child, n })).filter(({ child, n }) => n > i && child.cells.every(c => l.cells.includes(c)));
+      const swatches = [colors[i], ...inside.map(({ n }) => colors[n])];
+      const background = swatches.length > 1 ? `linear-gradient(90deg,${swatches.map((c, n) => `${c} ${n * 100 / swatches.length}% ${(n + 1) * 100 / swatches.length}%`).join(",")})` : colors[i];
+      const label = inside.length ? `${l.label}（包含${inside.map(({ child }) => child.label).join("、")}）` : l.label;
       return `<span><i class="swatch" style="background:${background}"></i>${escape(label)}</span>`;
     }).join("");
     return `<svg viewBox="0 0 480 290" role="img" aria-label="完整单位1和题目给出的嵌套区域，不标出最后所求部分" style="display:block;width:100%;max-width:560px;margin:16px auto">
       <defs><pattern id="variant-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 2L2-2M0 8L8 0M6 10L10 6" stroke="var(--surface)" stroke-opacity=".4" stroke-width="2"/></pattern></defs>
-      <text x="240" y="22" text-anchor="middle" font-size="17" fill="var(--text)">整块地 = 1</text>${cells}
+      <text x="240" y="22" text-anchor="middle" font-size="17" fill="var(--text)">${escape(wholeLabel)} = 1</text>${cells}
       <rect data-whole-boundary x="20" y="38" width="440" height="220" fill="none" stroke="var(--primary)" stroke-width="3"/>
       </svg><div class="legend">${legend}<span><i class="swatch" style="background:var(--surface)"></i>其余部分</span></div>`;
   }
@@ -138,20 +138,30 @@ function installBridge(config) {
     const currentSubmitted = last && !dirty && !p.capabilities.canSubmit && equivalent(last.answer, p.draft.answer);
     const feedback = last ? `<div class="feedback ${currentSubmitted ? last.grade.status === "correct" ? "ok" : "no" : "info"}">${currentSubmitted ? escape(last.grade.feedback) : "答案已修改，请重新提交。"}</div>` : "";
     const symbol = { multiply: "×", add: "+", divide: "÷" };
-    return `<div class="card" data-practice-id="${escape(p.id)}">
-      <div class="kicker">${p.direction === "harder" ? "进阶练习" : "简化练习"}</div><h2>${escape(t.title)}</h2>
-      <p>${escape(t.prompt).replace(/\n/g, "<br>")}</p>
-      ${practiceDiagram(t.diagram)}
-      <ol style="padding-left:26px;font-size:18px">${t.factors.map(f => `<li>${escape(f.label)}：${f.numerator}/${f.denominator}</li>`).join("")}</ol>
-      <p style="margin-top:18px"><strong>${escape(t.referencePrompt)}</strong></p>
-      ${t.referenceOptions.map(o => `<button class="choice" data-action="reference" data-value="${escape(o.id)}" aria-pressed="${d.referenceId === o.id}">${escape(o.label)}</button>`).join("")}
-      <p style="margin-top:18px"><strong>选出合适的算式</strong></p>
-      ${t.operations.map(op => `<button class="choice" data-action="operation" data-value="${op}" aria-pressed="${d.operation === op}">${t.factors.map(f => `${f.numerator}/${f.denominator}`).join(` ${symbol[op]} `)}</button>`).join("")}
-      <p>最后所求部分占整块地的：</p><div class="frac-wrap"><div class="frac-input">
+    const wholeLabel = t.wholeLabel ?? t.referenceOptions.find(o => o.id === "whole")?.label ?? "整体";
+    const guided = t.presentation?.mode === "guided";
+    const focus = { reference: "先找清每个分数对应的范围。", calculation: "把数量关系表示出来，再仔细计算。", transfer: "换个情境，试试你已经学过的方法。" }[t.presentation?.focus];
+    const sections = [
+      `<section data-practice-part="reference"><p style="margin-top:18px"><strong>${escape(t.referencePrompt)}</strong></p>
+        ${t.referenceOptions.map(o => `<button class="choice" data-action="reference" data-value="${escape(o.id)}" aria-pressed="${d.referenceId === o.id}">${escape(o.label)}</button>`).join("")}</section>`,
+      `<section data-practice-part="operation"><p style="margin-top:18px"><strong>选出合适的算式</strong></p>
+        ${t.operations.map(op => `<button class="choice" data-action="operation" data-value="${op}" aria-pressed="${d.operation === op}">${t.factors.map(f => `${f.numerator}/${f.denominator}`).join(` ${symbol[op]} `)}</button>`).join("")}</section>`,
+      `<section data-practice-part="fraction"><p>${escape(t.answerPrompt ?? `最后所求部分占${wholeLabel}的：`)}</p><div class="frac-wrap"><div class="frac-input">
         <input data-testid="numerator" data-field="numerator" value="${escape(d.numerator)}" inputmode="numeric" autocomplete="off" aria-label="分子"><div class="frac-bar"></div>
-        <input data-testid="denominator" data-field="denominator" value="${escape(d.denominator)}" inputmode="numeric" autocomplete="off" aria-label="分母"></div></div>
+        <input data-testid="denominator" data-field="denominator" value="${escape(d.denominator)}" inputmode="numeric" autocomplete="off" aria-label="分母"></div></div></section>`,
+    ];
+    const guidedControls = `<div style="display:flex;gap:12px;align-items:center;margin:16px 0"><span class="small">第 ${guideStep + 1} / 3 步 · ${["找范围", "列算式", "写结果"][guideStep]}</span>
+      ${guideStep > 0 ? '<button class="btn btn-ghost" data-action="guide-back">上一步</button>' : ""}
+      ${guideStep < 2 ? `<button class="btn" data-action="guide-next">${guideStep === 0 ? "继续：列算式" : "继续：写结果"}</button>` : ""}</div>`;
+    return `<div class="card" data-practice-id="${escape(p.id)}">
+      <div class="kicker">${p.direction === "harder" ? "进阶练习" : p.direction === "easier" ? "小步练习" : "为你准备的练习"}</div><h2>${escape(t.title)}</h2>
+      ${focus ? `<p class="small" data-practice-focus>${escape(focus)}</p>` : ""}
+      <p>${escape(t.prompt).replace(/\n/g, "<br>")}</p>
+      ${practiceDiagram(t.diagram, wholeLabel)}
+      <ol style="padding-left:26px;font-size:18px">${t.factors.map(f => `<li>${escape(f.label)}：${f.numerator}/${f.denominator}</li>`).join("")}</ol>
+      ${guided ? `<div data-guided-step="${guideStep}">${sections[guideStep]}${guidedControls}</div>` : sections.join("")}
       ${feedback}<p class="small">这道练习已提交 ${p.attempts.length} 次。原题的答案与进度已保留。</p>
-      <div class="btn-row"><button class="btn btn-primary" data-action="submit" data-testid="submit">提交这道练习</button>
+      <div class="btn-row">${!guided || guideStep === 2 ? '<button class="btn btn-primary" data-action="submit" data-testid="submit">提交这道练习</button>' : ""}
         <button class="btn" data-action="help" data-testid="help">求助</button><button class="btn" data-action="clear" data-testid="clear">清空本题</button>
         <button class="btn btn-ghost" data-action="return-original" data-testid="return-original">回到原题</button></div></div>`;
   }
@@ -189,6 +199,7 @@ function installBridge(config) {
       el.disabled = disabled;
       if (!pending && !hostBlocked && session && (action === "resume" && session.capabilities.canResume || action === "leave" && session.status === "completed")) el.disabled = false;
       if (!disabled && action === "submit") el.disabled = !dirty && !active().capabilities.canSubmit;
+      if (!disabled && action === "guide-next") el.disabled = guideStep === 0 ? !practiceAnswer?.referenceId : !practiceAnswer?.operation;
       if (!disabled && (action === "next-task" || action === "end-report")) el.disabled = dirty || !session.capabilities.canNext;
       if (!disabled && action === "help") el.disabled = !active().capabilities.canRequestHelp && !active().deliveries.some(d => d.status === "acknowledged");
     });
@@ -251,7 +262,10 @@ function installBridge(config) {
     if (!sameActivity) { state.teachStep = 0; selectedHelpId = null; adultHelp = "unknown"; }
     const task = currentTask();
     const nextAnswer = restoreLocal ? restored.answer : preserve ? local : nextActive.draft.answer;
-    if (session.practice) practiceAnswer = nextAnswer ? { ...nextAnswer } : emptyPractice();
+    if (session.practice) {
+      practiceAnswer = nextAnswer ? { ...nextAnswer } : emptyPractice();
+      if (!sameActivity) guideStep = practiceAnswer.operation ? 2 : practiceAnswer.referenceId ? 1 : 0;
+    }
     else {
       practiceAnswer = null;
       task.draft = localDraft(nextAnswer, task);
@@ -284,8 +298,12 @@ function installBridge(config) {
     if (session.status !== "active") return;
     const task = currentTask();
     if (action === "return-original") { emit("select_practice", { direction: "original" }); return; }
+    if (session.practice?.task.presentation?.mode === "guided" && ["guide-back", "guide-next"].includes(action)) {
+      if (action === "guide-next" && (guideStep === 0 ? !practiceAnswer.referenceId : !practiceAnswer.operation)) return;
+      guideStep = Math.max(0, Math.min(2, guideStep + (action === "guide-next" ? 1 : -1))); render(); return;
+    }
     if (session.practice && ["reference", "operation", "clear"].includes(action)) {
-      if (action === "clear") practiceAnswer = emptyPractice();
+      if (action === "clear") { practiceAnswer = emptyPractice(); guideStep = 0; }
       else {
         const key = action === "reference" ? "referenceId" : "operation", value = el.getAttribute("data-value");
         if (practiceAnswer[key] === value) return;

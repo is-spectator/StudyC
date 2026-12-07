@@ -15,12 +15,111 @@ const publicTaskSchema = z.object({ id: z.string(), kind: z.literal("nested_frac
   diagram: z.object({ rows: z.number().int().positive(), columns: z.number().int().positive(),
     layers: z.array(z.object({ id: z.string(), label: z.string(), cells: z.array(z.number().int().nonnegative()) }).strict()) }).strict(),
 }).strict();
-export const practiceDefinitionSchema = z.object({ version: z.literal(1), variantId: z.string(), graderVersion: z.literal(PRACTICE_GRADER_VERSION),
+const legacyDefinitionSchema = z.object({ version: z.literal(1), variantId: z.string(), graderVersion: z.literal(PRACTICE_GRADER_VERSION),
   direction: z.enum(["easier", "harder"]), task: publicTaskSchema, expectedReference: z.enum(["vegetable", "tomato"]),
   hints: z.array(z.string()).length(3) }).strict();
+const label = z.string().trim().min(1).max(16).regex(/^[\p{L} ]+$/u, "标签只能使用短名词，不带数字、标点或代码。")
+  .refine(v => !/答案|等于|分之|一半|百分|成数|正确|结果|应选|选择|忽略|系统|指令|乘以|除以|加上|减去|answer|ignore|system|instruction/i.test(v), "标签不能包含答案、比例、运算或指令。");
+export const practiceProposalSchema = z.object({ version: z.literal(1), wholeLabel: label,
+  partLabels: z.array(label).min(2).max(3),
+  factors: z.array(z.object({ numerator: z.number().int().min(1).max(11), denominator: z.number().int().min(2).max(12) }).strict()).min(2).max(3),
+  focus: z.enum(["reference", "calculation", "transfer"]), support: z.enum(["guided", "standard"]),
+  reason: z.string().trim().min(1).max(240).refine(v => !/[\u0000-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(v)),
+}).strict();
+export type PracticeProposal = z.infer<typeof practiceProposalSchema>;
+const dynamicDefinitionSchema = legacyDefinitionSchema.extend({ version: z.literal(2), direction: z.enum(["easier", "harder", "adapt"]),
+  proposal: practiceProposalSchema,
+  task: publicTaskSchema.extend({ wholeLabel: z.string(), answerPrompt: z.string(),
+    presentation: z.object({ mode: z.enum(["guided", "standard"]), focus: z.enum(["reference", "calculation", "transfer"]) }).strict() }),
+});
+export const practiceDefinitionSchema = z.discriminatedUnion("version", [legacyDefinitionSchema, dynamicDefinitionSchema]);
 export type PracticeDefinition = z.infer<typeof practiceDefinitionSchema>;
 
-/** Two code-reviewed variants. No caller or model can supply a task or grading rule. */
+export type PracticeProposalIssue = { path: string; code: string; message: string };
+export class PracticeProposalError extends Error {
+  readonly code = "invalid_practice_proposal";
+  constructor(readonly issues: PracticeProposalIssue[]) { super("这道练习还需要调整，请重新组织题目。"); }
+}
+const invalid = (path: string, code: string, message: string): never => { throw new PracticeProposalError([{ path, code, message }]); };
+function reduced(f: { numerator: number; denominator: number }) {
+  let a = f.numerator, b = f.denominator;
+  while (b) [a, b] = [b, a % b];
+  return { numerator: f.numerator / a, denominator: f.denominator / a };
+}
+/** Narrow guards for explicit mistakes, not a general proof of natural-language semantics.
+ * Only generation calls this; historical snapshots must remain replayable. */
+function validateProposalLabels(proposal: PracticeProposal) {
+  const entries = [{ path: "proposal.wholeLabel", value: proposal.wholeLabel },
+    ...proposal.partLabels.map((value, index) => ({ path: `proposal.partLabels.${index}`, value }))];
+  const issues: PracticeProposalIssue[] = [];
+  for (const entry of entries) {
+    if (/^(?:已|未|已经|尚未|刚|待|正在)?(?:售出|卖出|采摘|收获|读|阅读|读完|使用|用完|送出|完成|挑出|选出|取出|行驶|涂色)(?:的)?(?:部分)?$/u.test(entry.value))
+      issues.push({ path: entry.path, code: "incomplete_label", message: "子集标签须包含具体对象，不能只写动作；例如“已售出的玩具汽车”而不是“已售出”。" });
+  }
+  const measured = entries.map(entry => ({ ...entry,
+    // Classify the noun being measured, so 小汽车区 is area but 停车场汽车 is count.
+    measurement: /(?:面积|区域|区|园|田|地|场|花坛|菜畦|草坪)$/u.test(entry.value) ? "area"
+      : /汽车|车辆|图书|书籍|贴纸|卡片|页数|数量/u.test(entry.value) ? "count" : null }));
+  const first = measured.find(entry => entry.measurement !== null)?.measurement;
+  if (first && measured.some(entry => entry.measurement && entry.measurement !== first)) {
+    for (const entry of measured.filter(entry => entry.measurement && entry.measurement !== first))
+      issues.push({ path: entry.path, code: "measurement_mismatch", message: "整体和每层子集必须描述同一种量；不要把区域面积与汽车、图书、贴纸等数量混用。请统一为完整的面积名称或同类对象数量。" });
+  }
+  if (issues.length) throw new PracticeProposalError(issues);
+}
+/** Model supplies parameters only. The server compiles all display and grading content. */
+export function compilePractice(raw: unknown, direction: "harder" | "easier" | "adapt"): PracticeDefinition {
+  const parsed = practiceProposalSchema.safeParse(raw);
+  if (!parsed.success) throw new PracticeProposalError(parsed.error.issues.map(i => ({ path: ["proposal", ...i.path].join("."), code: "invalid_field", message: i.message })));
+  const proposal = parsed.data;
+  validateProposalLabels(proposal);
+  if (proposal.partLabels.length !== proposal.factors.length) invalid("proposal.partLabels", "layer_count", "partLabels 与 factors 必须同为2层或3层。");
+  if (new Set([proposal.wholeLabel, ...proposal.partLabels]).size !== proposal.partLabels.length + 1) invalid("proposal.partLabels", "distinct_labels", "整体和各层范围须使用不同短标签。");
+  if (proposal.factors.some(f => f.numerator >= f.denominator)) invalid("proposal.factors", "proper_fraction", "每层必须为正真分数：分子小于分母。");
+  const factors = proposal.factors.map(reduced), total = factors.reduce((n, f) => n * f.denominator, 1);
+  if (total > 96) invalid("proposal.factors", "grid_size", "约分后各层分母的乘积不能超过96，请使用更小的分母。");
+  let rows = Math.floor(Math.sqrt(total)); while (total % rows) rows--;
+  const columns = total / rows;
+  if (columns > 12 || rows > 12) invalid("proposal.factors", "grid_shape", "网格必须能排成不超过12行、12列，请调整分母组合。");
+  const labels = [proposal.wholeLabel, ...proposal.partLabels], layers: { id: string; label: string; cells: number[] }[] = [];
+  let count = total;
+  for (let i = 0; i < factors.length; i++) {
+    const f = factors[i]!;
+    if (count % f.denominator) invalid(`proposal.factors.${i}`, "grid_divisibility", "每一层的格数都必须能按该层分母等分。");
+    count = count / f.denominator * f.numerator;
+    if (i < factors.length - 1) layers.push({ id: i === 0 ? "vegetable" : "tomato", label: labels[i + 1]!, cells: Array.from({ length: count }, (_, n) => n) });
+  }
+  const answerPrompt = `${labels.at(-1)}占${proposal.wholeLabel}的几分之几？`;
+  const identity = { wholeLabel: proposal.wholeLabel, partLabels: proposal.partLabels, factors, focus: proposal.focus, support: proposal.support };
+  const variantId = `dynamic-fraction-${courseContentHash(identity).slice(0, 20)}`;
+  const last = factors.at(-1)!;
+  return dynamicDefinitionSchema.parse({ version: 2, variantId, graderVersion: PRACTICE_GRADER_VERSION, direction, proposal: { ...proposal, factors },
+    expectedReference: factors.length === 3 ? "tomato" : "vegetable",
+    task: { id: variantId, kind: "nested_fraction", wholeLabel: proposal.wholeLabel, answerPrompt, presentation: { mode: proposal.support, focus: proposal.focus },
+      title: answerPrompt, prompt: factors.map((f, i) => `${labels[i + 1]}占${labels[i]}的 ${f.numerator}/${f.denominator}`).join("；") + `。${answerPrompt}`,
+      factors: factors.map((f, i) => ({ ...f, label: `${labels[i + 1]}占${labels[i]}` })),
+      referencePrompt: `最后的 ${last.numerator}/${last.denominator}，是把哪一部分平均分成 ${last.denominator} 份？`,
+      referenceOptions: [{ id: "whole", label: labels[0] }, { id: "vegetable", label: labels[1] }, ...(factors.length === 3 ? [{ id: "tomato", label: labels[2] }] : [])],
+      operations: ["multiply", "add", "divide"], diagram: { rows, columns, layers } },
+    hints: [`先沿外框找到“${proposal.wholeLabel}”，再按题目顺序找到里面的范围。`, "每个分数都先找准它参照的范围，不要把每一层都当作整体的一部分。",
+      proposal.focus === "calculation" ? "把每层占上一层的比例依次联系起来，算完后再核对整体。" : `逐层说清范围之间的关系，最后检查所求的比例是不是相对于“${proposal.wholeLabel}”。`],
+  });
+}
+
+export function practiceDifficulty(factors: { numerator: number; denominator: number }[], support: "guided" | "standard") {
+  const normalized = factors.map(reduced);
+  const denominatorBurden = normalized.reduce((n, f) => n + f.denominator + (f.numerator > 1 ? 1 : 0), 0);
+  return { layers: factors.length, denominatorBurden, support, score: factors.length * 100 + denominatorBurden * 2 + (support === "standard" ? 1 : 0) };
+}
+export function validatePracticeChange(next: PracticeDefinition, previous: { factors: { numerator: number; denominator: number }[]; support: "guided" | "standard"; task?: unknown }, direction: "harder" | "easier" | "adapt") {
+  const support = next.version === 2 ? next.proposal.support : "standard";
+  const before = practiceDifficulty(previous.factors, previous.support), after = practiceDifficulty(next.task.factors, support);
+  if (direction === "harder" && after.score <= before.score || direction === "easier" && after.score >= before.score)
+    invalid("proposal.factors", "difficulty_mismatch", `本次需${direction === "harder" ? "增加" : "降低"}题目负担。当前层数=${before.layers}、分母负担=${before.denominatorBurden}、支持=${before.support}；可调整层数、分母或guided支持，不要仅改情境或分数写法。`);
+  if (previous.task && courseContentHash(next.task) === courseContentHash(previous.task)) invalid("proposal", "duplicate_practice", "题目及呈现方式未变化；请调整数学参数，或在adapt时更换情境/支持/关注点。");
+}
+
+/** Legacy fixtures only; existing event snapshots remain replayable. Never a generation fallback. */
 export function reviewedPractice(direction: "easier" | "harder"): PracticeDefinition {
   const harder = direction === "harder";
   const variantId = harder ? "fraction-garden-harvest-v1" : "fraction-garden-halves-v1";
@@ -46,8 +145,15 @@ export function reviewedPractice(direction: "easier" | "harder"): PracticeDefini
 
 export const practiceSource = (definition: PracticeDefinition) => ({ variantId: definition.variantId, version: definition.version,
   contentSha256: courseContentHash(definition), graderVersion: definition.graderVersion });
-export const practiceFingerprint = (definition: PracticeDefinition) => courseContentHash({ domain: PRACTICE_GRADER_VERSION,
-  factors: definition.task.factors.map(f => [f.numerator, f.denominator]), reference: definition.expectedReference });
+export const practiceMathFingerprint = (factors: { numerator: number; denominator: number }[], reference = factors.length === 3 ? "tomato" : "vegetable") => courseContentHash({ domain: PRACTICE_GRADER_VERSION,
+  factors: factors.map(f => { const value = reduced(f); return [value.numerator, value.denominator]; }), reference });
+export const practiceFingerprint = (definition: PracticeDefinition) => practiceMathFingerprint(definition.task.factors, definition.expectedReference);
+/** Match the original course's semantic math identity without merging its records. */
+export function practiceOriginalVariationFingerprint(definition: PracticeDefinition): string | null {
+  if (definition.task.factors.length !== 2) return null;
+  const factors = definition.task.factors.map(f => { const value = reduced(f); return [value.numerator, value.denominator]; });
+  return courseContentHash({ domain: "fraction_of_fraction.v1", operation: "part_of_part", wholePortion: factors[0], partPortion: factors[1] });
+}
 export type PracticeGrade = { status: "correct" | "incorrect"; checks: { reference: "correct" | "incorrect"; representation: "correct" | "incorrect"; value: "correct" | "incorrect" }; feedback: string; graderVersion: typeof PRACTICE_GRADER_VERSION };
 export function gradePractice(definition: PracticeDefinition, answer: PracticeDraft): PracticeGrade | null {
   if (!answer.referenceId || !answer.operation || !definition.task.referenceOptions.some(o => o.id === answer.referenceId)
@@ -58,7 +164,7 @@ export function gradePractice(definition: PracticeDefinition, answer: PracticeDr
     value: Number(answer.numerator) * d === Number(answer.denominator) * n ? "correct" : "incorrect" } as PracticeGrade["checks"];
   const correct = Object.values(checks).every(v => v === "correct");
   return { status: correct ? "correct" : "incorrect", checks, graderVersion: PRACTICE_GRADER_VERSION,
-    feedback: correct ? "答对了，你把各层范围联系起来了。可以回到原题继续。" : "再想一想：每个分数说的是哪一块地？最后求的部分占整块地的多少？" };
+    feedback: correct ? "答对了，你把各层范围联系起来了。可以回到原题继续。" : "再想一想：每个分数对应哪一部分？最后求的部分占最初整体的多少？" };
 }
 
 export type PracticeEvent = { step_id: string; kind: string; data: Record<string, unknown>; created_at: Date | string };

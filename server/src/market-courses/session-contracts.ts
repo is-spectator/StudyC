@@ -43,7 +43,7 @@ export const draftStateSchema = z.object({ revision, answer: reviewedDraftSchema
 const base = z.object({ clientRequestId: uuid, expectedVersion: positive, stepId: z.string().min(1).max(120) });
 const adultHelp = z.enum(["none", "access_only", "math_hint", "answer", "unknown"]);
 const practiceBase = base.extend({ practiceId: uuid, draftRevision: revision });
-export const selectPracticeSchema = base.extend({ direction: z.enum(["harder", "easier", "original"]), practiceId: uuid.nullable(), draftRevision: revision.nullable() }).strict();
+export const selectPracticeSchema = base.extend({ direction: z.enum(["harder", "easier", "adapt", "original"]), practiceId: uuid.nullable(), draftRevision: revision.nullable(), proposal: z.unknown().optional() }).strict();
 export const reviewedActionSchema = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("save_draft"), draftRevision: revision, answer: reviewedDraftSchema.nullable() }).strict(),
   base.extend({ action: z.literal("submit"), draftRevision: revision, answer: reviewedDraftSchema, adultHelp: adultHelp.optional() }).strict(),
