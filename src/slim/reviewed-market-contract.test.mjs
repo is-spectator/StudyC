@@ -12,6 +12,13 @@ test("reviewed metadata accepts the sixth-grade course and versioned releases wi
   const parsed = parseReviewedMarketCourse(fixture); parsed.topics.push("local");
   assert.notDeepEqual(parsed.topics, fixture.topics);
 });
+test("a second reviewed course carries its own cover and pinned source", () => {
+  const bottles = { ...fixture, id: "fraction-bottles", releaseId: "fraction-bottles-v1", title: "一共能装几瓶？", coverKind: "fraction_bottles",
+    source: { ...fixture.source, courseId: "fraction-bottles", releaseId: "fraction-bottles-v1" } };
+  assert.deepEqual(parseReviewedMarketCourse(bottles), bottles);
+  assert.throws(() => parseReviewedMarketCourse({ ...bottles, source: fixture.source }));
+  assert.throws(() => parseReviewedMarketCourse({ ...bottles, coverKind: "unknown" }));
+});
 test("the legacy four courses remain parseable; reviewed releases cannot be forced into their player", () => {
   assert.deepEqual(parseMarketCourse(cmCourse()), cmCourse());
   assert.equal(validClassroomStart({ clientRequestId: cmIds.request, courseId: fixture.id }), false);

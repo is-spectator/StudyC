@@ -1,12 +1,14 @@
 # Native lesson bridge
 
-`buildStudyCLessonHtml(reviewedHtml, { sessionId, nonce })` adapts the exact SHA-256 pinned fraction-garden document. The immutable reviewed source and its provenance remain in the course package. The adapter retains that document's native layouts, SVG diagrams, inputs and teaching sequence; it removes the local grader, local mutation handlers, hidden hint bank and unsupported local learning report.
+`buildStudyCLessonHtml(reviewedHtml, { sessionId, nonce, reviewedSha256 })` adapts a reviewed course document with the shared classroom interface. The server first verifies the approved release pin and manifest, then supplies that manifest's reviewed asset hash; browsers cannot choose the hash or HTML. Omitting the hash retains the original fraction-garden pin for existing callers. The immutable reviewed source and its provenance remain in the course package. The adapter retains that document's native layouts, SVG diagrams, inputs and teaching sequence; it removes the local grader, local mutation handlers, hidden hint bank and unsupported local learning report.
+
+Reference labels and operation strings are taken from the current server task, so a second course cannot accidentally submit the first course's labels. Division courses expose one integer count field while carrying denominator `1` in the existing answer contract, including after clearing or restoring a valid draft. An anomalous restored denominator is preserved and shown explicitly in a warning, with the count field and submission disabled until the learner clears it; `8/2` must never be displayed as `8 bottles`. Version 3 dynamic division activities show total and per-group quantity as two bars on one unit scale; they never use the nested-area multiplication drawing or label the quotient on the diagram.
 
 This is the **course-document adapter**, not a substitute for the OpenMAIC player. The document is loaded by the actual native player's interactive iframe renderer.
 
 ## Protocol
 
-Every message includes `protocol: "studyc.openmaic.lesson.v1"`, `sessionId` and a per-frame random `nonce`. The sandboxed document accepts state only from `window.parent`, for that identity. The native host must likewise verify `event.source` is its live interactive iframe; its StudyC parent must verify its live native-player iframe. No auth token, learner card or cookie enters the lesson document.
+Every message includes `protocol: "studyc.openmaic.lesson.v1"`, `sessionId` and a session-bound `nonce` channel identifier. It is not a secret or an authentication credential. The sandboxed document accepts state only from `window.parent`, for that identity. The native host must likewise verify `event.source` is its live interactive iframe; its StudyC parent must verify its live native-player iframe. No auth token, learner card or cookie enters the lesson document.
 
 Document → native host:
 

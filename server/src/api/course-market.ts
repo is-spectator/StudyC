@@ -41,10 +41,9 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
   });
   app.get(market + "/:courseId", async c => {
     const id = z.string().parse(c.req.param("courseId")), user = c.get("userId");
-    if (id !== "fraction-garden") return c.json(await legacy.course(user, id));
     await db.tx(q => requireActiveUser(q, user));
     const course = (await publishedReviewedMarketCourses(nativeReady())).find(item => item.id === id);
-    if (!course) throw new GenerationError("not_found", "没有找到这门课程。");
+    if (!course) return c.json(await legacy.course(user, id));
     c.header("Cache-Control", "private, no-store");
     return c.json({ runtime: "reviewed_market" as const, course });
   });

@@ -16,7 +16,7 @@ export interface ReviewedMarketCourse {
   objectives: string[];
   prerequisites: string[];
   selfLearningBoundary: string;
-  coverKind: "fraction_area";
+  coverKind: "fraction_area" | "fraction_bottles";
   maturity: "reviewed_sample";
   maturityLabel: "审核样课·试用";
   sourceLabel: string;
@@ -44,7 +44,7 @@ export function parseReviewedMarketCourse(input: unknown): ReviewedMarketCourse 
     || typeof v.contentSha256 !== "string" || !/^[a-f0-9]{64}$/.test(v.contentSha256)
     || v.runtime !== "openmaic_reviewed_html.v1" || !text(v.title) || !text(v.subtitle) || v.subject !== "math"
     || v.level !== "六年级上册" || !integer(v.estimatedMinutes, 120) || !texts(v.topics) || !texts(v.objectives)
-    || !texts(v.prerequisites) || !text(v.selfLearningBoundary) || v.coverKind !== "fraction_area"
+    || !texts(v.prerequisites) || !text(v.selfLearningBoundary) || !["fraction_area", "fraction_bottles"].includes(String(v.coverKind))
     || v.maturity !== "reviewed_sample" || v.maturityLabel !== "审核样课·试用" || !text(v.sourceLabel)
     || !Array.isArray(v.adaptationPaths) || v.adaptationPaths.length !== 2 || v.adaptationPaths[0] !== "standard" || v.adaptationPaths[1] !== "supplement"
     || !validReviewedMarketSource(v.source) || v.source.courseId !== v.id || v.source.releaseId !== v.releaseId || v.source.version !== v.version || v.source.contentSha256 !== v.contentSha256

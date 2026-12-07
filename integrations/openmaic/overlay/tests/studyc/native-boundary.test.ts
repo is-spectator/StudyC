@@ -191,6 +191,40 @@ describe('controlled Director difficulty tool', () => {
 
 
 describe('model-proposed exercise revisions', () => {
+  it('keeps measurement division as the objective, rejecting nested multiplication before any mutation', async () => {
+    let committed = false;
+    const demonstratedExample = { source: 'reviewed_teaching_example', factors: [{ numerator: 3, denominator: 4 }, { numerator: 1, denominator: 8 }], novelPracticeAllowed: false };
+    fetched.mockImplementation(async (url: string) => {
+      if (url.endsWith('/v1/auth/web/session')) return Response.json({ userId, csrfToken: 'a'.repeat(43) });
+      if (url.endsWith('/native-practice')) { committed = true; return Response.json({ changed: true, session: { id, version: 9, practice: { id: practiceId } } }); }
+      return Response.json({ aiContext: { ...current, practiceMathOperation: 'divide', practiceGeneration: { demonstratedExample }, ...(committed ? { practiceId, sessionVersion: 9 } : {}) } });
+    });
+    const body = input(), context = await prepareStudyCChat(request, body), onApplied = vi.fn(async () => {});
+    expect(context.practiceMathOperation).toBe('divide');
+    expect(context.evidenceNote).toContain(JSON.stringify(demonstratedExample));
+    expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('practiceGeneration.demonstratedExample');
+    expect(body.config.agentConfigs?.[0].persona).toContain('总量÷每份量=份数');
+    const tool = buildStudyCPracticeTool({ request, body, context, onApplied });
+    expect((await tool.execute('wrong objective', harder())).details?.issues?.[0].code).toBe('objective_mismatch');
+    expect(fetched.mock.calls.filter(call => call[0].endsWith('/native-practice'))).toHaveLength(0);
+    const division = { direction: 'adapt' as const, proposal: { version: 1 as const, mathOperation: 'divide' as const, measurementUnit: '升' as const,
+      wholeLabel: '果汁', partLabels: ['果汁总量', '每瓶果汁'], factors: [{ numerator: 5, denominator: 6 }, { numerator: 1, denominator: 6 }],
+      focus: 'reference' as const, support: 'guided' as const, reason: '孩子混淆总量和每瓶量，仍用升比较同一种果汁，逐步区分数量角色。' } };
+    expect((await tool.execute('division', division)).details?.changed).toBe(true);
+    const call = fetched.mock.calls.find(call => call[0].endsWith('/native-practice'));
+    expect(JSON.parse(call![1].body).proposal).toEqual(division.proposal);
+    expect(context.practiceMathOperation).toBe('divide');
+    expect(context.evidenceNote).toContain(JSON.stringify(demonstratedExample));
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+  it('does not apply division proposals to an existing multiplication classroom', async () => {
+    const body = input(), context = await prepareStudyCChat(request, body);
+    const tool = buildStudyCPracticeTool({ request, body, context, onApplied: vi.fn(async () => {}) });
+    const change = harder();
+    Object.assign(change.proposal, { mathOperation: 'divide', measurementUnit: '升' });
+    expect((await tool.execute('wrong course', change)).details?.issues?.[0].code).toBe('objective_mismatch');
+    expect(fetched.mock.calls.filter(call => call[0].endsWith('/native-practice'))).toHaveLength(0);
+  });
   it('exposes real proposal fields and evidence rules, never a canned-level instruction', () => {
     expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('YOU design the structured proposal');
     expect(STUDYC_PRACTICE_DIRECTOR_RULES).toContain('Ordinary questions');

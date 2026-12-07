@@ -1,0 +1,309 @@
+{
+  "schemaVersion": "mkt-001.package.v1",
+  "courseId": "fraction-bottles",
+  "releaseId": "fraction-bottles-v1",
+  "version": 1,
+  "contentStatus": "reviewed",
+  "metadata": {
+    "title": "一共能装几瓶？",
+    "subtitle": "用装瓶和分段，理解分数除法里的“总量与每份量”。",
+    "subject": "math",
+    "level": "六年级上册",
+    "estimatedMinutes": 12,
+    "topics": [
+      "一个数除以分数",
+      "测量除法",
+      "用乘法检验商"
+    ],
+    "objectives": [
+      "分清总量、每份量和份数",
+      "把同一单位条里的分组与分数除法算式对应",
+      "在丝带分段的新情境中选对运算并求份数"
+    ],
+    "prerequisites": [
+      "知道一升、一米的含义，能读写简单分数",
+      "理解等分，能够比较同一单位下的分数量"
+    ],
+    "selfLearningBoundary": "包含文字、单位条图、三层提示与短练习；孩子可自主尝试和暂停，家长无需备课或批改。只处理无余量的完整瓶数、段数，尚未提供配音。",
+    "coverKind": "fraction_bottles",
+    "maturity": "reviewed_sample",
+    "maturityLabel": "审核样课·试用"
+  },
+  "runtime": "openmaic_reviewed_html.v1",
+  "graderVersion": "mkt-001.fractions.v1",
+  "classroomStates": [
+    "opening",
+    "teaching",
+    "tasks",
+    "help",
+    "report"
+  ],
+  "teaching": {
+    "example": {
+      "wholePortion": {
+        "numerator": 3,
+        "denominator": 4
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 8
+      },
+      "mathOperation": "divide"
+    },
+    "standard": [
+      "有3/4升果汁，每瓶装1/8升，问总量里包含多少个每瓶量。",
+      "把同一个1升平均分成8格。3/4升是6格，每瓶1/8升是1格。",
+      "每1格装一瓶，总量里包含6个这样的每份量，所以能装6瓶。",
+      "3/4 ÷ 1/8 = 6（瓶）。用6 × 1/8 = 3/4检查，正好用完原来的果汁。"
+    ],
+    "supplement": [
+      "先分清两种量：大壶里有多少是总量，每个小瓶装多少是每份量。",
+      "两种量都按同一个1升来画，不能把大壶和小瓶画成同样大的“1”。",
+      "再换成同样大小的小格：总量占几格，每份量占几格，问这些总量够分成几份。",
+      "求总量里包含多少个每份量，用总量 ÷ 每份量；除以小于1的数，份数可能大于1。"
+    ],
+    "paths": [
+      "standard",
+      "supplement"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "check",
+      "title": "先认清：一瓶装多少",
+      "prompt": "有3/4升果汁，每瓶装1/8升。要知道能装几瓶，哪一个量是“一瓶装的量”？",
+      "mathOperation": "divide",
+      "wholePortion": {
+        "numerator": 3,
+        "denominator": 4
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 8
+      },
+      "hints": [
+        {
+          "ordinal": 1,
+          "evidenceLevel": "P",
+          "text": "先找题目中描述“一瓶”的那句话。"
+        },
+        {
+          "ordinal": 2,
+          "evidenceLevel": "P",
+          "text": "总量是所有果汁，份数是能装出的瓶子个数。先把这两个量与每份量区分开。"
+        },
+        {
+          "ordinal": 3,
+          "evidenceLevel": "P",
+          "text": "想象大壶和一个小瓶：题目用哪个量说明小瓶的容量？先看量的意思，再选择。"
+        }
+      ],
+      "targets": [
+        {
+          "knowledgeId": "math-6a-u03-03",
+          "criterionId": "per-serving-meaning",
+          "use": "supporting",
+          "checks": [
+            "reference"
+          ]
+        }
+      ],
+      "kind": "reference_choice",
+      "advancePolicy": "valid_submission",
+      "options": [
+        {
+          "id": "whole",
+          "label": "3/4升"
+        },
+        {
+          "id": "base",
+          "label": "1/8升"
+        },
+        {
+          "id": "outside",
+          "label": "1升"
+        }
+      ]
+    },
+    {
+      "id": "practice",
+      "title": "带图装瓶：找到每份量",
+      "prompt": "另有2/3升果汁，每瓶装1/6升。每幅图的完整长条都是1升，浅色部分是全部果汁。先选出框线正确表示“一瓶装的量”的图，再填写一共能装几瓶。",
+      "mathOperation": "divide",
+      "wholePortion": {
+        "numerator": 2,
+        "denominator": 3
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 6
+      },
+      "hints": [
+        {
+          "ordinal": 1,
+          "evidenceLevel": "P",
+          "text": "先看一瓶装多少升，再看看完整的1升被分成了几个等大的格。"
+        },
+        {
+          "ordinal": 2,
+          "evidenceLevel": "P",
+          "text": "总量和每瓶量都要放在同一个1升的单位条上比较。图中的框表示一瓶，不是全部果汁。"
+        },
+        {
+          "ordinal": 3,
+          "evidenceLevel": "P",
+          "text": "选图后，再想：总量占几格，每瓶占几格？总量里能放进几个这样的每瓶量？"
+        }
+      ],
+      "targets": [
+        {
+          "knowledgeId": "math-6a-u03-03",
+          "criterionId": "per-serving-diagram",
+          "use": "scored",
+          "checks": [
+            "representation"
+          ]
+        },
+        {
+          "knowledgeId": "math-6a-u03-03",
+          "criterionId": "fraction-division",
+          "use": "scored",
+          "checks": [
+            "representation",
+            "value"
+          ]
+        }
+      ],
+      "kind": "area_fraction",
+      "advancePolicy": "correct_current_submission",
+      "diagram": {
+        "rows": 1,
+        "columns": 6,
+        "indexing": "row_major",
+        "baseCells": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "figures": [
+          {
+            "id": "A",
+            "label": "图A",
+            "selectedCells": [
+              0
+            ]
+          },
+          {
+            "id": "B",
+            "label": "图B",
+            "selectedCells": [
+              0,
+              1
+            ]
+          },
+          {
+            "id": "C",
+            "label": "图C",
+            "selectedCells": [
+              0,
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "transfer",
+      "title": "换个情境：丝带能剪几段",
+      "prompt": "有3/5米丝带，每段长1/10米。正好用完这条丝带，可以剪成多少段？请选择合适的算式，再填写段数。",
+      "mathOperation": "divide",
+      "wholePortion": {
+        "numerator": 3,
+        "denominator": 5
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 10
+      },
+      "hints": [
+        {
+          "ordinal": 1,
+          "evidenceLevel": "P",
+          "text": "这次问的是长度，还是同样长的段数？先分别找出总量和每段量。"
+        },
+        {
+          "ordinal": 2,
+          "evidenceLevel": "P",
+          "text": "想“总长度里包含几个每段长度”，再选择能表示这种关系的算式。"
+        },
+        {
+          "ordinal": 3,
+          "evidenceLevel": "P",
+          "text": "可以把两个长度都改写成分母相同的分数，用同样大小的小格比较；算完后用段数乘每段长度检查总长。"
+        }
+      ],
+      "targets": [
+        {
+          "knowledgeId": "math-6a-u03-03",
+          "criterionId": "measurement-division-transfer",
+          "use": "scored",
+          "checks": [
+            "representation",
+            "value"
+          ]
+        }
+      ],
+      "kind": "formula_fraction",
+      "advancePolicy": "correct_current_submission",
+      "operations": [
+        "add",
+        "multiply",
+        "divide"
+      ]
+    }
+  ],
+  "provenance": {
+    "engine": "OpenMAIC",
+    "generationRunId": "run-FlYMc7X0CQRz5308",
+    "generatedOn": "2026-12-07",
+    "editedAfterGeneration": true,
+    "editor": "Codex 教学审核与 StudyC 原生运行时接入",
+    "reviewNote": "保留 OpenMAIC 第二次真实生成的单位条图示、配色、分步教学和三任务界面。审校移除输入示例泄题与诊断选项的答案解释，把每瓶容量画成单一外框，修复诊断后的教学顺序及原生桥接口；整数结果只填瓶数或段数。运行时由 StudyC 保存、判分和生成报告，原稿另存；九条提示只给方法，保守记为 P。",
+    "textbook": {
+      "title": "北京版义务教育教科书·数学六年级上册，第3单元分数除法",
+      "url": "https://github.com/TapXWorld/ChinaTextbook/blob/master/小学/数学/北京版/义务教育教科书·数学六年级上册.pdf",
+      "printedPages": [
+        18,
+        19
+      ],
+      "pdfPages": [
+        23,
+        24
+      ],
+      "usage": "original_lesson_with_source_reference"
+    }
+  },
+  "assets": [
+    {
+      "path": "generated-reference.html",
+      "role": "generated_reference",
+      "sha256": "4cf1a8810c182ca9b9f20b0f33926b315681ac7507e394615e5c9f2f5a9d6a57",
+      "bytes": 36827
+    },
+    {
+      "path": "reviewed-reference.html",
+      "role": "reviewed_reference",
+      "sha256": "c74d7fa59011a074d551a40e05cc126b90e9914a1eeae2bf41d4fad0119381d9",
+      "bytes": 37327
+    },
+    {
+      "path": "OPENMAIC-LICENSE.txt",
+      "role": "license",
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+      "bytes": 1065
+    }
+  ]
+}
