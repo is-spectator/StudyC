@@ -63,6 +63,8 @@ await migrate(db); await checkMigrations(db);
 const accounts = [
   { id: 'a1111111-1111-4111-8111-111111111111', email: 'learner-a@studyc.local', name: '验收账户 A' },
   { id: 'b2222222-2222-4222-8222-222222222222', email: 'learner-b@studyc.local', name: '验收账户 B' },
+  // First-use acceptance account: no material, learner-card or classroom seeds.
+  { id: 'c3333333-3333-4333-8333-cccccccccccc', email: 'learner-c@studyc.local', name: '验收账户 C' },
 ];
 for (const account of accounts) await db.query('INSERT INTO users(id) VALUES($1) ON CONFLICT(id) DO NOTHING', [account.id]);
 const seeds = [
