@@ -1,0 +1,42 @@
+{
+  "stage": {
+    "id": "stage-KVxsgaTT5h2y",
+    "name": "一共能装几瓶？",
+    "style": "professional",
+    "agentIds": [
+      "default-1"
+    ],
+    "createdAt": 1796628134803,
+    "updatedAt": 1796629104685,
+    "description": "",
+    "videoManifest": {},
+    "taskEngineMode": false,
+    "interactiveMode": true,
+    "languageDirective": "全部教学内容使用简体中文，面向小学六年级学生。数学专业术语（如'分数除法''单位1''被除数''除数'）使用教材标准中文表述，数字与分数以阿拉伯数字书写（如3/4、1/8）。SVG图示中的标注文字、刻度、图例均使用中文。教师聊天区域使用亲切、鼓励性口吻，避免成人化表述。"
+  },
+  "scenes": [
+    {
+      "id": "xeKZ01n128en-Uv6iiasq",
+      "type": "interactive",
+      "order": 1,
+      "title": "一共能装几瓶？",
+      "actions": [
+        {
+          "id": "action_hTo-bmec",
+          "text": "同学们好，欢迎来到今天的数学课堂。今天我们要一起探索一个有趣的分装问题，看看总量、每份量和份数之间藏着什么秘密。你可以慢慢观察，准备好了就点击屏幕上的开始按钮吧。",
+          "type": "speech"
+        }
+      ],
+      "content": {
+        "url": "",
+        "type": "interactive",
+        "widgetType": "simulation"
+      },
+      "stageId": "stage-KVxsgaTT5h2y",
+      "createdAt": 1796629104586,
+      "outlineId": "scene_1",
+      "updatedAt": 1796629104586
+    }
+  ],
+  "dslVersion": "0.3.0"
+}

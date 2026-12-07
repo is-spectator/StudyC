@@ -8,6 +8,7 @@ export interface StudyCChatContext {
   sessionId: string; expectedVersion: number; stepId: string;
   clientRequestId: string; turnId: string; nativeRequestId: string; evidenceNote: string;
   practiceId: string | null; draftRevision: number | null; visibleOutputStarted: boolean; contextInvalid?: boolean;
+  practiceMathOperation: 'multiply' | 'divide';
 }
 
 const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -26,6 +27,7 @@ export async function prepareStudyCChat(request: NextRequest, body: StatelessCha
   if (context?.sessionId !== id || !Number.isSafeInteger(context.sessionVersion) || !context.stepId || !context.step) {
     throw new Error('当前课堂上下文无效。');
   }
+  const practiceMathOperation = context.practiceMathOperation === 'divide' ? 'divide' : 'multiply';
   const sceneId = `${stageId}-scene-0`;
   const now = Date.now();
   body.storeState = {
@@ -61,6 +63,7 @@ export async function prepareStudyCChat(request: NextRequest, body: StatelessCha
   const teacher = getBuiltInAgent('default-1');
   if (!teacher) throw new Error('原生课堂教师未载入。');
   const boundary = `\nStudyC 教学约束：${context.policy}\n` +
+    (practiceMathOperation === 'divide' ? '当前目标是测量除法：同单位的总量÷每份量=份数。不要把它改讲成“部分的几分之几”的乘法；新变式也须保留这个知识目标。' : '') +
     '教学内容限于 read_scene 的当前题与 StudyC 服务器权威当前学情区；草稿不是答题证据。已看到帮助和首次答案不能混同。' +
     '不得推断后续题目、运行页面源码或替孩子点击选项。可以用原生白板画结构和思路，但不能直接填入最终答案。' +
     '新题或情境与支架调整由 Director 根据学情提出结构化 proposal 并经 change_practice_difficulty 工具确认；不要只在聊天中编新题冒充画布更新。普通解释围绕当前题，不必强行换题。只讲解当前服务器确认的题。';
@@ -85,7 +88,7 @@ export async function prepareStudyCChat(request: NextRequest, body: StatelessCha
   return { sessionId: id, expectedVersion: context.sessionVersion, stepId: context.stepId,
     clientRequestId: randomUUID(), turnId: randomUUID(), nativeRequestId, evidenceNote,
     practiceId: typeof context.practiceId === 'string' && SESSION_ID.test(context.practiceId) ? context.practiceId : null,
-    draftRevision: context.practiceId ? context.currentDraft.revision : null, visibleOutputStarted: false };
+    draftRevision: context.practiceId ? context.currentDraft.revision : null, visibleOutputStarted: false, practiceMathOperation };
 }
 
 function isVisible(event: StatelessEvent): boolean {

@@ -111,6 +111,7 @@ export class ReviewedMarketClassroomService {
       if (task) {
         // Deliberate current-question allowlist: never copy task hints, targets or grader policy.
         currentStep.task = { id: task.id, kind: task.kind, title: task.title, prompt: task.prompt,
+          ...(task.mathOperation ? { mathOperation: task.mathOperation } : {}),
           wholePortion: task.wholePortion, partPortion: task.partPortion,
           ...(task.kind === "reference_choice" ? { options: task.options } : task.kind === "area_fraction" ? { diagram: task.diagram } : { operations: task.operations }) };
       } else if (name === "opening") currentStep.objectives = p.release.metadata.objectives;
@@ -265,7 +266,8 @@ export class ReviewedMarketClassroomService {
       const facts = await this.facts(q, r), learning = this.learningContext(r, facts);
       const originalTask = this.task(r), practiceState = readPractice(facts.events, this.stepId(r));
       const currentFactors = practiceState?.definition.task.factors ?? (originalTask ? [originalTask.wholePortion, originalTask.partPortion] : []);
-      const currentSupport = practiceState?.definition.version === 2 ? practiceState.definition.proposal.support : "standard";
+      const currentSupport = practiceState && practiceState.definition.version !== 1 ? practiceState.definition.proposal.support : "standard";
+      const division = r.content_snapshot.release.tasks[0].mathOperation === "divide";
       const body = { runtime: REVIEWED_CLASSROOM_VERSION, sessionId: id, courseId: r.course_id, courseVersion: r.course_version,
         courseTitle: view.title, sessionVersion: r.version, stepId: view.currentStep.id as string,
         practiceId: view.practice?.id ?? null,
@@ -274,10 +276,15 @@ export class ReviewedMarketClassroomService {
         currentDraft: { status: current.draft.answer !== null && current.attempts.length > 0 && !current.capabilities.canSubmit ? "matches_submitted_answer" : "unsubmitted_not_evidence", revision: current.draft.revision, answer: current.draft.answer },
         deliveredHelp: current.deliveries.filter(d => d.status === "acknowledged").map(d => ({ id: d.id, level: d.level, text: d.text, source: d.source })),
         ...learning,
-        practiceGeneration: { scope: "fraction_of_fraction", available: r.course_id === "fraction-garden" && r.course_version === 1 && ["practice", "transfer"].includes(this.name(r) ?? ""),
+        practiceMathOperation: division ? "divide" : "multiply",
+        practiceGeneration: { scope: division ? "fraction_measurement_division" : "fraction_of_fraction", available: ["fraction-garden", "fraction-bottles"].includes(r.course_id) && r.course_version === 1 && ["practice", "transfer"].includes(this.name(r) ?? ""),
           currentDifficulty: currentFactors.length ? practiceDifficulty(currentFactors, currentSupport) : null,
-          constraints: { layers: [2, 3], denominatorMin: 2, denominatorMax: 12, maxGridCells: 96, maxGridDimension: 12 },
-          policy: "仅为当前分数课编写结构化参数；不提交答案、HTML或判分。调整情境或支架用adapt；请求更难不代表已经掌握。" },
+          ...(division && r.step_index >= 3 ? { demonstratedExample: { source: "reviewed_teaching_example", factors: [r.content_snapshot.release.teaching.example.wholePortion, r.content_snapshot.release.teaching.example.partPortion],
+            novelPracticeAllowed: false, note: "这组数值的解法与答案已在讲解中展示。不得将同一组总量和每份量（包括等价分数或换物料）当作未见过的新练习或独立掌握证据。" } } : {}),
+          constraints: division ? { layers: [2], denominatorMin: 2, denominatorMax: 12, maxCommonDenominator: 12, integerQuotientMin: 2, integerQuotientMax: 12, measurementUnits: ["升", "米", "千克"] }
+            : { layers: [2, 3], denominatorMin: 2, denominatorMax: 12, maxGridCells: 96, maxGridDimension: 12 },
+          policy: division ? "仅出总量÷每份量=份数的测量除法，两个正真分数使用相同单位，恰好分完且整数商2–12。proposal必须mathOperation:divide、measurementUnit:升/米/千克。factors依次总量和每份量，partLabels依次总量和每份量标签，wholeLabel为物料名。不得把它改成求部分的几分之几的乘法。不要提交答案、HTML或判分；adapt调整情境/支架，请求加难不是掌握证据。"
+            : "仅为当前分数课编写结构化参数；不提交答案、HTML或判分。调整情境或支架用adapt；请求更难不代表已经掌握。" },
         policy: "只围绕当前步骤解释。首次错误、订正和未提交草稿必须区分。不要给出本题最终答案、预告后续题、替孩子作答、改判或宣布掌握。一次只给一个思考提示。" };
       return { ...body, sha256: courseContentHash(body) };
     }, this.lock(user));
@@ -337,7 +344,7 @@ export class ReviewedMarketClassroomService {
       const view = await this.view(q, r), current = view.practice;
       if (r.version !== input.expectedVersion || this.stepId(r) !== input.stepId || input.practiceId !== (current?.id ?? null) || input.draftRevision !== (current?.draft.revision ?? null)) throw conflict();
       if (r.status !== "active" || !["practice", "transfer"].includes(this.name(r) ?? "")) throw blocked("先进入练习并继续课堂，再调整难度。");
-      if (r.course_id !== "fraction-garden" || r.course_version !== 1) throw blocked("这节课暂时没有其他难度的练习。");
+      if (!["fraction-garden", "fraction-bottles"].includes(r.course_id) || r.course_version !== 1) throw blocked("这节课暂时没有其他难度的练习。");
       if ((current ?? view).deliveries.some(d => d.status === "issued")) throw blocked("请先确认当前讲解已显示，再切换题目。");
       if (input.direction === "original" && input.proposal !== undefined) throw new PracticeProposalError([{ path: "proposal", code: "unexpected_proposal", message: "返回原题不需要新题参数。" }]);
       if (!current && input.direction === "original") {
@@ -350,7 +357,18 @@ export class ReviewedMarketClassroomService {
       if (input.direction !== "original") {
         const history = (await this.facts(q, r)).events;
         if (history.filter(e => e.kind === "practice_selected").length >= 30) throw blocked("这次课堂的加练已很多，请先休息一下。");
-        const definition = compilePractice(input.proposal, input.direction);
+        const definition = compilePractice(input.proposal, input.direction, r.content_snapshot.release.tasks[0].mathOperation === "divide" ? "divide" : "multiply");
+        if (definition.version === 3) {
+          const example = r.content_snapshot.release.teaching.example;
+          const equalRatio = (a: { numerator: number; denominator: number }, b: { numerator: number; denominator: number }) => a.numerator * b.denominator === b.numerator * a.denominator;
+          if (equalRatio(definition.task.factors[0]!, example.wholePortion) && equalRatio(definition.task.factors[1]!, example.partPortion))
+            throw new PracticeProposalError([{ path: "proposal.factors", code: "worked_example_reuse", message: "这组总量和每份量已在讲解中演示答案，请换一组新数值；只换物料、单位或等价分数写法不算未见过的新练习。" }]);
+          // Keep later static tasks unseen. Do not return their operands, labels,
+          // position or answer in a model-visible validation error.
+          const reserved = r.content_snapshot.release.tasks.some(task => reviewedStepNames.findIndex(name => name === task.id) > r.step_index
+            && equalRatio(definition.task.factors[0]!, task.wholePortion) && equalRatio(definition.task.factors[1]!, task.partPortion));
+          if (reserved) throw new PracticeProposalError([{ path: "proposal.factors", code: "reserved_lesson_example", message: "这组参数暂不适合当前加练，请换一组数学参数；只换情境或等价分数写法不能解决这个问题。" }]);
+        }
         // The prior state may already have a closure event in this transaction;
         // use the frozen public current projection for difficulty comparison.
         const originalTask = this.task(r)!;
@@ -405,7 +423,7 @@ export class ReviewedMarketClassroomService {
     const task = this.task(r)!, { taskFingerprint: fingerprint, variationFingerprint } = fractionTaskFingerprints(task);
     const history = await q.query<Event & { session_id: string }>(`SELECT e.* FROM study_classroom_events e
       JOIN study_classroom_sessions s ON s.id=e.session_id AND s.user_id=e.user_id
-      WHERE e.user_id=$1 AND s.learner_id=$2 AND (e.data->>'taskFingerprint'=$3 OR e.data->>'originalVariationFingerprint'=$4 OR e.data->>'practiceFingerprint'=$5) ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, fingerprint, variationFingerprint, practiceMathFingerprint([task.wholePortion, task.partPortion])]);
+      WHERE e.user_id=$1 AND s.learner_id=$2 AND (e.data->>'taskFingerprint'=$3 OR e.data->>'originalVariationFingerprint'=$4 OR e.data->>'practiceFingerprint'=$5) ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, fingerprint, variationFingerprint, practiceMathFingerprint([task.wholePortion, task.partPortion], "vegetable", task.mathOperation === "divide" ? "divide" : "multiply")]);
     const delivered = history.filter(e => e.kind === "help_acknowledged" || e.kind === "practice_help_acknowledged");
     const adults = [adultHelp, ...history.filter(e => e.kind === "answer_submitted" || e.kind === "practice_submitted").map(e => e.data.adultHelp ?? "unknown")];
     if (adults.includes("answer") || delivered.some(e => e.data.level === "E")) return "E";
@@ -439,7 +457,7 @@ export class ReviewedMarketClassroomService {
           if (!view.practice!.capabilities.canSubmit) throw blocked("这份答案已提交，或还有一段讲解需要查看。");
           if (practice.attempts.length >= 50) throw blocked("这道练习已尝试了很多次，请先休息一下。");
           const grade = gradePractice(practice.definition, input.answer);
-          if (!grade) throw new GenerationError("invalid_input", "请选出参照范围和运算关系；分子填写 0–999 的整数，分母填写 1–999 的整数。");
+          if (!grade) throw new GenerationError("invalid_input", practice.definition.version === 3 ? "请选择每份量和运算关系，并填写 0–999 的整数份数。" : "请选出参照范围和运算关系；分子填写 0–999 的整数，分母填写 1–999 的整数。");
           const adultHelp = input.adultHelp ?? "unknown", helpLevel = await this.practiceExposure(q, r, practice, adultHelp);
           const { graderVersion, ...publicGrade } = grade;
           await this.event(q, r, "practice_submitted", { practiceId: practice.id, attemptId: randomUUID(), draftRevision: practice.draft.revision,

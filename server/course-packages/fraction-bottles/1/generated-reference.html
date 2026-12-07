@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一共能装几瓶？</title>
+<style>
+:root{
+  --bg:#f7f6ef;--surface:#fffefa;--text:#302e28;--strong:#191919;--muted:#716d66;
+  --border:#e2dfd3;--soft:#eeece2;--primary:#242722;--primary-text:#ffffff;
+  --primary-hover:#353a31;--accent:#e9eddd;--selected:#eaf0df;--selected-border:#8b9b6d;
+  --focus:#6e7e53;--teal:#bbeef0;--pink:#f5d5ff;--lime:#bcf887;
+  --ok:#4a6b3a;--ok-bg:#eaf0df;--err:#8a3a2a;--err-bg:#fbe9e4;--info:#2a5a6b;--info-bg:#e4f0f5;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;font-size:20px;line-height:1.55}
+#experiment{max-width:min(960px,100% - 48px);margin:24px auto;padding:0 24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px 28px 32px;margin-bottom:20px}
+h1{font-size:32px;margin:0 0 12px;color:var(--strong)}
+h2{font-size:26px;margin:0 0 10px;color:var(--strong)}
+.kicker{font-size:15px;color:var(--muted);letter-spacing:.08em;margin-bottom:8px}
+.muted{color:var(--muted);font-size:18px}
+.small{font-size:16px}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:18px;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--soft)}
+.btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn-primary{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-primary:disabled{background:#b8b8b0;cursor:not-allowed}
+.btn-ghost{background:transparent}
+.btn[aria-pressed="true"]{background:var(--selected);border-color:var(--selected-border);color:var(--strong);font-weight:600}
+.btn[aria-pressed="true"]::before{content:"✓ ";color:var(--selected-border)}
+.feedback{margin-top:16px;padding:12px 16px;border-radius:12px;font-size:18px;border-left:4px solid}
+.feedback.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.feedback.no{background:var(--err-bg);color:var(--err);border-color:var(--err)}
+.feedback.info{background:var(--info-bg);color:var(--info);border-color:var(--info)}
+.figure-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.figure-box{border:2px solid var(--border);border-radius:12px;padding:10px;cursor:pointer;background:var(--surface);text-align:center;transition:border-color .15s,background .15s}
+.figure-box:hover{border-color:var(--selected-border)}
+.figure-box[aria-pressed="true"]{border-color:var(--selected-border);background:var(--selected)}
+.figure-box[aria-pressed="true"] .fig-label{color:var(--focus);font-weight:700}
+.fig-label{font-size:16px;color:var(--muted);margin-bottom:6px}
+input[type="text"]{min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-size:20px;font-family:inherit;background:var(--surface);color:var(--text);width:120px;text-align:center}
+input[type="text"]:focus{outline:3px solid var(--focus);outline-offset:1px}
+.unit{font-size:16px;color:var(--muted);margin-left:6px}
+.help-overlay{position:fixed;inset:0;background:rgba(48,46,40,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+#help-card{background:var(--surface);border-radius:20px;padding:28px;max-width:560px;width:100%;border:1px solid var(--border);max-height:90vh;overflow:auto}
+.report-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:17px}
+.report-table th,.report-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+.report-table th{background:var(--soft);font-weight:600}
+@media(max-width:640px){
+  .figure-row{grid-template-columns:1fr}
+  #experiment{margin:12px auto;padding:0 12px}
+  .card{padding:20px}
+  h1{font-size:26px}
+  h2{font-size:22px}
+}
+</style>
+</head>
+<body>
+<div id="experiment">
+  <div id="app"></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var app=document.getElementById('app');
+  var experiment=document.getElementById('experiment');
+  var helpOverlay=null;
+
+  var TASK_DEFS=[
+    {
+      id:'check',title:'先认清：一瓶装多少',kind:'choice',
+      prompt:'有 3/4 升果汁，每瓶装 1/8 升。要知道能装几瓶，哪一个量是"一瓶装的量"？',
+      options:[
+        {id:'whole',label:'3/4 升（大壶里所有的果汁）'},
+        {id:'base',label:'1/8 升（每个小瓶的容量）'},
+        {id:'outside',label:'1 升（标准的参照量）'}
+      ],
+      hints:[
+        '先找题目中描述"一瓶"的那句话。',
+        '总量是所有果汁，份数是能装出的瓶子个数。先把这两个量与每份量区分开。',
+        '想象大壶和一个小瓶：题目用哪个量说明小瓶的容量？先看量的意思，再选择。'
+      ]
+    },
+    {
+      id:'practice',title:'带图装瓶：找到每份量',kind:'figure-frac',
+      prompt:'另有 2/3 升果汁，每瓶装 1/6 升。每幅图的完整长条都是 1 升，浅色部分是全部果汁。先选出框线正确表示"一瓶装的量"的图，再填写一共能装几瓶。',
+      figures:[
+        {id:'A',label:'图A',cells:[0]},
+        {id:'B',label:'图B',cells:[0,1]},
+        {id:'C',label:'图C',cells:[0,1,2,3]}
+      ],
+      hints:[
+        '先看一瓶装多少升，再看看完整的 1 升被分成了几个等大的格。',
+        '总量和每瓶量都要放在同一个 1 升的单位条上比较。图中的框表示一瓶，不是全部果汁。',
+        '选图后，再想：总量占几格，每瓶占几格？总量里能放进几个这样的每瓶量？'
+      ]
+    },
+    {
+      id:'transfer',title:'换个情境：丝带能剪几段',kind:'formula-frac',
+      prompt:'有 3/5 米丝带，每段长 1/10 米。正好用完这条丝带，可以剪成多少段？请选择合适的算式，再填写段数。',
+      operations:[
+        {id:'add',label:'3/5 + 1/10'},
+        {id:'multiply',label:'3/5 × 1/10'},
+        {id:'divide',label:'3/5 ÷ 1/10'}
+      ],
+      hints:[
+        '这次问的是长度，还是同样长的段数？先分别找出总量和每段量。',
+        '想"总长度里包含几个每段长度"，再选择能表示这种关系的算式。',
+        '可以把两个长度都改写成分母相同的分数，用同样大小的小格比较；算完后用段数乘每段长度检查总长。'
+      ]
+    }
+  ];
+
+  function emptyDraft(kind){
+    if(kind==='choice')return{choice:null};
+    if(kind==='figure-frac')return{figure:null,numerator:'',denominator:'1'};
+    if(kind==='formula-frac')return{formula:null,numerator:'',denominator:'1'};
+    return{};
+  }
+
+  var state={
+    phase:'opening',
+    taskIndex:0,
+    teachStep:0,
+    needSupplement:false,
+    tasks:TASK_DEFS.map(function(def){
+      return{
+        id:def.id,title:def.title,kind:def.kind,
+        draft:emptyDraft(def.kind),
+        draftRevision:0,
+        validationMessage:'',
+        submissions:[],
+        assistance:[]
+      };
+    }),
+    helpPanel:{isOpen:false,displayedLevel:null}
+  };
+
+  function currentTask(){return state.tasks[state.taskIndex];}
+  function currentDef(){return TASK_DEFS[state.taskIndex];}
+
+  /* ============ GRADING ============ */
+  function gradeTask(t){
+    var d=t.draft;
+    if(t.id==='check'){return d.choice==='base';}
+    if(t.id==='practice'){
+      var n=(d.numerator||'').trim();
+      var numOk=(n==='4'||n==='4/1');
+      return d.figure==='A'&&numOk;
+    }
+    if(t.id==='transfer'){
+      var n2=(d.numerator||'').trim();
+      var numOk2=(n2==='6'||n2==='6/1');
+      return d.formula==='divide'&&numOk2;
+    }
+    return false;
+  }
+
+  function formatAnswer(t,sub){
+    if(!sub)return'—';
+    var a=sub.answer;
+    if(t.id==='check'){
+      var opt=TASK_DEFS[0].options.find(function(o){return o.id===a.choice;});
+      return opt?opt.label:'—';
+    }
+    if(t.id==='practice'){
+      return'图'+(a.figure||'—')+'，'+(a.numerator||'—')+' 瓶';
+    }
+    if(t.id==='transfer'){
+      var opMap={add:'3/5 + 1/10',multiply:'3/5 × 1/10',divide:'3/5 ÷ 1/10'};
+      return(opMap[a.formula]||'—')+' = '+(a.numerator||'—')+' 段';
+    }
+    return JSON.stringify(a);
+  }
+
+  /* ============ SUMMARIZE ============ */
+  function summarizeTask(t){
+    var subs=t.submissions;
+    var submissionCount=subs.length;
+    var firstAnswer=subs[0]?formatAnswer(t,subs[0]):null;
+    var last=subs[subs.length-1]||null;
+    var lastAnswer=last?formatAnswer(t,last):null;
+    var latestSubmittedCorrect=last?last.correct:null;
+    var totalHelpEvents=t.assistance.length;
+    var shownHintLevels=[];
+    t.assistance.forEach(function(ev){
+      if(shownHintLevels.indexOf(ev.level)===-1)shownHintLevels.push(ev.level);
+    });
+    shownHintLevels.sort(function(a,b){return a-b;});
+    var firstIndependentCorrect=subs.some(function(s,i){
+      if(!s.correct)return false;
+      if(i>0)return false;
+      return s.hintsSeenBeforeSubmit.length===0;
+    });
+
+    var outcome,parentSentence,nextRecommendation,completionReason;
+
+    if(submissionCount===0){
+      outcome='unobserved';
+      completionReason='未提交';
+      parentSentence=t.title+'：尚未提交任何答案，无法判断掌握情况。';
+      nextRecommendation='建议先完成本题再进入下一环节。';
+    }else if(!last.correct){
+      outcome='needs-practice';
+      completionReason='最近一次提交仍不正确';
+      parentSentence=t.title+'：最近一次提交（'+lastAnswer+'）仍不正确，共尝试 '+submissionCount+' 次'+(totalHelpEvents>0?'，看过 '+totalHelpEvents+' 次提示':'')+'。';
+      nextRecommendation='建议回顾讲解中的单位条，再重新尝试。';
+    }else{
+      var hadEarlierIncorrect=subs.slice(0,-1).some(function(s){return!s.correct;});
+      var hadHintsBeforeLast=last.hintsSeenBeforeSubmit.length>0;
+      if(hadEarlierIncorrect||hadHintsBeforeLast){
+        outcome='correct-after-support';
+        completionReason='在订正或提示后答对';
+        var supportNote='';
+        if(hadEarlierIncorrect&&hadHintsBeforeLast)supportNote='，经过订正并参考了提示';
+        else if(hadEarlierIncorrect)supportNote='，经过订正后答对';
+        else supportNote='，参考提示后答对';
+        parentSentence=t.title+'：最终提交正确（'+lastAnswer+'）'+supportNote+'。首次答案为'+firstAnswer+'。';
+        nextRecommendation='建议再做一道类似题目巩固，关注独立解题。';
+      }else if(submissionCount===1){
+        outcome='first-independent-correct';
+        completionReason='首次独立答对';
+        parentSentence=t.title+'：首次提交即独立答对（'+lastAnswer+'），未使用提示。';
+        nextRecommendation='可以继续下一环节。';
+      }else{
+        outcome='independent-correct-again';
+        completionReason='修改后再次独立答对';
+        parentSentence=t.title+'：在修改答案后再次独立答对（'+lastAnswer+'），共提交 '+submissionCount+' 次。首次答案为'+firstAnswer+'。';
+        nextRecommendation='可以尝试更复杂的迁移题。';
+      }
+    }
+
+    return{
+      submissionCount:submissionCount,
+      firstAnswer:firstAnswer,
+      lastAnswer:lastAnswer,
+      latestSubmittedCorrect:latestSubmittedCorrect,
+      totalHelpEvents:totalHelpEvents,
+      shownHintLevels:shownHintLevels,
+      firstIndependentCorrect:firstIndependentCorrect,
+      outcome:outcome,
+      completionReason:completionReason,
+      parentSentence:parentSentence,
+      nextRecommendation:nextRecommendation
+    };
+  }
+
+  /* ============ FEEDBACK EXTRA ============ */
+  function feedbackExtra(t){
+    var last=t.submissions[t.submissions.length-1];
+    if(!last)return'';
+    if(last.correct){
+      var okMsg='';
+      if(t.id==='check')okMsg='1/8 升正是每个小瓶的容量。';
+      else if(t.id==='practice')okMsg='图 A 框出 1 格正好是 1/6 升，总量 4 格能装 4 瓶。';
+      else okMsg='3/5 ÷ 1/10 = 6，正好剪出 6 段。';
+      return'<div class="feedback ok">✓ 回答正确。'+okMsg+'</div>';
+    }
+    var msg='<div class="feedback no">✗ 这次答案（'+formatAnswer(t,last)+'）还不正确，请再想想。';
+    if(t.id==='check')msg+=' 提醒：题目问的是"一瓶装的量"，不是全部果汁，也不是参照量。';
+    if(t.id==='practice'){
+      if(t.draft.figure!=='A')msg+=' 提醒：框出的部分要正好等于一瓶的容量，不是全部果汁。';
+      else msg+=' 提醒：数一数总量占几格、每瓶占几格，再算能装几瓶。';
+    }
+    if(t.id==='transfer'){
+      if(t.draft.formula!=='divide')msg+=' 提醒：问"总长度里包含几个每段长度"，该用哪种运算？';
+      else msg+=' 提醒：把两个分数化成分母相同的小格，再数包含几份。';
+    }
+    msg+='</div>';
+    return msg;
+  }
+
+  function canAdvanceTask(t){
+    var last=t.submissions[t.submissions.length-1];
+    if(!last)return false;
+    return last.correct&&last.draftRevision===t.draftRevision;
+  }
+
+  /* ============ SVG DIAGRAMS ============ */
+  function svgTeachUnitBar(showBottles){
+    var W=720,H=150,pad=20;
+    var barW=W-2*pad,barH=50;
+    var cellW=barW/8;
+    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="1升单位条分成8格" style="width:100%;max-width:720px;display:block;margin:12px auto;">';
+    s+='<text x="'+pad+'" y="24" font-size="18" fill="#302e28">1 升（单位"1"）</text>';
+    for(var i=0;i<8;i++){
+      var x=pad+i*cellW;
+      var fill=i<6?'#eaf0df':'#fffefa';
+      s+='<rect x="'+x+'" y="40" width="'+cellW+'" height="'+barH+'" fill="'+fill+'" stroke="#8b9b6d" stroke-width="1.5"/>';
+      s+='<text x="'+(x+cellW/2)+'" y="68" text-anchor="middle" font-size="14" fill="#302e28">1/8</text>';
+    }
+    s+='<line x1="'+pad+'" y1="100" x2="'+(pad+6*cellW)+'" y2="100" stroke="#242722" stroke-width="2"/>';
+    s+='<text x="'+(pad+3*cellW)+'" y="122" text-anchor="middle" font-size="16" fill="#242722">3/4 升（大壶里全部果汁）</text>';
+    if(showBottles){
+      for(var j=0;j<6;j++){
+        var x2=pad+j*cellW;
+        s+='<rect x="'+(x2+2)+'" y="36" width="'+(cellW-4)+'" height="'+(barH+8)+'" fill="none" stroke="#6e7e53" stroke-width="2.5" stroke-dasharray="4 3"/>';
+        s+='<text x="'+(x2+cellW/2)+'" y="145" text-anchor="middle" font-size="12" fill="#6e7e53">第'+(j+1)+'瓶</text>';
+      }
+    }
+    s+='</svg>';
+    return s;
+  }
+
+  function svgPracticeFigure(figId,totalCells,baseCells,figCells){
+    var W=240,H=120,pad=10;
+    var barW=W-2*pad,barH=40;
+    var cellW=barW/totalCells;
+    var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+figId+'：1升条分6格">';
+    s+='<text x="'+pad+'" y="16" font-size="13" fill="#716d66">1 升</text>';
+    for(var i=0;i<totalCells;i++){
+      var x=pad+i*cellW;
+      var fill=baseCells.indexOf(i)>=0?'#eaf0df':'#fffefa';
+      s+='<rect x="'+x+'" y="28" width="'+cellW+'" height="'+barH+'" fill="'+fill+'" stroke="#8b9b6d" stroke-width="1.2"/>';
+      s+='<text x="'+(x+cellW/2)+'" y="52" text-anchor="middle" font-size="12" fill="#302e28">1/6</text>';
+    }
+    for(var k=0;k<figCells.length;k++){
+      var idx=figCells[k];
+      var x3=pad+idx*cellW;
+      s+='<rect x="'+(x3+1.5)+'" y="25" width="'+(cellW-3)+'" height="'+(barH+6)+'" fill="none" stroke="#6e7e53" stroke-width="2.5"/>';
+    }
+    s+='</svg>';
+    return s;
+  }
+
+  /* ============ HINTS ============ */
+  const HINTS={
+    check:TASK_DEFS[0].hints,
+    practice:TASK_DEFS[1].hints,
+    transfer:TASK_DEFS[2].hints
+  };
+
+  /* ============ RENDER ============ */
+  function renderOpening(){
+    var h='<div class="card">';
+    h+='<div class="kicker">分数除法 · 测量意义</div>';
+    h+='<h1>一共能装几瓶？</h1>';
+    h+='<p style="font-size:22px;">欢迎来到果汁装瓶工坊！今天我们要解决一个有意思的问题：<strong>总量里包含多少个"每份量"</strong>。</p>';
+    h+='<p>例如：大壶里有 3/4 升果汁，每个小瓶能装 1/8 升，一共能装几瓶？</p>';
+    h+='<p class="muted small">别担心，我们会先分清"总量"和"每份量"，再用单位条一步步看清楚。完成大约需要 12 分钟。</p>';
+    h+='<div class="btn-row"><button class="btn btn-primary" data-action="start" data-testid="start">开始学习</button>';
+    h+='<button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束</button></div>';
+    h+='</div>';
+    return h;
+  }
+
+  function renderTeach(){
+    var h='<div class="card">';
+    h+='<div class="kicker">讲解示范</div>';
+    h+='<h2>用单位条看清楚</h2>';
+    h+='<p>有 3/4 升果汁，每瓶装 1/8 升。问：总量里包含多少个 1/8 升？</p>';
+    h+='<p class="muted small">注意：不是把 3/4 再取 1/8，而是问 3/4 升里面有几个 1/8 升。</p>';
+
+    if(state.teachStep===0){
+      h+=svgTeachUnitBar(false);
+      h+='<p>上图把 1 升平均分成 8 格，每格是 1/8 升。浅色部分是大壶里的 3/4 升，占 6 格。</p>';
+      h+='<div class="btn-row">';
+      h+='<button class="btn btn-primary" data-action="next-teach" data-testid="next">看每瓶量 →</button>';
+      h+='<button class="btn btn-ghost" data-action="toggle-supplement">补充讲解</button>';
+      h+='<button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束</button>';
+      h+='</div>';
+    }else if(state.teachStep===1){
+      h+=svgTeachUnitBar(true);
+      h+='<p>现在每 1 格（1/8 升）用虚线框出来，正好装 1 瓶。3/4 升里有 6 个这样的 1/8 升，所以能装 <strong>6 瓶</strong>。</p>';
+      h+='<p><strong>3/4 ÷ 1/8 = 6（瓶）</strong></p>';
+      h+='<p class="muted small">检验：6 × 1/8 = 6/8 = 3/4，正好用完原来的果汁。</p>';
+      h+='<div class="btn-row">';
+      h+='<button class="btn btn-ghost" data-action="prev-teach">← 回看单位条</button>';
+      h+='<button class="btn btn-ghost" data-action="toggle-supplement">补充讲解</button>';
+      h+='<button class="btn btn-primary" data-action="start-task" data-testid="next">进入练习 →</button>';
+      h+='<button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束</button>';
+      h+='</div>';
+    }
+
+    if(state.needSupplement){
+      h+='<div class="feedback info" style="margin-top:20px;">';
+      h+='<strong>补充路径：</strong>';
+      h+='<ol style="margin:8px 0 0;padding-left:20px;">';
+      h+='<li>先分清两种量：大壶里有多少是总量，每个小瓶装多少是每份量。</li>';
+      h+='<li>两种量都按同一个 1 升来画，不能把大壶和小瓶画成同样大的"1"。</li>';
+      h+='<li>再换成同样大小的小格：总量占 6 格，每份量占 1 格，问这些总量够分成几份。</li>';
+      h+='<li>求总量里包含多少个每份量，用总量 ÷ 每份量；除以小于 1 的数，份数可能大于 1，不能以"除法一定变小"判断。</li>';
+      h+='</ol></div>';
+    }
+    h+='</div>';
+    return h;
+  }
+
+  function renderCheck(t){
+    var def=TASK_DEFS[0];
+    var h='<h2>'+def.title+'</h2>';
+    h+='<p style="font-size:21px;">'+def.prompt+'</p>';
+    h+='<div class="btn-row" style="flex-direction:column;align-items:stretch;max-width:520px;">';
+    def.options.forEach(function(opt){
+      var pressed=t.draft.choice===opt.id?'true':'false';
+      h+='<button class="btn" data-action="choice" data-value="'+opt.id+'" aria-pressed="'+pressed+'" style="text-align:left;">'+opt.label+'</button>';
+    });
+    h+='</div>';
+    return h;
+  }
+
+  function renderPractice(t){
+    var def=TASK_DEFS[1];
+    var h='<h2>'+def.title+'</h2>';
+    h+='<p style="font-size:20px;">'+def.prompt+'</p>';
+    h+='<div class="figure-row">';
+    def.figures.forEach(function(fig){
+      var pressed=t.draft.figure===fig.id?'true':'false';
+      h+='<div class="figure-box" role="button" tabindex="0" data-action="figure" data-value="'+fig.id+'" aria-pressed="'+pressed+'" aria-label="'+fig.label+'">';
+      h+='<div class="fig-label">'+fig.label+'</div>';
+      h+=svgPracticeFigure(fig.label,6,[0,1,2,3],fig.cells);
+      h+='</div>';
+    });
+    h+='</div>';
+    h+='<p style="font-size:20px;margin-top:16px;">一共能装 <input type="text" data-field="numerator" value="'+(t.draft.numerator||'')+'" inputmode="numeric" aria-label="瓶数"><span class="unit">瓶</span></p>';
+    h+='<p class="muted small">提示：可以输入整数，例如 4。</p>';
+    return h;
+  }
+
+  function renderTransfer(t){
+    var def=TASK_DEFS[2];
+    var h='<h2>'+def.title+'</h2>';
+    h+='<p style="font-size:20px;">'+def.prompt+'</p>';
+    h+='<p style="font-size:19px;">选择算式：</p>';
+    h+='<div class="btn-row" style="flex-direction:column;align-items:stretch;max-width:420px;">';
+    def.operations.forEach(function(op){
+      var pressed=t.draft.formula===op.id?'true':'false';
+      h+='<button class="btn" data-action="formula" data-value="'+op.id+'" aria-pressed="'+pressed+'" style="text-align:left;">'+op.label+'</button>';
+    });
+    h+='</div>';
+    h+='<p style="font-size:20px;margin-top:16px;">可以剪成 <input type="text" data-field="numerator" value="'+(t.draft.numerator||'')+'" inputmode="numeric" aria-label="段数"><span class="unit">段</span></p>';
+    return h;
+  }
+
+  function renderTask(t){
+    var body='';
+    if(t.id==='check')body=renderCheck(t);
+    else if(t.id==='practice')body=renderPractice(t);
+    else if(t.id==='transfer')body=renderTransfer(t);
+
+    var canSubmit=true;
+    if(t.id==='check'&&t.draft.choice===null)canSubmit=false;
+    if(t.id==='practice'&&(t.draft.figure===null||(t.draft.numerator||'').trim()===''))canSubmit=false;
+    if(t.id==='transfer'&&(t.draft.formula===null||(t.draft.numerator||'').trim()===''))canSubmit=false;
+
+    var last=t.submissions[t.submissions.length-1];
+    var alreadyCorrectForThisDraft=last&&last.correct&&last.draftRevision===t.draftRevision;
+
+    var h='<div class="card" data-phase="task" data-testid="phase">';
+    h+='<div class="kicker">任务 '+(state.taskIndex+1)+' / 3</div>';
+    h+=body;
+    h+=feedbackExtra(t);
+    if(t.validationMessage){
+      h+='<div class="feedback no">'+t.validationMessage+'</div>';
+    }
+    h+='<div class="btn-row">';
+    h+='<button class="btn btn-primary" data-action="submit" data-testid="submit"'+(canSubmit&&!alreadyCorrectForThisDraft?'':' disabled')+'>提交答案</button>';
+    h+='<button class="btn btn-ghost" data-action="clear" data-testid="clear">清空本题</button>';
+    h+='<button class="btn btn-ghost" data-action="help" data-testid="help">需要帮助</button>';
+    if(alreadyCorrectForThisDraft){
+      if(state.taskIndex<2){
+        h+='<button class="btn btn-primary" data-action="next-task" data-testid="next">下一题 →</button>';
+      }else{
+        h+='<button class="btn btn-primary" data-action="finish" data-testid="finish">查看报告</button>';
+      }
+    }
+    h+='<button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束</button>';
+    h+='</div>';
+    h+='</div>';
+    return h;
+  }
+
+  function renderReport(){
+    var h='<div class="card" data-phase="report" data-testid="phase">';
+    h+='<div class="kicker">学习报告</div>';
+    h+='<h1>今天的练习情况</h1>';
+    h+='<p class="muted">下面只根据你实际提交的答案来记录，没有提交的题目会标为"未观察"。</p>';
+    h+='<div style="overflow-x:auto;"><table class="report-table">';
+    h+='<thead><tr><th>任务</th><th>情况</th><th>首次答案</th><th>最近答案</th><th>提示次数</th></tr></thead><tbody>';
+    state.tasks.forEach(function(t){
+      var s=summarizeTask(t);
+      h+='<tr data-task-id="'+t.id+'">';
+      h+='<td><strong>'+t.title+'</strong></td>';
+      h+='<td>'+s.parentSentence+'</td>';
+      h+='<td>'+(s.firstAnswer||'—')+'</td>';
+      h+='<td>'+(s.lastAnswer||'—')+'</td>';
+      h+='<td>'+s.totalHelpEvents+' 次</td>';
+      h+='</tr>';
+    });
+    h+='</tbody></table></div>';
+
+    h+='<h2 style="margin-top:24px;">整体观察</h2>';
+    var anyUnobserved=state.tasks.some(function(t){return t.submissions.length===0;});
+    var allCorrect=state.tasks.every(function(t){var s=summarize(t);return s.latestSubmittedCorrect===true;});
+    var anyNeedsPractice=state.tasks.some(function(t){var s=summarize(t);return s.outcome==='needs-practice';});
+    if(anyUnobserved){
+      h+='<p>有题目尚未提交答案，还无法判断是否掌握。建议回到课堂完成这些题目。</p>';
+    }else if(allCorrect){
+      h+='<p>三道题都给出了正确答案。课堂练习完成，但这只是今天的几次练习，<strong>不等于已经完全掌握</strong>。建议再做几道类似题目，看看能不能独立、稳定地做对。</p>';
+    }else if(anyNeedsPractice){
+      h+='<p>还有题目最近一次提交不正确，建议回顾讲解中的单位条，再重新尝试。</p>';
+    }else{
+      h+='<p>今天的练习有提交也有订正，已经看到你的努力。建议再做一两道类似的迁移题，巩固"总量 ÷ 每份量 = 份数"的思路。</p>';
+    }
+
+    h+='<h2 style="margin-top:24px;">下一步建议</h2><ul>';
+    state.tasks.forEach(function(t){
+      var s=summarize(t);
+      h+='<li><strong>'+t.title+'</strong>：'+s.nextRecommendation+'</li>';
+    });
+    h+='</ul>';
+
+    h+='<div class="btn-row"><button class="btn btn-primary" data-action="restart">重新开始</button>';
+    h+='<button class="btn btn-ghost" data-action="finish">关闭</button></div>';
+    h+='</div>';
+    return h;
+  }
+
+  function summarize(t){return summarizeTask(t);}
+
+  function ensureOverlay(){
+    if(helpOverlay)return helpOverlay;
+    helpOverlay=document.createElement('div');
+    helpOverlay.className='help-overlay';
+    helpOverlay.setAttribute('role','dialog');
+    helpOverlay.setAttribute('aria-modal','true');
+    helpOverlay.setAttribute('aria-label','分层帮助');
+    helpOverlay.innerHTML='<div id="help-card"></div>';
+    experiment.appendChild(helpOverlay);
+    app.setAttribute('inert','');
+    return helpOverlay;
+  }
+
+  function renderHelp(){
+    if(!state.helpPanel.isOpen){
+      if(helpOverlay){
+        helpOverlay.remove();
+        helpOverlay=null;
+        app.removeAttribute('inert');
+      }
+      return;
+    }
+    var ov=ensureOverlay();
+    var card=ov.querySelector('#help-card');
+    var t=currentTask();
+    var def=currentDef();
+    var hints=HINTS[t.id];
+    var level=state.helpPanel.displayedLevel||1;
+
+    var h='<h2>帮助：'+def.title+'</h2>';
+    h+='<p class="muted small">第 '+level+' 层提示（共 3 层）</p>';
+    for(var i=0;i<level;i++){
+      h+='<div class="feedback info"><strong>提示 '+(i+1)+'：</strong>'+hints[i]+'</div>';
+    }
+    h+='<div class="btn-row">';
+    if(level<3){
+      h+='<button class="btn btn-primary" data-action="help-next" data-testid="help-next">看下一条提示</button>';
+    }
+    h+='<button class="btn btn-ghost" data-action="help-back" data-testid="help-back">返回题目</button>';
+    h+='<button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束</button>';
+    h+='</div>';
+    card.innerHTML=h;
+    var firstBtn=card.querySelector('button');
+    if(firstBtn)firstBtn.focus();
+  }
+
+  function render(){
+    var html='';
+    if(state.phase==='opening')html=renderOpening();
+    else if(state.phase==='teach')html=renderTeach();
+    else if(state.phase==='task')html=renderTask(currentTask());
+    else if(state.phase==='report')html=renderReport();
+    app.innerHTML=html;
+    renderHelp();
+    publishCurrentState();
+  }
+
+  /* ============ EVENTS (single delegation) ============ */
+  function findActionTarget(el){
+    if(!el||el.nodeType!==1)return null;
+    if(el.hasAttribute('data-action'))return el;
+    return el.closest('[data-action]');
+  }
+
+  function handleInput(ev){
+    var el=ev.target;
+    if(!el||el.nodeType!==1)return;
+    if(state.phase!=='task')return;
+    var field=el.getAttribute('data-field');
+    if(!field)return;
+    var t=currentTask();
+    if(field==='numerator'){
+      if(t.draft.numerator!==el.value){
+        t.draft.numerator=el.value;
+        t.draftRevision++;
+        t.validationMessage='';
+        publishCurrentState();
+      }
+    }
+  }
+
+  experiment.addEventListener('input',handleInput);
+
+  experiment.addEventListener('click',function(ev){
+    var target=findActionTarget(ev.target);
+    if(!target)return;
+    var action=target.getAttribute('data-action');
+    var value=target.getAttribute('data-value');
+
+    if(state.helpPanel.isOpen&&action!=='help-back'&&action!=='help-next'&&action!=='finish'){
+      return;
+    }
+
+    if(action==='start'){
+      state.phase='task';
+      state.taskIndex=0;
+      render();
+      return;
+    }
+    if(action==='next-teach'){
+      state.teachStep=1;
+      render();
+      return;
+    }
+    if(action==='prev-teach'){
+      state.teachStep=0;
+      render();
+      return;
+    }
+    if(action==='toggle-supplement'){
+      state.needSupplement=!state.needSupplement;
+      render();
+      return;
+    }
+    if(action==='start-task'){
+      state.phase='task';
+      state.taskIndex=0;
+      render();
+      return;
+    }
+    if(action==='next-task'){
+      if(state.taskIndex<2){
+        state.taskIndex++;
+        render();
+      }
+      return;
+    }
+    if(action==='choice'){
+      var t=currentTask();
+      if(t.draft.choice!==value){
+        t.draft.choice=value;
+        t.draftRevision++;
+        t.validationMessage='';
+      }
+      render();
+      return;
+    }
+    if(action==='figure'){
+      var t2=currentTask();
+      if(t2.draft.figure!==value){
+        t2.draft.figure=value;
+        t2.draftRevision++;
+        t2.validationMessage='';
+      }
+      render();
+      return;
+    }
+    if(action==='formula'){
+      var t3=currentTask();
+      if(t3.draft.formula!==value){
+        t3.draft.formula=value;
+        t3.draftRevision++;
+        t3.validationMessage='';
+      }
+      render();
+      return;
+    }
+    if(action==='submit'){
+      if(target.disabled)return;
+      var t4=currentTask();
+      var lastSub=t4.submissions[t4.submissions.length-1];
+      if(lastSub&&lastSub.correct&&lastSub.draftRevision===t4.draftRevision){
+        return;
+      }
+      var hintsSeenBefore=t4.assistance.map(function(a){return a.level;});
+      var correct=gradeTask(t4);
+      var answerCopy;
+      if(t4.id==='check')answerCopy={choice:t4.draft.choice};
+      else if(t4.id==='practice')answerCopy={figure:t4.draft.figure,numerator:(t4.draft.numerator||'').trim(),denominator:'1'};
+      else answerCopy={formula:t4.draft.formula,numerator:(t4.draft.numerator||'').trim(),denominator:'1'};
+      t4.submissions.push({
+        answer:answerCopy,
+        correct:correct,
+        draftRevision:t4.draftRevision,
+        hintsSeenBeforeSubmit:hintsSeenBefore.slice(),
+        time:Date.now()
+      });
+      render();
+      return;
+    }
+    if(action==='clear'){
+      var t5=currentTask();
+      t5.draft=emptyDraft(t5.kind);
+      t5.draftRevision++;
+      t5.validationMessage='';
+      render();
+      return;
+    }
+    if(action==='help'){
+      var t6=currentTask();
+      state.helpPanel.isOpen=true;
+      state.helpPanel.displayedLevel=1;
+      t6.assistance.push({level:1,time:Date.now()});
+      render();
+      return;
+    }
+    if(action==='help-next'){
+      var t7=currentTask();
+      var cur=state.helpPanel.displayedLevel||1;
+      if(cur<3){
+        state.helpPanel.displayedLevel=cur+1;
+        t7.assistance.push({level:cur+1,time:Date.now()});
+        render();
+      }
+      return;
+    }
+    if(action==='help-back'){
+      state.helpPanel.isOpen=false;
+      state.helpPanel.displayedLevel=null;
+      render();
+      return;
+    }
+    if(action==='finish'){
+      state.phase='report';
+      render();
+      return;
+    }
+    if(action==='restart'){
+      state.phase='opening';
+      state.taskIndex=0;
+      state.teachStep=0;
+      state.needSupplement=false;
+      state.tasks=TASK_DEFS.map(function(def){
+        return{
+          id:def.id,title:def.title,kind:def.kind,
+          draft:emptyDraft(def.kind),
+          draftRevision:0,
+          validationMessage:'',
+          submissions:[],
+          assistance:[]
+        };
+      });
+      state.helpPanel={isOpen:false,displayedLevel:null};
+      render();
+      return;
+    }
+  });
+
+  document.getElementById('experiment').addEventListener('keydown',function(ev){
+    if((ev.key==='Enter'||ev.key===' ')&&ev.target&&ev.target.nodeType===1){
+      var act=ev.target.getAttribute('data-action');
+      if(!act){
+        var role=ev.target.getAttribute('role');
+        if(role==='button'&&(ev.target.classList.contains('figure-box'))){
+          ev.preventDefault();
+          ev.target.click();
+        }
+      }
+    }
+    if(ev.key==='Escape'&&state.helpPanel.isOpen){
+      state.helpPanel.isOpen=false;
+      state.helpPanel.displayedLevel=null;
+      render();
+    }
+  });
+
+  /* ============ OBSERVATION ============ */
+  function publishState(observation){
+    var root=document.getElementById('experiment');
+    if(!root)throw new Error('Missing interaction scope');
+    try{
+      var raw=JSON.stringify(observation);
+      if(typeof raw!=='string'||new TextEncoder().encode(raw).length>32768)
+        throw new Error('Invalid state publication');
+      var node=root.querySelector('script[data-maic-observation]');
+      if(!node){
+        node=document.createElement('script');
+        node.type='application/json';
+        node.setAttribute('data-maic-observation','');
+        root.appendChild(node);
+      }
+      node.textContent=raw;
+    }catch(error){
+      root.querySelectorAll('script[data-maic-observation]').forEach(function(n){n.remove();});
+      throw error;
+    }
+  }
+
+  function buildObservation(){
+    var t=currentTask();
+    var def=currentDef();
+    var draftAnswer=null;
+    if(state.phase==='task'){
+      if(t.id==='check')draftAnswer=t.draft.choice;
+      else if(t.id==='practice')draftAnswer={figure:t.draft.figure,numerator:t.draft.numerator};
+      else draftAnswer={formula:t.draft.formula,numerator:t.draft.numerator};
+    }
+    var last=t?t.submissions[t.submissions.length-1]:null;
+    var canAdvance=last?last.correct&&last.draftRevision===t.draftRevision:false;
+
+    var assistanceByTask={};
+    state.tasks.forEach(function(tk){
+      var shown=[];
+      tk.assistance.forEach(function(a){if(shown.indexOf(a.level)===-1)shown.push(a.level);});
+      shown.sort(function(a,b){return a-b;});
+      var incorrectFeedbackCount=tk.submissions.filter(function(s){return!s.correct;}).length;
+      assistanceByTask[tk.id]={
+        totalHintViews:tk.assistance.length,
+        shownHintLevels:shown,
+        incorrectFeedbackCount:incorrectFeedbackCount
+      };
+    });
+
+    var reportByTask={};
+    state.tasks.forEach(function(tk){
+      reportByTask[tk.id]=summarizeTask(tk);
+    });
+
+    var submissionsCopy=state.tasks.map(function(tk){
+      return{
+        taskId:tk.id,
+        attempts:tk.submissions.map(function(s,i){
+          return{
+            attemptNumber:i+1,
+            answer:s.answer,
+            correct:s.correct,
+            draftRevision:s.draftRevision,
+            assistanceSeenBeforeSubmit:s.hintsSeenBeforeSubmit.slice(),
+            hintsSeenBeforeSubmit:s.hintsSeenBeforeSubmit.slice(),
+            submittedAt:s.time
+          };
+        })
+      };
+    });
+
+    var summaryText='';
+    if(state.phase==='opening')summaryText='开场页，等待开始。';
+    else if(state.phase==='teach')summaryText='讲解示范中，步骤 '+(state.teachStep+1)+'。';
+    else if(state.phase==='task'){
+      var s=reportByTask[t.id];
+      summaryText='当前任务：'+t.title+'。'+s.parentSentence;
+    }else if(state.phase==='report'){
+      summaryText='学习报告已生成。';
+    }
+
+    return{
+      summary:summaryText,
+      state:{
+        phase:state.phase,
+        currentTask:state.phase==='task'?{
+          taskId:t.id,
+          phase:state.phase,
+          draftAnswer:draftAnswer,
+          draftRevision:t.draftRevision,
+          firstPoint:null,
+          canAdvance:canAdvance
+        }:null,
+        assistanceByTask:assistanceByTask,
+        helpPanel:{
+          isOpen:state.helpPanel.isOpen,
+          displayedLevel:state.helpPanel.displayedLevel
+        },
+        submissions:submissionsCopy,
+        reportByTask:reportByTask
+      }
+    };
+  }
+
+  function publishCurrentState(){
+    publishState(buildObservation());
+  }
+
+  /* ============ INIT ============ */
+  render();
+})();
+</script>
+</body>
+</html>

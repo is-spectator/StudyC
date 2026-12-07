@@ -10,6 +10,11 @@ const releases: readonly ReviewedReleasePin[] = Object.freeze([Object.freeze({
   courseId: "fraction-garden", releaseId: "fraction-garden-v1", version: 1,
   contentSha256: "d36ec6351a9f75c50dc0252a3c698a481e18245f28dccaf5af9dc132d345e488",
   packageDirectory: "fraction-garden/1",
+}), Object.freeze({
+  kind: "reviewed_market_course" as const,
+  courseId: "fraction-bottles", releaseId: "fraction-bottles-v1", version: 1,
+  contentSha256: "13c367f9f45566e81bebe8ac831392da1bea635440ed126c654b3e36fb590487",
+  packageDirectory: "fraction-bottles/1",
 })]);
 // Resolves identically from src/market-courses and dist/market-courses.
 const packageRoot = fileURLToPath(new URL("../../course-packages/", import.meta.url));

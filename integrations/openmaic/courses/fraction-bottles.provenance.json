@@ -1,0 +1,83 @@
+{
+  "engine": "OpenMAIC",
+  "mode": "actual_local_generation_then_editorial_review",
+  "generationRunId": "run-FlYMc7X0CQRz5308",
+  "generatedStageId": "stage-KVxsgaTT5h2y",
+  "generatedSceneIds": [
+    "xeKZ01n128en-Uv6iiasq"
+  ],
+  "generatedOn": "2026-12-07",
+  "generationService": "http://127.0.0.1:3310",
+  "modelSettings": "existing server configuration; no request provider/model override",
+  "source": {
+    "file": "fraction-bottles.generated-stage.json",
+    "sha256": "911eb66d1811815681ad6cac6ccefc62759e93c77d7e1e468fe00a7e1c204534",
+    "includes": "unmodified full generated stage, interactive HTML and reviewed input outline"
+  },
+  "generationRequest": {
+    "file": "fraction-bottles.generation-request.json",
+    "sha256": "8f0cbfec56db5dff6cc45ad4690226c16ca9472e73f74624629db8d7c6669279"
+  },
+  "reviewedStage": {
+    "file": "fraction-bottles.stage.json",
+    "sha256": "efb631045c74dbba1e1fd492d92ad50a43b91437df5ce6715ffe22af2cf17c08"
+  },
+  "assets": [
+    {
+      "path": "generated-reference.html",
+      "role": "generated_reference",
+      "sha256": "4cf1a8810c182ca9b9f20b0f33926b315681ac7507e394615e5c9f2f5a9d6a57",
+      "bytes": 36827
+    },
+    {
+      "path": "reviewed-reference.html",
+      "role": "reviewed_reference",
+      "sha256": "c74d7fa59011a074d551a40e05cc126b90e9914a1eeae2bf41d4fad0119381d9",
+      "bytes": 37327
+    },
+    {
+      "path": "OPENMAIC-LICENSE.txt",
+      "role": "license",
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+      "bytes": 1065
+    }
+  ],
+  "editedAfterGeneration": true,
+  "editorialChanges": [
+    "Preserved actual second-generation native HTML layout, palette, unit-strip SVG, two teaching panels and three tasks.",
+    "Removed practice input example 4 and diagnostic option explanations that disclosed the answer.",
+    "Rendered each option as one contiguous outline for one bottle capacity; preserved same 1 L unit and all original fractional operands.",
+    "Kept a single integer bottle/segment input, escaped restored values, used semantic buttons and repaired independent diagnostic-to-teaching progression.",
+    "Reordered existing JavaScript functions/markers and canonicalized option/formula values for the authenticated StudyC controller; local grading, hints, events and report are removed by the runtime adapter.",
+    "The StudyC runtime owns saved evidence, dynamic AI practice, help acknowledgements and the parent report.",
+    "Retained only the original safe introductory speech; reviewed native stage uses the existing default teacher rather than the generated four-agent cohort."
+  ],
+  "sourceReference": {
+    "title": "北京版义务教育教科书·数学六年级上册，第3单元分数除法",
+    "url": "https://github.com/TapXWorld/ChinaTextbook/blob/master/小学/数学/北京版/义务教育教科书·数学六年级上册.pdf",
+    "printedPages": [
+      18,
+      19
+    ],
+    "pdfPages": [
+      23,
+      24
+    ],
+    "usage": "original_lesson_with_source_reference"
+  },
+  "sourceNote": "Original juice-bottling and ribbon-cutting scenarios. Textbook pages describe fraction division and multiplication checks; no copied textbook example or page image is distributed.",
+  "rejectedRun": {
+    "generationRunId": "run-85OvyBgT_ywQkYbk",
+    "stageId": "stage-QDM--D4IRGO8",
+    "reason": "Missing requested diagnostic/figure-choice tasks; hints disclosed answers; wrong color profile. Not used as release source.",
+    "archivedLocally": "/tmp/studyc-division-generation/rejected-first"
+  },
+  "generationRetries": {
+    "acceptedRun": "Server automatically retried scene generation after a connection-closed error and a StepRefusal; the third internal attempt completed.",
+    "requestResubmission": false
+  },
+  "validation": {
+    "nativeBridge": "Real iframe integration passed diagnostic, two teaching panels, wrong figure rejection, integer answer, hint acknowledgement, dynamic canvas replacement/return/restore, transfer and report; no JS errors.",
+    "assetBoundary": "Original generated HTML is separately archived and unchanged. Reviewed release is explicitly a derivative."
+  }
+}

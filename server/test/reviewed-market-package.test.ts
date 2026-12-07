@@ -31,8 +31,9 @@ describe("MKT-001 reviewed release boundary", () => {
   it("projects only market metadata, compatible with the browser fixture, without a pretend apply capability", async () => {
     const courses = await listReviewedMarketCourses();
     const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
-    expect(courses).toEqual([fixture]);
-    expect(courses[0]).toMatchObject({ level: "六年级上册", coverKind: "fraction_area", availability: "integration_pending" });
+    expect(courses.find(c => c.id === "fraction-garden")).toEqual(fixture);
+    expect(courses.find(c => c.id === "fraction-garden")).toMatchObject({ level: "六年级上册", coverKind: "fraction_area", availability: "integration_pending" });
+    expect(courses.find(c => c.id === "fraction-bottles")).toMatchObject({ level: "六年级上册", coverKind: "fraction_bottles", availability: "integration_pending" });
     const summary = JSON.stringify(courses);
     for (const privateKey of ["tasks", "hints", "assets", "packageDirectory", "selectedCells", "generationRunId", "learnerId", "materialId"])
       expect(summary).not.toContain(`"${privateKey}"`);

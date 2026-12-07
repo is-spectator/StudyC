@@ -2,6 +2,7 @@ import { z } from "zod";
 import { courseContentHash } from "../teaching/segment-course-template.js";
 
 export const PRACTICE_GRADER_VERSION = "reviewed-nested-fraction.v1" as const;
+export const DIVISION_PRACTICE_GRADER_VERSION = "reviewed-division-fraction.v1" as const;
 const textNumber = z.string().max(16).refine(s => !/[\u0000-\u001f\u007f-\u009f]/.test(s));
 export const practiceDraftSchema = z.object({ kind: z.literal("nested_fraction"),
   referenceId: z.enum(["whole", "vegetable", "tomato"]).nullable(),
@@ -32,7 +33,14 @@ const dynamicDefinitionSchema = legacyDefinitionSchema.extend({ version: z.liter
   task: publicTaskSchema.extend({ wholeLabel: z.string(), answerPrompt: z.string(),
     presentation: z.object({ mode: z.enum(["guided", "standard"]), focus: z.enum(["reference", "calculation", "transfer"]) }).strict() }),
 });
-export const practiceDefinitionSchema = z.discriminatedUnion("version", [legacyDefinitionSchema, dynamicDefinitionSchema]);
+export const divisionPracticeProposalSchema = practiceProposalSchema.extend({ mathOperation: z.literal("divide"),
+  measurementUnit: z.enum(["升", "米", "千克"]), partLabels: z.array(label).length(2), factors: practiceProposalSchema.shape.factors.length(2) }).strict();
+const divisionDefinitionSchema = dynamicDefinitionSchema.extend({ version: z.literal(3), graderVersion: z.literal(DIVISION_PRACTICE_GRADER_VERSION),
+  expectedReference: z.literal("vegetable"), proposal: divisionPracticeProposalSchema,
+  task: dynamicDefinitionSchema.shape.task.extend({ mathOperation: z.literal("divide"), measurementUnit: z.enum(["升", "米", "千克"]), groupLabel: z.enum(["瓶", "段", "袋"]),
+    factors: publicTaskSchema.shape.factors.length(2) }).strict(),
+});
+export const practiceDefinitionSchema = z.discriminatedUnion("version", [legacyDefinitionSchema, dynamicDefinitionSchema, divisionDefinitionSchema]);
 export type PracticeDefinition = z.infer<typeof practiceDefinitionSchema>;
 
 export type PracticeProposalIssue = { path: string; code: string; message: string };
@@ -68,7 +76,8 @@ function validateProposalLabels(proposal: PracticeProposal) {
   if (issues.length) throw new PracticeProposalError(issues);
 }
 /** Model supplies parameters only. The server compiles all display and grading content. */
-export function compilePractice(raw: unknown, direction: "harder" | "easier" | "adapt"): PracticeDefinition {
+export function compilePractice(raw: unknown, direction: "harder" | "easier" | "adapt", operation: "multiply" | "divide" = "multiply"): PracticeDefinition {
+  if (operation === "divide") return compileDivisionPractice(raw, direction);
   const parsed = practiceProposalSchema.safeParse(raw);
   if (!parsed.success) throw new PracticeProposalError(parsed.error.issues.map(i => ({ path: ["proposal", ...i.path].join("."), code: "invalid_field", message: i.message })));
   const proposal = parsed.data;
@@ -106,13 +115,55 @@ export function compilePractice(raw: unknown, direction: "harder" | "easier" | "
   });
 }
 
+/** Measurement division keeps total and group size on the same unit scale. */
+function compileDivisionPractice(raw: unknown, direction: "harder" | "easier" | "adapt"): PracticeDefinition {
+  const parsed = divisionPracticeProposalSchema.safeParse(raw);
+  if (!parsed.success) throw new PracticeProposalError(parsed.error.issues.map(i => ({ path: ["proposal", ...i.path].join("."), code: "invalid_field", message: i.message })));
+  const proposal = parsed.data, factors = proposal.factors.map(reduced), total = factors[0]!, unit = factors[1]!;
+  validateProposalLabels(proposal);
+  if (new Set([proposal.wholeLabel, ...proposal.partLabels]).size !== 3) invalid("proposal.partLabels", "distinct_labels", "物料、总量和每份量标签须不同。");
+  if (factors.some(f => f.numerator >= f.denominator)) invalid("proposal.factors", "proper_fraction", "总量和每份量都必须为正真分数。");
+  const n = total.numerator * unit.denominator, d = total.denominator * unit.numerator;
+  if (n % d !== 0 || n / d < 2 || n / d > 12) invalid("proposal.factors", "whole_groups", "本课只生成恰好分完的题目：总量÷每份量必须是2–12的整数，不含剩余或不足一份的歧义。");
+  const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
+  const columns = total.denominator * unit.denominator / gcd(total.denominator, unit.denominator);
+  if (columns > 12) invalid("proposal.factors", "unit_scale", "总量与每份量的最小公分母不能超过12，确保图中单位刻度清楚。");
+  const groupLabel = ({ "升": "瓶", "米": "段", "千克": "袋" } as const)[proposal.measurementUnit];
+  const explicitGroup = proposal.partLabels[1]!.match(/每([瓶段袋])/u)?.[1];
+  if (explicitGroup && explicitGroup !== groupLabel)
+    invalid("proposal.partLabels.1", "group_unit_mismatch", `当前单位为${proposal.measurementUnit}，每份标签应与“每${groupLabel}”一致，不能混用每瓶、每段或每袋。`);
+  // Reject explicit category mistakes while leaving unusual but coherent
+  // quantities to editorial/model review; this is not a semantic proof.
+  if (proposal.measurementUnit === "米" && /(?:果汁|牛奶|饮料|清水|糖水|矿泉水|食用油|汽油|液体|面粉|大米|食盐)$/u.test(proposal.wholeLabel)
+    || proposal.measurementUnit === "升" && /(?:丝带|彩带|绳子|绳|铁丝|布条|线段)$/u.test(proposal.wholeLabel))
+    invalid("proposal.wholeLabel", "material_unit_mismatch", "物料与计量单位不一致：液体容量用升，丝带等长度用米；请同步修正物料和总量、每份量标签。");
+  const ratio = (f: { numerator: number; denominator: number }) => `${f.numerator}/${f.denominator}`;
+  const answerPrompt = `这些${proposal.wholeLabel}恰好可以分成多少${groupLabel}？`;
+  const variantId = `dynamic-division-${courseContentHash({ mathOperation: "divide", measurementUnit: proposal.measurementUnit,
+    wholeLabel: proposal.wholeLabel, partLabels: proposal.partLabels, factors, focus: proposal.focus, support: proposal.support }).slice(0, 20)}`;
+  return divisionDefinitionSchema.parse({ version: 3, variantId, graderVersion: DIVISION_PRACTICE_GRADER_VERSION, direction,
+    proposal: { ...proposal, factors }, expectedReference: "vegetable",
+    task: { id: variantId, kind: "nested_fraction", mathOperation: "divide", measurementUnit: proposal.measurementUnit, groupLabel,
+      wholeLabel: proposal.wholeLabel, answerPrompt, presentation: { mode: proposal.support, focus: proposal.focus }, title: answerPrompt,
+      prompt: `共有 ${ratio(total)} ${proposal.measurementUnit}${proposal.wholeLabel}，每${groupLabel} ${ratio(unit)} ${proposal.measurementUnit}。${answerPrompt}`,
+      factors: factors.map((f, i) => ({ ...f, label: `${proposal.partLabels[i]}（${proposal.measurementUnit}）` })),
+      referencePrompt: "用哪个量作为一份，来测量能分成多少份？",
+      referenceOptions: [{ id: "whole", label: `总量：${ratio(total)}${proposal.measurementUnit}` }, { id: "vegetable", label: `每${groupLabel}量：${ratio(unit)}${proposal.measurementUnit}` }, { id: "tomato", label: `还不知道的${groupLabel}数` }],
+      operations: ["multiply", "add", "divide"], diagram: { rows: 1, columns, layers: [
+        { id: "total", label: `总量 ${ratio(total)}${proposal.measurementUnit}`, cells: Array.from({ length: columns / total.denominator * total.numerator }, (_, i) => i) },
+        { id: "unit", label: `每${groupLabel} ${ratio(unit)}${proposal.measurementUnit}`, cells: Array.from({ length: columns / unit.denominator * unit.numerator }, (_, i) => i) },
+      ] } },
+    hints: ["先区分已经知道的总量、每份量，以及还不知道的份数。", "两条图使用相同的单位刻度。看清一份有多大，再想总量里包含多少个这样的份。", "可以把总量和每份量都换成相同小单位，再比较；最后用每份量乘份数检验能否还原总量。"],
+  });
+}
+
 export function practiceDifficulty(factors: { numerator: number; denominator: number }[], support: "guided" | "standard") {
   const normalized = factors.map(reduced);
   const denominatorBurden = normalized.reduce((n, f) => n + f.denominator + (f.numerator > 1 ? 1 : 0), 0);
   return { layers: factors.length, denominatorBurden, support, score: factors.length * 100 + denominatorBurden * 2 + (support === "standard" ? 1 : 0) };
 }
 export function validatePracticeChange(next: PracticeDefinition, previous: { factors: { numerator: number; denominator: number }[]; support: "guided" | "standard"; task?: unknown }, direction: "harder" | "easier" | "adapt") {
-  const support = next.version === 2 ? next.proposal.support : "standard";
+  const support = next.version !== 1 ? next.proposal.support : "standard";
   const before = practiceDifficulty(previous.factors, previous.support), after = practiceDifficulty(next.task.factors, support);
   if (direction === "harder" && after.score <= before.score || direction === "easier" && after.score >= before.score)
     invalid("proposal.factors", "difficulty_mismatch", `本次需${direction === "harder" ? "增加" : "降低"}题目负担。当前层数=${before.layers}、分母负担=${before.denominatorBurden}、支持=${before.support}；可调整层数、分母或guided支持，不要仅改情境或分数写法。`);
@@ -145,26 +196,31 @@ export function reviewedPractice(direction: "easier" | "harder"): PracticeDefini
 
 export const practiceSource = (definition: PracticeDefinition) => ({ variantId: definition.variantId, version: definition.version,
   contentSha256: courseContentHash(definition), graderVersion: definition.graderVersion });
-export const practiceMathFingerprint = (factors: { numerator: number; denominator: number }[], reference = factors.length === 3 ? "tomato" : "vegetable") => courseContentHash({ domain: PRACTICE_GRADER_VERSION,
+export const practiceMathFingerprint = (factors: { numerator: number; denominator: number }[], reference = factors.length === 3 ? "tomato" : "vegetable", operation: "multiply" | "divide" = "multiply") => courseContentHash({ domain: operation === "divide" ? DIVISION_PRACTICE_GRADER_VERSION : PRACTICE_GRADER_VERSION,
   factors: factors.map(f => { const value = reduced(f); return [value.numerator, value.denominator]; }), reference });
-export const practiceFingerprint = (definition: PracticeDefinition) => practiceMathFingerprint(definition.task.factors, definition.expectedReference);
+export const practiceFingerprint = (definition: PracticeDefinition) => practiceMathFingerprint(definition.task.factors, definition.expectedReference, definition.version === 3 ? "divide" : "multiply");
 /** Match the original course's semantic math identity without merging its records. */
 export function practiceOriginalVariationFingerprint(definition: PracticeDefinition): string | null {
   if (definition.task.factors.length !== 2) return null;
   const factors = definition.task.factors.map(f => { const value = reduced(f); return [value.numerator, value.denominator]; });
-  return courseContentHash({ domain: "fraction_of_fraction.v1", operation: "part_of_part", wholePortion: factors[0], partPortion: factors[1] });
+  return courseContentHash({ domain: definition.version === 3 ? "fraction_measurement_division.v1" : "fraction_of_fraction.v1",
+    operation: definition.version === 3 ? "total_divided_by_unit" : "part_of_part", wholePortion: factors[0], partPortion: factors[1] });
 }
-export type PracticeGrade = { status: "correct" | "incorrect"; checks: { reference: "correct" | "incorrect"; representation: "correct" | "incorrect"; value: "correct" | "incorrect" }; feedback: string; graderVersion: typeof PRACTICE_GRADER_VERSION };
+export type PracticeGrade = { status: "correct" | "incorrect"; checks: { reference: "correct" | "incorrect"; representation: "correct" | "incorrect"; value: "correct" | "incorrect" }; feedback: string; graderVersion: typeof PRACTICE_GRADER_VERSION | typeof DIVISION_PRACTICE_GRADER_VERSION };
 export function gradePractice(definition: PracticeDefinition, answer: PracticeDraft): PracticeGrade | null {
   if (!answer.referenceId || !answer.operation || !definition.task.referenceOptions.some(o => o.id === answer.referenceId)
-    || !/^(0|[1-9]\d{0,2})$/.test(answer.numerator) || !/^[1-9]\d{0,2}$/.test(answer.denominator)) return null;
-  const n = definition.task.factors.reduce((a, f) => a * f.numerator, 1), d = definition.task.factors.reduce((a, f) => a * f.denominator, 1);
+    || !/^(0|[1-9]\d{0,2})$/.test(answer.numerator) || !/^[1-9]\d{0,2}$/.test(answer.denominator)
+    || definition.version === 3 && answer.denominator !== "1") return null;
+  const dividing = definition.version === 3, factors = definition.task.factors;
+  const n = dividing ? factors[0]!.numerator * factors[1]!.denominator : factors.reduce((a, f) => a * f.numerator, 1);
+  const d = dividing ? factors[0]!.denominator * factors[1]!.numerator : factors.reduce((a, f) => a * f.denominator, 1);
   const checks = { reference: answer.referenceId === definition.expectedReference ? "correct" : "incorrect",
-    representation: answer.operation === "multiply" ? "correct" : "incorrect",
+    representation: answer.operation === (dividing ? "divide" : "multiply") ? "correct" : "incorrect",
     value: Number(answer.numerator) * d === Number(answer.denominator) * n ? "correct" : "incorrect" } as PracticeGrade["checks"];
   const correct = Object.values(checks).every(v => v === "correct");
-  return { status: correct ? "correct" : "incorrect", checks, graderVersion: PRACTICE_GRADER_VERSION,
-    feedback: correct ? "答对了，你把各层范围联系起来了。可以回到原题继续。" : "再想一想：每个分数对应哪一部分？最后求的部分占最初整体的多少？" };
+  return { status: correct ? "correct" : "incorrect", checks, graderVersion: definition.graderVersion,
+    feedback: dividing ? correct ? "这次提交符合总量、每份量与份数的关系。可以回到原题继续。" : "再检查：用什么量作为一份？总量里包含多少个这样的一份？"
+      : correct ? "答对了，你把各层范围联系起来了。可以回到原题继续。" : "再想一想：每个分数对应哪一部分？最后求的部分占最初整体的多少？" };
 }
 
 export type PracticeEvent = { step_id: string; kind: string; data: Record<string, unknown>; created_at: Date | string };
