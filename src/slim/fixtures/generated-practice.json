@@ -1,0 +1,117 @@
+{
+  "id": "c7468129-0cc5-4d13-9aac-808c59cb6334",
+  "sourceStepId": "fraction-garden:practice",
+  "source": {
+    "variantId": "dynamic-fraction-1059c7400d2e96f51828",
+    "version": 2,
+    "contentSha256": "131463d2faac609655793bef44c88fc96b790c4879601a85b155d56b23ac30ce",
+    "graderVersion": "reviewed-nested-fraction.v1"
+  },
+  "direction": "adapt",
+  "task": {
+    "id": "dynamic-fraction-1059c7400d2e96f51828",
+    "kind": "nested_fraction",
+    "title": "星星部分占整张彩纸的几分之几？",
+    "prompt": "蓝色部分占整张彩纸的 3/5；贴纸部分占蓝色部分的 1/2；星星部分占贴纸部分的 2/3。星星部分占整张彩纸的几分之几？",
+    "factors": [
+      {
+        "numerator": 3,
+        "denominator": 5,
+        "label": "蓝色部分占整张彩纸"
+      },
+      {
+        "numerator": 1,
+        "denominator": 2,
+        "label": "贴纸部分占蓝色部分"
+      },
+      {
+        "numerator": 2,
+        "denominator": 3,
+        "label": "星星部分占贴纸部分"
+      }
+    ],
+    "referencePrompt": "最后的 2/3，是把哪一部分平均分成 3 份？",
+    "referenceOptions": [
+      {
+        "id": "whole",
+        "label": "整张彩纸"
+      },
+      {
+        "id": "vegetable",
+        "label": "蓝色部分"
+      },
+      {
+        "id": "tomato",
+        "label": "贴纸部分"
+      }
+    ],
+    "operations": [
+      "multiply",
+      "add",
+      "divide"
+    ],
+    "diagram": {
+      "rows": 5,
+      "columns": 6,
+      "layers": [
+        {
+          "id": "vegetable",
+          "label": "蓝色部分",
+          "cells": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "tomato",
+          "label": "贴纸部分",
+          "cells": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    "wholeLabel": "整张彩纸",
+    "answerPrompt": "星星部分占整张彩纸的几分之几？",
+    "presentation": {
+      "mode": "guided",
+      "focus": "reference"
+    }
+  },
+  "draft": {
+    "revision": 0,
+    "answer": null
+  },
+  "attempts": [],
+  "deliveries": [],
+  "capabilities": {
+    "canSaveDraft": true,
+    "canSubmit": false,
+    "canRequestHelp": true,
+    "canClose": true
+  }
+}

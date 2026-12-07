@@ -1,2 +1,4 @@
 * text=auto
 *.csv text eol=crlf
+# Unified diffs require a single space on blank context lines.
+integrations/openmaic/patches/*.patch whitespace=-blank-at-eol

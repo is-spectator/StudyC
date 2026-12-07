@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一半的菜地，究竟占多少？</title>
+<style>
+:root{
+  --lime:#bcf887;--pink:#f5d5ff;--soft:#eeece2;--teal:#bbeef0;
+  --text:#302e28;--focus:#6e7e53;--accent:#e9eddd;--border:#e2dfd3;
+  --primary:#242722;--surface:#fffefa;--selected:#eaf0df;
+  --muted:#716d66;--bg:#f7f6ef;--strong:#191919;--ptext:#ffffff;
+  --phover:#353a31;--sborder:#8b9b6d;--soutline:#6e7e53;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;font-size:20px;line-height:1.55}
+#experiment{max-width:min(960px,100% - 48px);margin:24px auto;padding:8px;position:relative}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;
+  padding:28px 32px;margin-bottom:18px;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+h1{font-size:34px;line-height:1.25;margin:0 0 10px;color:var(--strong);font-weight:700}
+h2{font-size:26px;line-height:1.3;margin:0 0 14px;color:var(--strong);font-weight:700}
+h3{font-size:22px;margin:0 0 10px;color:var(--strong)}
+p{margin:0 0 12px;font-size:20px}
+.muted{color:var(--muted);font-size:16px}
+.small{font-size:15px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;padding:10px 22px;border-radius:14px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);font-size:18px;font-weight:600;
+  cursor:pointer;transition:background .15s,border-color .15s,transform .05s;
+  font-family:inherit}
+.btn:hover{background:var(--accent)}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--primary);color:var(--ptext);border-color:var(--primary)}
+.btn-primary:hover{background:var(--phover)}
+.btn-primary[disabled]{opacity:.45;cursor:not-allowed}
+.btn-ghost{background:transparent}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.choice{display:block;width:100%;text-align:left;min-height:52px;padding:14px 18px;
+  border:2px solid var(--border);border-radius:14px;background:var(--surface);
+  font-size:19px;font-weight:500;cursor:pointer;margin-bottom:10px;font-family:inherit;color:var(--text)}
+.choice:hover{border-color:var(--sborder);background:var(--accent)}
+.choice[aria-pressed="true"]{border-color:var(--soutline);background:var(--selected);
+  box-shadow:inset 0 0 0 1px var(--soutline)}
+.figure-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
+.figure-btn{border:2px solid var(--border);border-radius:14px;background:var(--surface);
+  padding:10px;cursor:pointer;font-family:inherit;color:var(--text);min-height:44px}
+.figure-btn:hover{border-color:var(--sborder)}
+.figure-btn[aria-pressed="true"]{border-color:var(--soutline);background:var(--selected);
+  box-shadow:inset 0 0 0 1px var(--soutline)}
+.figure-btn svg{display:block;width:100%;height:auto}
+.figure-label{text-align:center;font-weight:700;margin-top:6px;font-size:18px}
+.frac-input{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0 10px}
+.frac-input input{width:72px;height:44px;text-align:center;font-size:22px;
+  border:2px solid var(--border);border-radius:10px;background:var(--surface);
+  font-family:inherit;color:var(--text)}
+.frac-input input:focus{outline:none;border-color:var(--soutline)}
+.frac-bar{width:60px;height:3px;background:var(--text);border-radius:2px}
+.frac-wrap{display:inline-flex;align-items:center;gap:6px;margin:10px 0;font-size:22px}
+.feedback{padding:14px 18px;border-radius:12px;margin-top:14px;font-size:18px}
+.feedback.ok{background:var(--selected);border:1px solid var(--sborder);color:var(--strong)}
+.feedback.no{background:#fff1e6;border:1px solid #e9b78a;color:#6b3a12}
+.feedback.info{background:var(--accent);border:1px solid var(--border);color:var(--text)}
+svg text{font-family:Inter,"PingFang SC",sans-serif;fill:var(--text)}
+.overlay{position:fixed;inset:0;background:rgba(36,39,34,.55);display:flex;
+  align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay[hidden]{display:none}
+.overlay-card{background:var(--surface);border-radius:20px;padding:26px 28px;
+  max-width:640px;width:100%;max-height:90vh;overflow:auto;border:1px solid var(--border)}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+  background:var(--selected);border:1px solid var(--sborder);font-size:16px}
+.chip button{background:transparent;border:0;cursor:pointer;font-size:16px;color:var(--focus);
+  font-weight:700;padding:0 4px;font-family:inherit}
+.report-card{border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:12px;background:var(--surface)}
+.report-card h3{margin-bottom:6px}
+.report-meta{font-size:15px;color:var(--muted);margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--accent);font-weight:700}
+.scroll-wrap{overflow-x:auto}
+.kicker{font-size:15px;color:var(--focus);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:15px;margin-top:10px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.swatch{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--border);vertical-align:middle}
+@media (max-width:600px){
+  h1{font-size:28px}h2{font-size:22px}p,.choice{font-size:18px}
+  .card{padding:20px 18px}
+  .figure-row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="experiment">
+<div id="app"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============ STATE ============ */
+const TASK_DEFS = [
+  {id:'check', title:'起点检查：认清参照范围', kind:'choice',
+   options:['整块地','蔬菜地','没有种菜的部分']},
+  {id:'practice', title:'带图练习：图形与分数', kind:'figure-frac'},
+  {id:'transfer', title:'换题应用：花圃里的蓝花', kind:'formula-frac'}
+];
+
+const state = {
+  phase:'opening',
+  teachStep:0,
+  needSupplement:false,
+  taskIndex:0,
+  tasks: TASK_DEFS.map(d => ({
+    id:d.id, title:d.title, kind:d.kind,
+    options:d.options||null,
+    draft: emptyDraft(d.kind),
+    draftRevision:0,
+    firstPoint:null,
+    submissions:[],
+    assistance:[]
+  })),
+  helpPanel:{isOpen:false, displayedLevel:null}
+};
+
+function emptyDraft(kind){
+  if(kind==='choice') return {choice:null};
+  if(kind==='figure-frac') return {figure:null, numerator:'', denominator:''};
+  if(kind==='formula-frac') return {formula:null, numerator:'', denominator:''};
+  return {};
+}
+
+/* ============ HELPERS ============ */
+function currentTask(){ return state.tasks[state.taskIndex]; }
+function taskDef(t){ return TASK_DEFS.find(d=>d.id===t.id); }
+
+function escapeAttribute(value){
+  return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function isPositiveInt(s){
+  if(typeof s!=='string') return false;
+  if(!/^[0-9]+$/.test(s)) return false;
+  if(s.length>3) return false;
+  const n = Number(s);
+  return Number.isInteger(n) && n>0;
+}
+function fracEqual(n1,d1,n2,d2){
+  return n1*d2 === n2*d1;
+}
+function normalizeFrac(n,d){
+  const g = (a,b)=>b?g(b,a%b):a;
+  const gg = g(Math.abs(n),Math.abs(d));
+  return (n/gg)+'/'+(d/gg);
+}
+
+function gradeTask(t){
+  const d = t.draft;
+  if(t.id==='check'){
+    if(!d.choice) return {valid:false};
+    return {valid:true, correct: d.choice==='蔬菜地'};
+  }
+  if(t.id==='practice'){
+    if(!d.figure || !isPositiveInt(d.numerator) || !isPositiveInt(d.denominator))
+      return {valid:false};
+    const n=Number(d.numerator), dn=Number(d.denominator);
+    if(dn===0 || n>dn) return {valid:false, reason:'分数应小于或等于1'};
+    const correct = d.figure==='A' && fracEqual(n,dn,2,6);
+    return {valid:true, correct};
+  }
+  if(t.id==='transfer'){
+    if(!d.formula || !isPositiveInt(d.numerator) || !isPositiveInt(d.denominator))
+      return {valid:false};
+    const n=Number(d.numerator), dn=Number(d.denominator);
+    if(dn===0 || n>dn) return {valid:false};
+    const correct = d.formula==='3/5×2/3' && fracEqual(n,dn,6,15);
+    return {valid:true, correct};
+  }
+  return {valid:false};
+}
+
+function formatAnswer(t, sub){
+  const a = sub.answer;
+  if(t.id==='check') return a.choice;
+  if(t.id==='practice'){
+    return '图'+a.figure+'，'+a.numerator+'/'+a.denominator;
+  }
+  if(t.id==='transfer'){
+    return a.formula+'，'+a.numerator+'/'+a.denominator;
+  }
+  return JSON.stringify(a);
+}
+function currentDraftLabel(t){
+  const d = t.draft;
+  if(t.id==='check') return d.choice||'（未选）';
+  if(t.id==='practice'){
+    const f = d.figure?('图'+d.figure):'（未选图）';
+    const fr = (isPositiveInt(d.numerator)&&isPositiveInt(d.denominator))?(d.numerator+'/'+d.denominator):'（未填）';
+    return f+'，'+fr;
+  }
+  if(t.id==='transfer'){
+    const fm = d.formula||'（未选算式）';
+    const fr = (isPositiveInt(d.numerator)&&isPositiveInt(d.denominator))?(d.numerator+'/'+d.denominator):'（未填）';
+    return fm+'，'+fr;
+  }
+  return '';
+}
+
+/* ============ SUMMARIZE ============ */
+function summarizeTask(t){
+  const subs = t.submissions;
+  const submissionCount = subs.length;
+  const firstAnswer = subs[0]?formatAnswer(t,subs[0]):null;
+  const lastAnswer = subs[submissionCount-1]?formatAnswer(t,subs[submissionCount-1]):null;
+  const last = subs[submissionCount-1]||null;
+  const latestSubmittedCorrect = last?last.correct:null;
+
+  const totalHelpEvents = t.assistance.length;
+  const shownHintLevels = [...new Set(t.assistance.map(a=>a.level))].sort((a,b)=>a-b);
+
+  let outcome, nextRecommendation, parentSentence, completionReason;
+  const firstIndependentCorrect = !!(subs[0] && subs[0].correct && subs[0].hintsSeenBeforeSubmit.length===0);
+
+  if(submissionCount===0){
+    outcome='unobserved';
+    completionReason='尚未提交答案';
+    nextRecommendation='建议先完成这道题，观察孩子的理解情况';
+    parentSentence='本题尚未提交答案，无法判断理解情况。';
+  } else if(!last.correct){
+    outcome='needs-practice';
+    completionReason='末次提交仍不正确';
+    nextRecommendation='建议明天用换图的同类题再复核一次';
+    parentSentence='本题共提交'+submissionCount+'次，末次答案仍不正确（首次：'+firstAnswer+'；末次：'+lastAnswer+'），建议明天用换图的同类题再复核一次。';
+  } else {
+    const hadPriorError = subs.slice(0,-1).some(s=>!s.correct);
+    const hintsBeforeLast = last.hintsSeenBeforeSubmit||[];
+    const hadHintsBeforeLast = hintsBeforeLast.length>0;
+
+    if(hadPriorError || hadHintsBeforeLast){
+      outcome='correct-after-support';
+      completionReason='在纠正或提示后完成';
+      let cause = [];
+      if(hadPriorError) cause.push('曾出现错误并经过纠正');
+      if(hadHintsBeforeLast) cause.push('提交前查看过'+hintsBeforeLast.length+'层提示');
+      nextRecommendation='建议明天用换图的同类题再复核一次';
+      parentSentence='本题共提交'+submissionCount+'次，最终答对（首次：'+firstAnswer+'；末次：'+lastAnswer+'），过程中'+cause.join('，')+'。建议明天用换图的同类题再复核一次。';
+    } else if(submissionCount===1){
+      outcome='first-independent-correct';
+      completionReason='首次无帮助独立答对';
+      nextRecommendation='一次正确是一次观察，建议明天换图复核以确认迁移';
+      parentSentence='本题首次提交即独立答对（答案：'+firstAnswer+'），提交前未查看提示。一次正确是一次观察，建议明天换图复核以确认迁移。';
+    } else {
+      outcome='independent-correct-again';
+      completionReason='再次独立答对（非首次）';
+      nextRecommendation='建议明天换图复核以确认迁移';
+      parentSentence='本题共提交'+submissionCount+'次，最终独立答对（首次：'+firstAnswer+'；末次：'+lastAnswer+'），提交前未查看提示，也未曾答错。建议明天换图复核以确认迁移。';
+    }
+    const postCorrectHelp = t.assistance.filter(a=>{
+      const lastTime = last.submittedAt;
+      return a.time > lastTime;
+    }).length;
+    if(postCorrectHelp>0){
+      parentSentence += '（答对后又查看过帮助，不改变此前提交时的记录。）';
+    }
+  }
+
+  return {
+    submissionCount, firstAnswer, lastAnswer,
+    latestSubmittedCorrect,
+    totalHelpEvents, shownHintLevels,
+    outcome, nextRecommendation, parentSentence, completionReason,
+    firstIndependentCorrect
+  };
+}
+
+/* ============ RENDER ============ */
+const app = document.getElementById('app');
+
+function render(){
+  let html = '';
+  if(state.phase==='opening') html = renderOpening();
+  else if(state.phase==='teach') html = renderTeach();
+  else if(state.phase==='task') html = renderTask();
+  else if(state.phase==='report') html = renderReport();
+  app.innerHTML = html;
+  publishCurrentState();
+}
+
+/* ---------- OPENING ---------- */
+function renderOpening(){
+  return `
+  <div class="card">
+    <div class="kicker">北京版六年级上册 · 分数乘分数</div>
+    <h1>一半的菜地，究竟占多少？</h1>
+    <p class="muted">用一张图，看懂分数乘分数</p>
+    <div style="margin:18px 0">${gardenDecorSVG()}</div>
+    <p>先试一个小问题，再一起看看图。你随时可以求助。</p>
+    <p class="small">约 8–10 分钟，没有倒计时。</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" data-action="start" data-testid="start">开始看看</button>
+      <button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束，看看反馈</button>
+    </div>
+    <p class="small" style="margin-top:18px">来源：《义务教育教科书·数学六年级上册》（北京版）第一单元"分数乘法"，第 5–6 页。</p>
+  </div>`;
+}
+
+/* ---------- TEACH ---------- */
+function renderTeach(){
+  let body='';
+  if(state.needSupplement && state.teachStep===0){
+    body = renderSupplement();
+  } else {
+    const step = state.needSupplement ? state.teachStep : state.teachStep+1;
+    if(step<=1) body = renderStandard1();
+    else body = renderStandard2();
+  }
+  const isLast = (state.needSupplement ? state.teachStep>=2 : state.teachStep>=1);
+  return `
+  <div class="card">
+    <div class="kicker">讲解</div>
+    ${body}
+    <div class="btn-row">
+      ${isLast
+        ? `<button class="btn btn-primary" data-action="start-task" data-testid="next">进入练习</button>`
+        : `<button class="btn btn-primary" data-action="next-teach" data-testid="next">继续看 →</button>`}
+      <button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束，看看反馈</button>
+    </div>
+  </div>`;
+}
+
+function renderSupplement(){
+  return `
+    <h2>整体的外框一直保留</h2>
+    <p>刚才你重新读了"蔬菜地的 1/2"——第二次平均分，是发生在<strong>蔬菜地</strong>这一部分上，不是整块地。</p>
+    ${supplementSVG()}
+    <p class="muted">接下来，我们从菜地里再取一部分，但最后仍然要和<strong>整块地</strong>比较。外框始终代表"整块地 = 1"。</p>
+  `;
+}
+function renderStandard1(){
+  return `
+    <h2>第一步：整块地的 3/4 种蔬菜</h2>
+    <p>把整块地平均分成 4 列，其中 3 列种了蔬菜（浅青）。</p>
+    ${standard1SVG()}
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--teal)"></i>蔬菜地（3/4）</span>
+      <span><i class="swatch" style="background:var(--surface)"></i>未种菜（1/4）</span>
+    </div>
+    <p style="margin-top:14px">接下来，我们要在蔬菜地里再取一部分。</p>
+  `;
+}
+function renderStandard2(){
+  return `
+    <h2>第二步：蔬菜地的 1/2 种番茄</h2>
+    <p>把蔬菜地（前 3 列）<strong>平均分成 2 行</strong>，取上面一行种番茄（深纹）。</p>
+    ${standard2SVG()}
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--teal)"></i>蔬菜地（非番茄）</span>
+      <span><i class="swatch" style="background:var(--focus)"></i>番茄（菜地的 1/2）</span>
+      <span><i class="swatch" style="background:var(--surface)"></i>未种菜</span>
+    </div>
+    <p style="margin-top:14px">整块地被分成了 4 × 2 = 8 个一样大的小格；番茄占了 3 × 1 = 3 格。</p>
+    <p><strong>番茄占整块地的 3/8</strong>。</p>
+    <p>算式：<strong>3/4 × 1/2 = 3/8</strong>。分子乘分子、分母乘分母，正是因为"整块地"被分成了 4×2 格，而番茄取了其中的 3×1 格。</p>
+    <p class="muted">乘上小于 1 的分数，是取原来的一部分，所以这里的 3/8 比原来的 3/4 小。（这只适用于正分数情境。）</p>
+  `;
+}
+
+/* ---------- TASK ---------- */
+function renderTask(){
+  const t = currentTask();
+  const def = taskDef(t);
+  const last = t.submissions[t.submissions.length-1];
+  const lastCorrectForCurrentRev = last && last.correct && last.draftRevision===t.draftRevision;
+  const canSubmit = !lastCorrectForCurrentRev;
+
+  let body='';
+  if(t.id==='check') body = renderCheck(t);
+  else if(t.id==='practice') body = renderPractice(t);
+  else body = renderTransfer(t);
+
+  let feedback='';
+  if(last){
+    if(last.draftRevision!==t.draftRevision){
+      feedback = `<div class="feedback info">答案已修改，请重新提交。</div>`;
+    } else if(last.correct){
+      feedback = `<div class="feedback ok">✓ 正确。${feedbackExtra(t)}</div>`;
+    } else {
+      feedback = `<div class="feedback no">✗ 还不太对。${feedbackHint(t)}</div>`;
+    }
+  }
+
+  return `
+  <div class="card">
+    <div class="kicker" data-testid="phase">任务 ${state.taskIndex+1} / ${state.tasks.length}</div>
+    <h2>${t.title}</h2>
+    ${body}
+    ${feedback}
+    <div class="btn-row">
+      <button class="btn btn-primary" data-action="submit" data-testid="submit" ${canSubmit?'':'disabled'}>提交</button>
+      <button class="btn" data-action="clear" data-testid="clear">清空本题</button>
+      <button class="btn" data-action="help" data-testid="help">求助</button>
+      ${lastCorrectForCurrentRev && state.taskIndex<state.tasks.length-1
+        ? `<button class="btn btn-primary" data-action="next-task" data-testid="next">${t.id==='check'?'一起看图 →':'下一题 →'}</button>`
+        : ''}
+      ${lastCorrectForCurrentRev && state.taskIndex===state.tasks.length-1
+        ? `<button class="btn btn-primary" data-action="finish" data-testid="next">完成，看反馈</button>`
+        : ''}
+      <button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束，看看反馈</button>
+    </div>
+  </div>`;
+}
+
+function feedbackExtra(t){
+  if(t.id==='check') return '我们接着看图，把两次取部分画清楚。';
+  if(t.id==='practice') return '图与分数都对上了：番茄占整块地的 2/6，也就是 1/3。';
+  if(t.id==='transfer') return '算式与分数都对上了：蓝花占整块花圃的 6/15，也就是 2/5。';
+  return '';
+}
+function feedbackHint(t){
+  if(t.id==='check') return '再看看"谁的 1/2"——"蔬菜地的 1/2"，是把哪一部分平均分？';
+  if(t.id==='practice') return '先对比"菜地"的范围（2/3），再从菜地里取一半，不要取到空白地。';
+  if(t.id==='transfer') return '"其中"指的是种花的部分，再想想取一部分该用哪种运算。';
+  return '';
+}
+
+function renderCheck(t){
+  return `
+    ${checkSVG()}
+    <p style="margin-top:10px">整块地的 <strong>3/4</strong> 种了蔬菜。<br>"蔬菜地的 <strong>1/2</strong> 种番茄"中，<strong>1/2 是把哪一部分平均分成 2 份？</strong></p>
+    ${t.options.map(op=>`
+      <button class="choice" data-action="choice" data-value="${escapeAttribute(op)}" aria-pressed="${t.draft.choice===op}" aria-label="${escapeAttribute(op)}">${escapeAttribute(op)}</button>
+    `).join('')}
+  `;
+}
+
+function renderPractice(t){
+  return `
+    <p>另一块地的 <strong>2/3</strong> 种了蔬菜，菜地的 <strong>1/2</strong> 种番茄。<br>选出番茄所在的图，并填写它占整块地的几分之几。</p>
+    <div class="figure-row">
+      ${['A','B','C'].map(k=>`
+        <button class="figure-btn" data-action="figure" data-value="${k}" aria-pressed="${t.draft.figure===k}" aria-label="图${k}">
+          ${practiceFigureSVG(k)}
+          <div class="figure-label">图 ${k}</div>
+        </button>`).join('')}
+    </div>
+    <p>番茄占整块地的：</p>
+    <div class="frac-wrap">
+      <div class="frac-input">
+        <input data-testid="numerator" data-field="numerator" value="${escapeAttribute(t.draft.numerator)}" inputmode="numeric" autocomplete="off" aria-label="分子">
+        <div class="frac-bar"></div>
+        <input data-testid="denominator" data-field="denominator" value="${escapeAttribute(t.draft.denominator)}" inputmode="numeric" autocomplete="off" aria-label="分母">
+      </div>
+    </div>
+  `;
+}
+
+function renderTransfer(t){
+  return `
+    ${transferDecorSVG()}
+    <p>学校一块花圃的 <strong>3/5</strong> 种了花，其中 <strong>2/3</strong> 种蓝色的花。<br>蓝色的花占整块花圃的几分之几？</p>
+    <p style="margin-top:8px"><strong>第一步：选算式</strong></p>
+    ${['3/5+2/3','3/5×2/3','3/5÷2/3'].map(f=>`
+      <button class="choice" data-action="formula" data-value="${escapeAttribute(f)}" aria-pressed="${t.draft.formula===f}" aria-label="${escapeAttribute(f)}">${escapeAttribute(f)}</button>
+    `).join('')}
+    <p style="margin-top:10px"><strong>第二步：填结果</strong>（相对整块花圃）</p>
+    <div class="frac-wrap">
+      <div class="frac-input">
+        <input data-testid="numerator" data-field="numerator" value="${escapeAttribute(t.draft.numerator)}" inputmode="numeric" autocomplete="off" aria-label="分子">
+        <div class="frac-bar"></div>
+        <input data-testid="denominator" data-field="denominator" value="${escapeAttribute(t.draft.denominator)}" inputmode="numeric" autocomplete="off" aria-label="分母">
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- REPORT ---------- */
+function renderReport(){
+  const summaries = state.tasks.map(t => ({task:t, s:summarizeTask(t)}));
+  const completed = summaries.filter(x=>x.s.submissionCount>0).length;
+  const firstOK = summaries.filter(x=>x.s.outcome==='first-independent-correct').length;
+  const afterSupport = summaries.filter(x=>x.s.outcome==='correct-after-support').length;
+  const needs = summaries.filter(x=>x.s.outcome==='needs-practice').length;
+
+  let head = '';
+  if(completed===0){
+    head = '本次课堂尚未提交任何答案。可以直接看下面的任务清单，了解可以怎么继续。';
+  } else {
+    head = `本次课堂共完成 ${completed} / ${state.tasks.length} 道题的提交。`;
+    const parts=[];
+    if(firstOK>0) parts.push(firstOK+' 道首次独立答对');
+    if(afterSupport>0) parts.push(afterSupport+' 道在纠正或提示后完成');
+    if(needs>0) parts.push(needs+' 道末次仍不正确');
+    if(parts.length) head += ' 其中'+parts.join('，')+'。';
+  }
+
+  return `
+  <div class="card">
+    <div class="kicker">家长反馈</div>
+    <h1>本次课堂小结</h1>
+    <p>${head}</p>
+    <div class="scroll-wrap">
+    <table>
+      <thead><tr><th>任务</th><th>提交次数</th><th>首次答案</th><th>末次答案</th><th>提示层数</th><th>结果</th></tr></thead>
+      <tbody>
+        ${summaries.map(x=>`
+          <tr data-task-id="${x.task.id}">
+            <td>${x.task.title}</td>
+            <td>${x.s.submissionCount}</td>
+            <td>${x.s.firstAnswer||'—'}</td>
+            <td>${x.s.lastAnswer||'—'}</td>
+            <td>${x.s.shownHintLevels.length?x.s.shownHintLevels.join(', '):'无'}</td>
+            <td>${outcomeLabel(x.s.outcome)}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>
+    ${summaries.map(x=>`
+      <div class="report-card" data-task-id="${x.task.id}">
+        <h3>${x.task.title}</h3>
+        <div class="report-meta">提交 ${x.s.submissionCount} 次 · ${x.s.completionReason}</div>
+        <p>${x.s.parentSentence}</p>
+        <p class="small">建议：${x.s.nextRecommendation}</p>
+      </div>
+    `).join('')}
+    <div class="btn-row">
+      <button class="btn btn-primary" data-action="restart">再上一次课</button>
+    </div>
+    <p class="small" style="margin-top:18px">本课记录只在当前课堂会话中，刷新会重置；未接入 StudyC 学员卡存储。</p>
+    <p class="small">来源：《义务教育教科书·数学六年级上册》（北京版）第一单元"分数乘法"，第 5–6 页。本课为原创教学设计，不照搬原书插画与练习。</p>
+  </div>`;
+}
+
+function outcomeLabel(o){
+  if(o==='unobserved') return '未提交（未知）';
+  if(o==='needs-practice') return '末次仍不正确，待巩固';
+  if(o==='first-independent-correct') return '首次无帮助独立答对';
+  if(o==='correct-after-support') return '在纠正或提示后完成';
+  if(o==='independent-correct-again') return '再次独立答对（非首次）';
+  return o;
+}
+
+/* ============ HELP OVERLAY ============ */
+let helpOverlay = null;
+function ensureOverlay(){
+  if(helpOverlay && document.getElementById('experiment').contains(helpOverlay)) return;
+  helpOverlay = document.createElement('div');
+  helpOverlay.className='overlay';
+  helpOverlay.setAttribute('hidden','');
+  helpOverlay.innerHTML = `<div class="overlay-card" id="help-card"></div>`;
+  document.getElementById('experiment').appendChild(helpOverlay);
+  helpOverlay.setAttribute('role','dialog');
+  helpOverlay.setAttribute('aria-modal','true');
+  helpOverlay.setAttribute('aria-labelledby','help-heading');
+}
+function renderHelp(){
+  ensureOverlay();
+  const t = currentTask();
+  const level = state.helpPanel.displayedLevel||1;
+  const hints = HINTS[t.id];
+  const shown = hints.slice(0, level);
+  const card = helpOverlay.querySelector('#help-card');
+  card.innerHTML = `
+    <div class="kicker">求助 · ${t.title}</div>
+    <h2 id="help-heading">提示 ${level} / ${hints.length}</h2>
+    ${shown.map((h,i)=>`<div class="feedback info" style="margin-bottom:8px"><strong>提示 ${i+1}：</strong>${h}</div>`).join('')}
+    <div class="btn-row">
+      ${level<hints.length?`<button class="btn" data-action="help-next" data-testid="help-next">看下一条提示 →</button>`:''}
+      <button class="btn btn-primary" data-action="help-back" data-testid="help-back">返回题目</button>
+      <button class="btn btn-ghost" data-action="finish" data-testid="finish">先结束，看看反馈</button>
+    </div>
+  `;
+  helpOverlay.removeAttribute('hidden');
+  app.setAttribute('inert','');
+  helpOverlay.querySelector('button')?.focus();
+}
+function closeHelp(){
+  if(helpOverlay) helpOverlay.setAttribute('hidden','');
+  app.removeAttribute('inert');
+  app.querySelector('[data-action="help"]')?.focus();
+  state.helpPanel.isOpen=false;
+  state.helpPanel.displayedLevel=null;
+}
+
+const HINTS = {
+  check:[
+    '把"蔬菜地的 1/2"这几个字再读一遍：是谁的 1/2？',
+    '第二次"平均分成 2 份"，要先找到它所说的那部分——"蔬菜地的"，就是在蔬菜地上动手。',
+    '举个例子：书架的一半，是书架的一半，不是整间屋子的一半。题目说的是"蔬菜地的 1/2"，你找到蔬菜地了吗？'
+  ],
+  practice:[
+    '先找到原来的 2/3 在哪——三列里，菜地占几列？',
+    '只在菜地范围里取一半，不能取到空白地。看看三幅图，哪一幅的深色格都落在菜地里？',
+    '注意：分母和整块地的所有等大格有关，分子和选中的番茄格有关。先数整块地被分成几格，再数番茄占几格。'
+  ],
+  transfer:[
+    '"其中"指的是哪个范围？是整块花圃，还是种了花的部分？',
+    '取一个量的一部分，想想该用哪种运算——是合起来、分出来，还是取其中的一部分？',
+    '用一个小例子：1/2 的 1/3，可以画 6 格，先取 3 格（1/2），再从那 3 格里取 1 格（1/3）。看看本题可以怎么对应。'
+  ]
+};
+
+/* ============ SVG DIAGRAMS ============ */
+function gardenDecorSVG(){
+  return `<svg viewBox="0 0 480 180" role="img" aria-label="一小块种植园示意图" style="width:100%;max-width:480px;display:block;margin:0 auto">
+    <rect x="10" y="20" width="460" height="140" rx="10" fill="#eaf0df" stroke="#8b9b6d" stroke-width="2"/>
+    <rect x="30" y="40" width="120" height="100" rx="6" fill="var(--teal)" opacity=".6"/>
+    <rect x="170" y="40" width="140" height="100" rx="6" fill="var(--lime)" opacity=".55"/>
+    <rect x="330" y="40" width="120" height="100" rx="6" fill="var(--pink)" opacity=".55"/>
+    <circle cx="90" cy="90" r="10" fill="var(--focus)"/>
+    <circle cx="240" cy="90" r="10" fill="var(--focus)"/>
+    <circle cx="390" cy="90" r="10" fill="var(--focus)"/>
+    <text x="240" y="175" text-anchor="middle" font-size="14" fill="var(--muted)">一块小小的种植园</text>
+  </svg>`;
+}
+function supplementSVG(){
+  return `<svg viewBox="0 0 480 200" role="img" aria-label="整块地与蔬菜地" style="width:100%;max-width:480px;display:block;margin:8px auto">
+    <rect x="20" y="20" width="440" height="140" fill="var(--surface)" stroke="var(--primary)" stroke-width="3"/>
+    ${[0,1,2,3].map(i=>`<rect x="${20+i*110}" y="20" width="110" height="140" fill="${i<3?'var(--teal)':'var(--surface)'}" stroke="var(--border)" stroke-width="1.5"/>`).join('')}
+    <text x="240" y="15" text-anchor="middle" font-size="14" fill="var(--muted)">整块地 = 1</text>
+    <text x="185" y="185" text-anchor="middle" font-size="15" fill="var(--focus)" font-weight="700">蔬菜地（只是一部分）</text>
+    <path d="M 25 170 L 345 170" stroke="var(--focus)" stroke-width="2" fill="none"/>
+  </svg>`;
+}
+function checkSVG(){
+  return `<svg viewBox="0 0 480 180" role="img" aria-label="整块地分4列，前3列蔬菜地" style="width:100%;max-width:480px;display:block;margin:8px auto">
+    <rect x="20" y="20" width="440" height="140" fill="var(--surface)" stroke="var(--primary)" stroke-width="3"/>
+    ${[0,1,2,3].map(i=>`<rect x="${20+i*110}" y="20" width="110" height="140" fill="${i<3?'var(--teal)':'var(--surface)'}" stroke="var(--border)" stroke-width="1.5"/>`).join('')}
+    <text x="185" y="95" text-anchor="middle" font-size="16" fill="var(--strong)" font-weight="700">蔬菜地</text>
+    <text x="415" y="95" text-anchor="middle" font-size="14" fill="var(--muted)">未种</text>
+    <text x="240" y="15" text-anchor="middle" font-size="14" fill="var(--muted)">整块地 = 1</text>
+  </svg>`;
+}
+function standard1SVG(){
+  return `<svg viewBox="0 0 480 200" role="img" aria-label="整块地4列，前3列蔬菜地" style="width:100%;max-width:480px;display:block;margin:8px auto">
+    <rect x="20" y="30" width="440" height="140" fill="var(--surface)" stroke="var(--primary)" stroke-width="3"/>
+    ${[0,1,2,3].map(i=>`<rect x="${20+i*110}" y="30" width="110" height="140" fill="${i<3?'var(--teal)':'var(--surface)'}" stroke="var(--border)" stroke-width="1.5"/>`).join('')}
+    <text x="240" y="22" text-anchor="middle" font-size="14" fill="var(--muted)">整块地 = 1（4 列）</text>
+    <text x="185" y="190" text-anchor="middle" font-size="15" fill="var(--focus)" font-weight="700">蔬菜地 = 3/4</text>
+  </svg>`;
+}
+function standard2SVG(){
+  const W=440, H=140, X=20, Y=30;
+  const cw=W/4, rh=H/2;
+  let cells='';
+  for(let c=0;c<4;c++){
+    for(let r=0;r<2;r++){
+      const x=X+c*cw, y=Y+r*rh;
+      let fill='var(--surface)';
+      if(c<3 && r===0) fill='url(#hatch)';
+      else if(c<3) fill='var(--teal)';
+      cells += `<rect x="${x}" y="${y}" width="${cw}" height="${rh}" fill="${fill}" stroke="var(--border)" stroke-width="1.5"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 480 220" role="img" aria-label="蔬菜地再分两行，上行番茄" style="width:100%;max-width:480px;display:block;margin:8px auto">
+    <defs>
+      <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="8" height="8" fill="var(--focus)"/>
+        <line x1="0" y1="0" x2="0" y2="8" stroke="var(--surface)" stroke-width="2"/>
+      </pattern>
+    </defs>
+    <rect x="${X}" y="${Y}" width="${W}" height="${H}" fill="var(--surface)" stroke="var(--primary)" stroke-width="3"/>
+    ${cells}
+    <text x="240" y="22" text-anchor="middle" font-size="14" fill="var(--muted)">整块地 = 1（4 列 × 2 行 = 8 格）</text>
+    <text x="185" y="200" text-anchor="middle" font-size="15" fill="var(--focus)" font-weight="700">番茄 = 菜地的 1/2 = 整块地的 3/8</text>
+  </svg>`;
+}
+function practiceFigureSVG(k){
+  const W=180, H=120;
+  const cw=W/3, rh=H/2;
+  let cells='';
+  for(let c=0;c<3;c++){
+    for(let r=0;r<2;r++){
+      const x=c*cw, y=r*rh;
+      let fill = c<2 ? 'var(--teal)' : 'var(--surface)';
+      let tomato = false;
+      if(k==='A'){ if(c<2 && r===0) tomato=true; }
+      if(k==='B'){ if(c<2) tomato=true; }
+      if(k==='C'){ if(r===0) tomato=true; }
+      cells += `<rect x="${x}" y="${y}" width="${cw}" height="${rh}" fill="${fill}" stroke="var(--border)" stroke-width="1.5"/>`;
+      if(tomato) cells += `<rect x="${x}" y="${y}" width="${cw}" height="${rh}" fill="url(#hatchP${k})"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="图${k}">
+    <defs>
+      <pattern id="hatchP${k}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="8" height="8" fill="var(--focus)"/>
+        <line x1="0" y1="0" x2="0" y2="8" stroke="var(--surface)" stroke-width="2"/>
+      </pattern>
+    </defs>
+    <rect x="0" y="0" width="${W}" height="${H}" fill="var(--surface)" stroke="var(--primary)" stroke-width="2.5"/>
+    ${cells}
+  </svg>`;
+}
+function transferDecorSVG(){
+  return `<svg viewBox="0 0 480 100" role="img" aria-label="一整块花圃的轮廓，无分格或数量提示" style="width:100%;max-width:480px;display:block;margin:0 auto">
+    <rect x="20" y="25" width="440" height="60" rx="12" fill="var(--accent)" stroke="var(--border)" stroke-width="2"/>
+    <text x="240" y="15" text-anchor="middle" font-size="14" fill="var(--muted)">一整块花圃</text>
+  </svg>`;
+}
+
+/* ============ EVENTS (single delegation) ============ */
+document.getElementById('experiment').addEventListener('click', function(ev){
+  const el = ev.target.closest('[data-action]');
+  if(!el) return;
+  const a = el.getAttribute('data-action');
+  handle(a, el);
+});
+document.getElementById('experiment').addEventListener('input', function(ev){
+  const t = ev.target;
+  if(t.matches('input[data-field]')){
+    const task = currentTask();
+    const f = t.getAttribute('data-field');
+    const v = t.value;
+    if(task.draft[f] !== v){
+      task.draft[f] = v;
+      task.draftRevision++;
+      const feedback = app.querySelector('.card > .feedback');
+      if(feedback){ feedback.className='feedback info'; feedback.textContent='答案已修改，请重新提交。'; }
+      const submit = app.querySelector('[data-action="submit"]');
+      if(submit) submit.disabled=false;
+      app.querySelectorAll('[data-testid="next"]').forEach(n=>{
+        if(n.getAttribute('data-action')!=='finish') n.remove();
+      });
+    }
+    publishCurrentState();
+  }
+});
+
+function handle(a, el){
+  if(a==='start'){
+    state.phase='task';
+    state.taskIndex=0;
+    state.needSupplement=false;
+    state.teachStep=0;
+    render();
+    return;
+  }
+  if(a==='next-teach'){
+    state.teachStep++;
+    render();
+    return;
+  }
+  if(a==='start-task'){
+    state.phase='task';
+    state.taskIndex=1;
+    render();
+    return;
+  }
+  if(a==='next-task'){
+    const t = currentTask(), last = t.submissions[t.submissions.length-1];
+    if(state.phase!=='task' || !last || !last.correct || last.draftRevision!==t.draftRevision) return;
+    if(t.id==='check'){
+      state.phase='teach';
+      state.teachStep=0;
+      render();
+      return;
+    }
+    if(state.taskIndex < state.tasks.length-1){
+      state.taskIndex++;
+      render();
+    } else {
+      state.phase='report';
+      render();
+    }
+    return;
+  }
+  if(a==='choice'){
+    const t = currentTask();
+    const v = el.getAttribute('data-value');
+    if(t.draft.choice !== v){
+      t.draft.choice = v;
+      t.draftRevision++;
+    }
+    render();
+    return;
+  }
+  if(a==='figure'){
+    const t = currentTask();
+    const v = el.getAttribute('data-value');
+    if(t.draft.figure !== v){
+      t.draft.figure = v;
+      t.draftRevision++;
+    }
+    render();
+    return;
+  }
+  if(a==='formula'){
+    const t = currentTask();
+    const v = el.getAttribute('data-value');
+    if(t.draft.formula !== v){
+      t.draft.formula = v;
+      t.draftRevision++;
+    }
+    render();
+    return;
+  }
+  if(a==='submit'){
+    const t = currentTask();
+    const last = t.submissions[t.submissions.length-1];
+    if(last && last.correct && last.draftRevision===t.draftRevision){
+      return;
+    }
+    const g = gradeTask(t);
+    if(!g.valid){
+      render();
+      return;
+    }
+    const answer = JSON.parse(JSON.stringify(t.draft));
+    const submission = {
+      taskId:t.id,
+      attemptNumber: t.submissions.length+1,
+      answer,
+      correct: g.correct,
+      draftRevision: t.draftRevision,
+      assistanceSeenBeforeSubmit: t.assistance.length,
+      hintsSeenBeforeSubmit: [...new Set(t.assistance.map(x=>x.level))].sort((a,b)=>a-b),
+      submittedAt: Date.now()
+    };
+    t.submissions.push(submission);
+    if(t.id==='check' && state.phase==='task' && g.correct){
+      const hadError = t.submissions.some(s=>!s.correct);
+      const hadHints = submission.hintsSeenBeforeSubmit.length>0;
+      state.needSupplement = hadError || hadHints;
+      state.teachStep = 0;
+    }
+    render();
+    return;
+  }
+  if(a==='clear'){
+    const t = currentTask();
+    t.draft = emptyDraft(t.kind);
+    t.draftRevision++;
+    render();
+    return;
+  }
+  if(a==='help'){
+    const t = currentTask();
+    t.assistance.push({level:1, time:Date.now()});
+    state.helpPanel.isOpen=true;
+    state.helpPanel.displayedLevel=1;
+    render();
+    renderHelp();
+    return;
+  }
+  if(a==='help-next'){
+    const t = currentTask();
+    const cur = state.helpPanel.displayedLevel||1;
+    const max = HINTS[t.id].length;
+    if(cur<max){
+      const next = cur+1;
+      t.assistance.push({level:next, time:Date.now()});
+      state.helpPanel.displayedLevel = next;
+      renderHelp();
+      publishCurrentState();
+    }
+    return;
+  }
+  if(a==='help-back'){
+    closeHelp();
+    publishCurrentState();
+    return;
+  }
+  if(a==='finish'){
+    closeHelp();
+    state.phase='report';
+    render();
+    return;
+  }
+  if(a==='restart'){
+    state.phase='opening';
+    state.teachStep=0;
+    state.needSupplement=false;
+    state.taskIndex=0;
+    state.tasks = TASK_DEFS.map(d=>({
+      id:d.id, title:d.title, kind:d.kind,
+      options:d.options||null,
+      draft: emptyDraft(d.kind),
+      draftRevision:0,
+      firstPoint:null,
+      submissions:[],
+      assistance:[]
+    }));
+    state.helpPanel={isOpen:false,displayedLevel:null};
+    render();
+    return;
+  }
+}
+
+/* ============ OBSERVATION ============ */
+function publishState(observation){
+  const root = document.getElementById('experiment');
+  if(!root) throw new Error('Missing interaction scope');
+  try{
+    const raw = JSON.stringify(observation);
+    if(typeof raw!=='string' || new TextEncoder().encode(raw).length>32768)
+      throw new Error('Invalid state publication');
+    let node = root.querySelector('script[data-maic-observation]');
+    if(!node){
+      node = document.createElement('script');
+      node.type='application/json';
+      node.setAttribute('data-maic-observation','');
+      root.appendChild(node);
+    }
+    node.textContent = raw;
+  } catch(e){
+    root.querySelectorAll('script[data-maic-observation]').forEach(n=>n.remove());
+    throw e;
+  }
+}
+
+function buildObservation(){
+  const t = currentTask();
+  const last = t.submissions[t.submissions.length-1];
+  const lastCorrectForRev = last && last.correct && last.draftRevision===t.draftRevision;
+  const canAdvance = state.phase==='task' && !!lastCorrectForRev;
+
+  const assistanceByTask = {};
+  state.tasks.forEach(tk=>{
+    const levels = [...new Set(tk.assistance.map(a=>a.level))].sort((a,b)=>a-b);
+    const incorrectFeedback = tk.submissions.filter(s=>!s.correct).length;
+    assistanceByTask[tk.id] = {
+      totalHintViews: tk.assistance.length,
+      shownHintLevels: levels,
+      incorrectFeedbackCount: incorrectFeedback
+    };
+  });
+
+  const submissions = state.tasks.flatMap(tk=>tk.submissions.map(s=>({
+    taskId:s.taskId, attemptNumber:s.attemptNumber,
+    answer:s.answer, correct:s.correct,
+    draftRevision:s.draftRevision,
+    assistanceSeenBeforeSubmit:s.assistanceSeenBeforeSubmit,
+    hintsSeenBeforeSubmit:s.hintsSeenBeforeSubmit,
+    submittedAt:s.submittedAt
+  })));
+
+  const reportByTask = {};
+  state.tasks.forEach(tk=>{ reportByTask[tk.id] = summarizeTask(tk); });
+
+  let summary = '';
+  if(state.phase==='opening') summary='课堂尚未开始，等待学员点击开始。';
+  else if(state.phase==='teach') summary='正在讲解面积模型，已进行到第 '+(state.teachStep+1)+' 步。';
+  else if(state.phase==='task') summary='当前任务 '+t.id+'，草稿：'+currentDraftLabel(t)+'，已提交 '+t.submissions.length+' 次。';
+  else summary='课堂已结束，已生成家长反馈。';
+
+  return {
+    summary,
+    state:{
+      phase: state.phase,
+      currentTask:{
+        taskId: t.id,
+        phase: state.phase,
+        draftAnswer: JSON.parse(JSON.stringify(t.draft)),
+        draftRevision: t.draftRevision,
+        firstPoint: t.firstPoint,
+        canAdvance
+      },
+      assistanceByTask,
+      helpPanel:{
+        isOpen: state.helpPanel.isOpen,
+        displayedLevel: state.helpPanel.displayedLevel
+      },
+      submissions,
+      reportByTask
+    }
+  };
+}
+function publishCurrentState(){
+  publishState(buildObservation());
+}
+
+document.getElementById('experiment').addEventListener('keydown',function(ev){
+  if(!state.helpPanel.isOpen || !helpOverlay) return;
+  if(ev.key==='Escape'){ev.preventDefault();closeHelp();publishCurrentState();return;}
+  if(ev.key==='Tab'){
+    const buttons=[...helpOverlay.querySelectorAll('button')].filter(b=>!b.disabled);
+    const first=buttons[0],last=buttons[buttons.length-1];
+    if(ev.shiftKey && document.activeElement===first){ev.preventDefault();last?.focus();}
+    else if(!ev.shiftKey && document.activeElement===last){ev.preventDefault();first?.focus();}
+  }
+});
+
+/* ============ INIT ============ */
+render();
+
+})();
+</script>
+</body>
+</html>

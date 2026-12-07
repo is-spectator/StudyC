@@ -1,0 +1,42 @@
+{
+  "stage": {
+    "id": "stage-7sX01ZTPNw74",
+    "name": "一半的菜地占多少",
+    "style": "professional",
+    "agentIds": [
+      "default-1"
+    ],
+    "createdAt": 1796603491020,
+    "updatedAt": 1796604073791,
+    "description": "",
+    "videoManifest": {},
+    "taskEngineMode": false,
+    "interactiveMode": true,
+    "languageDirective": "使用中文进行教学。数学专业术语（如分子、分母、分数乘法、参照范围）使用标准中文表达。保持语言简洁、鼓励性，适合六年级学生理解，避免使用超纲词汇或复杂的代数符号。"
+  },
+  "scenes": [
+    {
+      "id": "iB3h1IiiirFPJyBLH0El7",
+      "type": "interactive",
+      "order": 1,
+      "title": "一半的菜地，究竟占多少？",
+      "actions": [
+        {
+          "id": "action_GkbNK0jj",
+          "text": "你好！欢迎来到今天的数学课堂。今天我们要一起解决一个有趣的问题：一半的菜地，究竟占多少？我们会借助面积图，来研究分数乘分数的知识。你可以慢慢来，准备好之后，点击开始按钮就可以了。",
+          "type": "speech"
+        }
+      ],
+      "content": {
+        "url": "",
+        "type": "interactive",
+        "widgetType": "simulation"
+      },
+      "stageId": "stage-7sX01ZTPNw74",
+      "createdAt": 1796603745020,
+      "outlineId": "scene_1",
+      "updatedAt": 1796604073779
+    }
+  ],
+  "dslVersion": "0.3.0"
+}

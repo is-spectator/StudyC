@@ -1,0 +1,114 @@
+{
+  "id": "2da58b0e-e2ae-4129-83b3-217d96720401",
+  "sourceStepId": "fraction-garden:practice",
+  "source": {
+    "variantId": "fraction-garden-harvest-v1",
+    "version": 1,
+    "contentSha256": "1c780a8cfc993d5974925a3a31e3f2b8024d5b3120cd7bd7784bb40f9bd475b1",
+    "graderVersion": "reviewed-nested-fraction.v1"
+  },
+  "direction": "harder",
+  "task": {
+    "id": "fraction-garden-harvest-v1",
+    "kind": "nested_fraction",
+    "title": "挑战：收获的是整块地的多少？",
+    "prompt": "整块地的 3/4 种了蔬菜，蔬菜地的 2/3 种了番茄，番茄地的 1/2 已经收获。已收获的番茄地占整块地的几分之几？",
+    "factors": [
+      {
+        "numerator": 3,
+        "denominator": 4,
+        "label": "蔬菜地占整块地"
+      },
+      {
+        "numerator": 2,
+        "denominator": 3,
+        "label": "番茄地占蔬菜地"
+      },
+      {
+        "numerator": 1,
+        "denominator": 2,
+        "label": "已收获部分占番茄地"
+      }
+    ],
+    "referencePrompt": "最后的 1/2，是把哪一部分平均分成 2 份？",
+    "referenceOptions": [
+      {
+        "id": "whole",
+        "label": "整块地"
+      },
+      {
+        "id": "vegetable",
+        "label": "蔬菜地"
+      },
+      {
+        "id": "tomato",
+        "label": "番茄地"
+      }
+    ],
+    "operations": [
+      "multiply",
+      "add",
+      "divide"
+    ],
+    "diagram": {
+      "rows": 6,
+      "columns": 4,
+      "layers": [
+        {
+          "id": "vegetable",
+          "label": "蔬菜地",
+          "cells": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14,
+            16,
+            17,
+            18,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "tomato",
+          "label": "番茄地",
+          "cells": [
+            0,
+            1,
+            2,
+            4,
+            5,
+            6,
+            8,
+            9,
+            10,
+            12,
+            13,
+            14
+          ]
+        }
+      ]
+    }
+  },
+  "draft": {
+    "revision": 0,
+    "answer": null
+  },
+  "attempts": [],
+  "deliveries": [],
+  "capabilities": {
+    "canSaveDraft": true,
+    "canSubmit": false,
+    "canRequestHelp": true,
+    "canClose": true
+  }
+}

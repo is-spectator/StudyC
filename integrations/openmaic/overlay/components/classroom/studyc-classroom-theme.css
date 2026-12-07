@@ -1,0 +1,191 @@
+/* Optional local classroom skin. StudyC's product files remain untouched.
+ * Source palette: StudyC src/styles.css + src/slim/course-market.css.
+ * Opt in with NEXT_PUBLIC_OPENMAIC_CLASSROOM_THEME=studyc.
+ * These variables only affect the native classroom shell; generated iframe
+ * content receives the same palette through the StudyC generation profile.
+ */
+[data-classroom-theme='studyc'] {
+  --background: #f7f6ef;
+  --foreground: #302e28;
+  --card: #fffefa;
+  --card-foreground: #302e28;
+  --popover: #fffefa;
+  --popover-foreground: #302e28;
+  --primary: #242722;
+  --primary-foreground: #ffffff;
+  --secondary: #eeece2;
+  --secondary-foreground: #302e28;
+  --muted: #eeece2;
+  --muted-foreground: #716d66;
+  --accent: #e9eddd;
+  --accent-foreground: #302e28;
+  --border: #e2dfd3;
+  --input: #e2dfd3;
+  --ring: #6e7e53;
+
+  /* The native playback UI still has explicit Tailwind hue utilities.
+   * Scope their palettes here instead of globally recoloring the application.
+   */
+  --color-gray-50: #f7f6ef;
+  --color-gray-100: #eeece2;
+  --color-gray-200: #e2dfd3;
+  --color-gray-300: #b5b0a4;
+  --color-gray-400: #827b6b;
+  --color-gray-500: #716d66;
+  --color-gray-600: #5c584e;
+  --color-gray-700: #49453c;
+  --color-gray-800: #302e28;
+  --color-gray-900: #191919;
+
+  --color-purple-50: #f4f3eb;
+  --color-purple-100: #e9eddd;
+  --color-purple-200: #d9dfc9;
+  --color-purple-300: #b5bea0;
+  --color-purple-400: #83916a;
+  --color-purple-500: #5f6d4d;
+  --color-purple-600: #242722;
+  --color-purple-700: #353a31;
+  --color-purple-800: #302e28;
+  --color-purple-900: #242722;
+  --color-purple-950: #191919;
+
+  --color-violet-50: var(--color-purple-50);
+  --color-violet-100: var(--color-purple-100);
+  --color-violet-200: var(--color-purple-200);
+  --color-violet-300: var(--color-purple-300);
+  --color-violet-400: var(--color-purple-400);
+  --color-violet-500: var(--color-purple-500);
+  --color-violet-600: var(--color-purple-600);
+  --color-violet-700: var(--color-purple-700);
+  --color-violet-800: var(--color-purple-800);
+  --color-violet-900: var(--color-purple-900);
+  --color-violet-950: var(--color-purple-950);
+  --color-indigo-400: #83916a;
+  --color-indigo-500: #5f6d4d;
+  --color-indigo-600: #242722;
+  --color-indigo-700: #242722;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+[data-classroom-theme='studyc'] button {
+  --tw-shadow-color: rgb(36 39 34 / 12%);
+}
+
+.dark [data-classroom-theme='studyc'] {
+  --background: #242424;
+  --foreground: #f1eee4;
+  --card: #292929;
+  --card-foreground: #f1eee4;
+  --popover: #292929;
+  --popover-foreground: #f1eee4;
+  --primary: #e9eddd;
+  --primary-foreground: #242722;
+  --secondary: #3b3a35;
+  --secondary-foreground: #f1eee4;
+  --muted: #3b3a35;
+  --muted-foreground: #bcb8b0;
+  --accent: #3b4034;
+  --accent-foreground: #f1eee4;
+  --border: #454545;
+  --input: #454545;
+  --ring: #b5bea0;
+  --color-gray-400: #bcb8b0;
+  --color-gray-500: #a6a095;
+  --color-gray-800: #3b3a35;
+  --color-gray-900: #242424;
+  --color-purple-300: #d9dfc9;
+  --color-purple-400: #b5bea0;
+  --color-purple-500: #667452;
+  --color-purple-600: #566146;
+  --color-purple-700: #454d3b;
+  --color-indigo-600: #566146;
+  --color-indigo-700: #454d3b;
+}
+
+/* Mobile playback uses its own fixed colors rather than Tailwind tokens.
+ * Keep these overrides inside the opt-in classroom theme; preserve the
+ * original mobile layout, recording/error colors and all other themes.
+ */
+[data-classroom-theme='studyc'] [data-mobile='true'] .classroom-canvas-region,
+[data-classroom-theme='studyc'] [data-mobile-notes] {
+  background: var(--background);
+}
+
+[data-classroom-theme='studyc'] [data-mobile-toolbar] [data-toolbar-control='play'] {
+  color: var(--foreground);
+}
+
+[data-classroom-theme='studyc'] [data-mobile-toolbar] [data-toolbar-control='play']::before {
+  background: var(--accent);
+}
+
+[data-classroom-theme='studyc'] .mobile-roundtable-role,
+[data-classroom-theme='studyc'] .mobile-roundtable-input {
+  background: var(--muted);
+}
+
+[data-classroom-theme='studyc'] .mobile-roundtable-role[data-active='true'] {
+  border-color: var(--ring);
+  background: var(--accent);
+}
+
+[data-classroom-theme='studyc'] .mobile-roundtable-avatar,
+[data-classroom-theme='studyc'] .mobile-roundtable-speech {
+  background: var(--accent);
+}
+
+[data-classroom-theme='studyc'] .mobile-roundtable-avatar::after {
+  border-color: var(--ring);
+}
+
+[data-classroom-theme='studyc'] .mobile-roundtable-role-label,
+[data-classroom-theme='studyc'] .mobile-roundtable-status,
+[data-classroom-theme='studyc'] .mobile-roundtable-full-speech,
+[data-classroom-theme='studyc'] .mobile-classroom-nav button {
+  color: var(--muted-foreground);
+}
+
+[data-classroom-theme='studyc']
+  .mobile-roundtable-role[data-role='teacher']
+  .mobile-roundtable-role-label,
+[data-classroom-theme='studyc']
+  .mobile-roundtable-role[data-active='true']
+  .mobile-roundtable-role-label,
+[data-classroom-theme='studyc'] .mobile-roundtable-speaker,
+[data-classroom-theme='studyc'] .mobile-roundtable-input button,
+[data-classroom-theme='studyc'] [data-mobile-notes] button[data-active='true'],
+[data-classroom-theme='studyc'] .mobile-classroom-nav button[aria-selected='true'],
+[data-classroom-theme='studyc']
+  [data-mobile='true'][data-landscape='true']
+  .mobile-classroom-nav
+  button[aria-selected='true'] {
+  color: var(--foreground);
+}
+
+[data-classroom-theme='studyc'] .mobile-roundtable-wave b,
+[data-classroom-theme='studyc'] .mobile-classroom-nav-live b,
+[data-classroom-theme='studyc'] .mobile-classroom-nav button[aria-selected='true']::after {
+  background: var(--foreground);
+}
+
+/* Canvas controls sit over lesson content, so their scrims stay dark in
+ * both themes; the selected icon stays light enough to read on the scrim.
+ */
+[data-classroom-theme='studyc'] .mobile-canvas-header {
+  background: linear-gradient(rgb(36 39 34 / 0.54), transparent);
+}
+
+[data-classroom-theme='studyc'] .mobile-canvas-footer {
+  background: linear-gradient(transparent, rgb(36 39 34 / 0.6));
+}
+
+[data-classroom-theme='studyc'] .mobile-canvas-header button[aria-pressed='true'],
+[data-classroom-theme='studyc'] .mobile-canvas-footer button[aria-pressed='true'] {
+  color: var(--color-purple-200);
+}
+
+[data-classroom-theme='studyc'] .mobile-canvas-play {
+  color: var(--foreground);
+  background: var(--card);
+}

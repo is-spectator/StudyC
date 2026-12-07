@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/THU-MAIC/OpenMAIC.git",
+  "commit": "0ec55e460d43a5d01d46735962ba140c31c108e2",
+  "version": "1.6.1",
+  "license": "MIT",
+  "node": ">=22.19.0",
+  "packageManager": "pnpm@10.28.0",
+  "entry": "components/classroom/ClassroomSurface.tsx",
+  "player": "components/edit/PlaybackChromeRoot.tsx",
+  "excludedAssets": ["assets", "public/guide-course/*/audio"]
+}
