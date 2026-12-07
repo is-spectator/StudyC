@@ -5,8 +5,9 @@ import { AuthApiError } from "../auth/api.ts";
 import { captureStorageSession } from "../lib/account-storage.ts";
 import { useDraftGuard } from "../study/organization/useDraftGuard.ts";
 import { createReviewedClassroomApi, type ReviewedAction, type ReviewedSession } from "./reviewed-classroom-api.ts";
-import { restoreReviewedDraft, saveReviewedDraft, readReviewedAction, saveReviewedAction, clearReviewedAction, sameDraft, backupReviewedDraft } from "./reviewed-classroom-local.ts";
-import { isNativeAiExposure, isNativeBeforeChat, isNativeLessonAction, isNativeLessonDraft, isTrustedNativeEvent, NATIVE_LESSON_PROTOCOL, parseNativeLaunch, type NativeLaunch } from "./native-openmaic-protocol.ts";
+import { readReviewedAction, saveReviewedAction, clearReviewedAction } from "./reviewed-classroom-local.ts";
+import { activeDraft, activePracticeId, restoreNativeDraft as restoreReviewedDraft, saveNativeDraft as saveReviewedDraft, sameNativeDraft as sameDraft, backupNativeDraft as backupReviewedDraft } from "./native-practice-local.ts";
+import { isNativeAiExposure, isNativeBeforeChat, isNativePracticeUpdated, isNativeRequestFinished, isNativeLessonAction, isNativeLessonDraft, isTrustedNativeEvent, NATIVE_LESSON_PROTOCOL, parseNativeLaunch, type NativeLaunch } from "./native-openmaic-protocol.ts";
 import "./native-openmaic-classroom.css";
 
 /** Host only: all classroom visuals/playback/chat run in the fork's actual ClassroomSurface. */
@@ -14,12 +15,13 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
   const { request } = useAuth(), api = useMemo(() => createReviewedClassroomApi(request), [request]);
   const restored = useMemo(() => restoreReviewedDraft(initial), [initial]);
   const [session, setSession] = useState(initial), state = useRef(initial);
-  const restoredDirty = restored.edited || !sameDraft(restored.answer, initial.draft.answer);
+  const restoredDirty = restored.edited || !sameDraft(restored.answer, activeDraft(initial).answer);
   const local = useRef(restored.answer), edited = useRef(restoredDirty);
   const [dirty, setDirty] = useState(restoredDirty);
   const [launch, setLaunch] = useState<NativeLaunch | null>(null), launchRef = useRef<NativeLaunch | null>(null);
   const [pending, setPending] = useState(() => readReviewedAction(initial.id)), pendingRef = useRef(pending);
   const [busy, setBusy] = useState(false), busyRef = useRef(false);
+  const activeNativeRequest = useRef<string | null>(null), [modelBusy, setModelBusy] = useState(false), queuedNativeRefresh = useRef<MessageEvent | null>(null);
   const [error, setError] = useState(""), [conflict, setConflict] = useState<ReviewedSession | null>(restored.conflict ? initial : null);
   const [loaded, setLoaded] = useState(false), [reload, setReload] = useState(0);
   const [loadSlow, setLoadSlow] = useState(false), lessonReady = useRef(false), loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -28,21 +30,23 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
   const guardDone = useDraftGuard(dirty || !!pending);
   state.current = session; pendingRef.current = pending; launchRef.current = launch;
 
-  const push = useCallback((requestId?: string, problem?: string, blocked = !!pendingRef.current) => {
+  const push = useCallback((requestId?: string, problem?: string, blocked = !!pendingRef.current || !!activeNativeRequest.current) => {
     const l = launchRef.current;
     if (l) frame.current?.contentWindow?.postMessage({ protocol: NATIVE_LESSON_PROTOCOL, type: "studyc:lesson:state", sessionId: initial.id, nonce: l.nonce,
       session: state.current, requestId, error: problem, blocked, localDraft: edited.current && state.current.currentStep ? {
-        stepId: state.current.currentStep.id, version: state.current.version, revision: state.current.draft.revision, answer: local.current, edited: true,
+        stepId: state.current.currentStep.id, version: state.current.version, revision: activeDraft(state.current).revision, practiceId: activePracticeId(state.current), answer: local.current, edited: true,
       } : undefined }, new URL(l.url).origin);
   }, [initial.id]);
   function accept(next: ReviewedSession, confirmedAction?: ReviewedAction["action"]) {
     if (next.version < state.current.version) return;
     const previous = state.current;
-    const confirmedSave = confirmedAction === "save_draft" && sameDraft(local.current, next.draft.answer);
-    if (next.currentStep?.id !== previous.currentStep?.id || confirmedSave || !edited.current) {
-      edited.current = false; local.current = next.draft.answer;
-    }
-    setDirty(edited.current || !sameDraft(local.current, next.draft.answer));
+    const confirmedSave = ["save_draft", "practice_save_draft"].includes(confirmedAction ?? "") && sameDraft(local.current, activeDraft(next).answer);
+    const switched = next.currentStep?.id !== previous.currentStep?.id || activePracticeId(next) !== activePracticeId(previous);
+    if (switched) {
+      const restored = restoreReviewedDraft(next); local.current = restored.answer; edited.current = restored.edited || !sameDraft(restored.answer, activeDraft(next).answer);
+      if (restored.conflict) setConflict(next);
+    } else if (confirmedSave || !edited.current) { edited.current = false; local.current = activeDraft(next).answer; }
+    setDirty(edited.current || !sameDraft(local.current, activeDraft(next).answer));
     state.current = next; setSession(next);
     if (next.currentStep && !saveReviewedDraft(next, local.current, edited.current)) throw Error("输入副本未能保存在这台设备，请先留在课堂。");
   }
@@ -57,7 +61,7 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
       // waiting until its durable command is recovered, rather than roll it back.
       if (!pendingRef.current) push(lastRequest.current, message);
     } }
-    finally { busyRef.current = false; if (valid()) setBusy(false); }
+    finally { busyRef.current = false; if (valid()) { setBusy(false); const queued = queuedNativeRefresh.current; queuedNativeRefresh.current = null; if (queued) queueMicrotask(() => handle.current(queued)); } }
   }
   async function send(input: ReviewedAction, signal: AbortSignal, valid: () => boolean, receiptOnly = false) {
     if (!saveReviewedAction(initial.id, input)) throw Error("操作副本未保存，请允许网站存储后重试。");
@@ -75,11 +79,13 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
     }
   }
   const command = (action: ReviewedAction["action"], extra = {}) => ({ clientRequestId: crypto.randomUUID(), expectedVersion: state.current.version,
-    stepId: state.current.currentStep!.id, action, ...extra }) as ReviewedAction;
+    stepId: state.current.currentStep!.id, action,
+    ...(action.startsWith("practice_") ? { practiceId: state.current.practice!.id, draftRevision: state.current.practice!.draft.revision } : {}),
+    ...(action === "select_practice" ? { practiceId: activePracticeId(state.current), draftRevision: state.current.practice?.draft.revision ?? null } : {}), ...extra }) as ReviewedAction;
   async function flush(signal: AbortSignal, valid: () => boolean) {
-    if (edited.current || !sameDraft(local.current, state.current.draft.answer)) {
-      if (!state.current.capabilities.canSaveDraft) throw Error("请先恢复课堂，再保存输入。");
-      await send(command("save_draft", { draftRevision: state.current.draft.revision, answer: local.current }), signal, valid);
+    if (edited.current || !sameDraft(local.current, activeDraft(state.current).answer)) {
+      if (!(state.current.practice?.capabilities ?? state.current.capabilities).canSaveDraft) throw Error("请先恢复课堂，再保存输入。");
+      await send(command(state.current.practice ? "practice_save_draft" : "save_draft", { draftRevision: activeDraft(state.current).revision, answer: local.current }), signal, valid);
     }
   }
   const handle = useRef<(event: MessageEvent) => void>(() => {});
@@ -90,14 +96,15 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
     if (m.type === "studyc:lesson:ready") {
       lessonReady.current = true; setLoadSlow(false); if (loadTimer.current) clearTimeout(loadTimer.current);
       setLoaded(true); push();
-      if (edited.current && !pendingRef.current && !conflict && !busyRef.current && state.current.capabilities.canSaveDraft)
+      if (edited.current && !pendingRef.current && !conflict && !busyRef.current && !activeNativeRequest.current && (state.current.practice?.capabilities ?? state.current.capabilities).canSaveDraft)
         void work(async (signal, valid) => { await flush(signal, valid); if (valid()) push(); });
       return;
     }
     if (isNativeLessonDraft(m)) {
+      if (activeNativeRequest.current) { push(undefined, "老师正在处理，请稍等或取消后再修改。"); return; }
       // Synchronous account storage happens on every edit, before the iframe's
       // debounce/API call. A reload in that interval therefore keeps the input.
-      if (m.stepId !== state.current.currentStep?.id || m.draftRevision !== state.current.draft.revision || state.current.status !== "active") {
+      if (m.stepId !== state.current.currentStep?.id || m.draftRevision !== activeDraft(state.current).revision || (m.practiceId ?? null) !== activePracticeId(state.current) || state.current.status !== "active") {
         push(undefined, "课堂位置已变化，请核对保存的输入。"); return;
       }
       local.current = m.answer; edited.current = true; setDirty(true);
@@ -113,7 +120,7 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
         nativeWindow.postMessage({ protocol: NATIVE_LESSON_PROTOCOL, type: "studyc:native:chat-ready", sessionId: initial.id,
           nonce: l.nonce, requestId: m.requestId, ...(problem ? { error: problem } : {}) }, new URL(l.url).origin);
       };
-      if (busyRef.current || pendingRef.current || conflict) { reply("正在核对课堂的保存结果。请等保存完成，再发送问题。"); return; }
+      if (busyRef.current || pendingRef.current || conflict || activeNativeRequest.current) { reply("正在核对课堂的保存结果。请等保存完成，再发送问题。"); return; }
       if (state.current.status !== "active") { reply("请先继续课堂，再向老师提问。"); return; }
       void work(async (signal, valid) => {
         let problem: string | undefined, needsReconcile = false;
@@ -121,13 +128,13 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
         try {
           const latest = await api.load(initial.id, signal);
           if (!valid()) return;
-          if (edited.current && (latest.currentStep?.id !== state.current.currentStep?.id || latest.draft.revision !== state.current.draft.revision)) {
+          if (edited.current && (latest.currentStep?.id !== state.current.currentStep?.id || activeDraft(latest).revision !== activeDraft(state.current).revision || activePracticeId(latest) !== activePracticeId(state.current))) {
             needsReconcile = true;
             setConflict(latest);
             throw Error("另一个页面更新了课堂。请先核对输入，再发送问题。");
           }
           accept(latest);
-          if (latest.status !== "active" || latest.deliveries.some(d => d.status === "issued"))
+          if (latest.status !== "active" || (latest.practice?.deliveries ?? latest.deliveries).some(d => d.status === "issued"))
             throw Error(latest.status !== "active" ? "请先继续课堂，再向老师提问。" : "请先确认已显示的提示，再发送新问题。");
           await flush(signal, valid);
           if (!valid()) return;
@@ -141,9 +148,10 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
             throw Error("课堂刚刚更新，请核对最新进度后再发送问题。");
           }
           accept(verified);
-          if (edited.current || !sameDraft(local.current, verified.draft.answer))
+          if (edited.current || !sameDraft(local.current, activeDraft(verified).answer))
             throw Error("还有输入尚未确认保存，请稍后重新发送问题。");
-          push(); // The lesson sees the confirmed revision before chat starts.
+          activeNativeRequest.current = m.requestId; setModelBusy(true);
+          push(); // Lock the confirmed activity before the native request starts.
           reply();
         } catch (e) {
           if (!valid()) return;
@@ -151,45 +159,61 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
           setError(problem);
           reply(problem);
         } finally {
-          if (valid()) push(undefined, problem, needsReconcile || !!pendingRef.current);
+          if (valid()) push(undefined, problem, needsReconcile || !!pendingRef.current || !!activeNativeRequest.current);
         }
       });
       return;
     }
+    if (isNativeRequestFinished(m)) {
+      if (activeNativeRequest.current !== m.requestId) return;
+      activeNativeRequest.current = null; setModelBusy(false); push(); return;
+    }
+    if (isNativePracticeUpdated(m)) {
+      if (activeNativeRequest.current && activeNativeRequest.current !== m.requestId) return;
+      if (busyRef.current) { queuedNativeRefresh.current = event; return; }
+      if (pendingRef.current || conflict) return;
+      void work(async (signal, valid) => {
+        const latest = await api.load(initial.id, signal); if (!valid()) return;
+        if (latest.version < m.sessionVersion) throw Error("新的练习还没有保存，请稍后重试。");
+        accept(latest); push(m.requestId);
+      });
+      return;
+    }
     if (isNativeAiExposure(m)) {
+      if (activeNativeRequest.current && m.nativeRequestId !== activeNativeRequest.current) return;
       if (busyRef.current || pendingRef.current || conflict) return; // Native side retries until acknowledged.
       lastRequest.current = m.requestId;
       void work(async (signal, valid) => {
         const latest = await api.load(initial.id, signal); if (!valid()) return; accept(latest);
-        const delivery = latest.deliveries.find(d => d.id === m.deliveryId && d.source === "model");
-        if (delivery?.status === "issued") await send(command("ack_help", { deliveryId: delivery.id }), signal, valid);
+        const delivery = (latest.practice?.deliveries ?? latest.deliveries).find(d => d.id === m.deliveryId && d.source === "model");
+        if (delivery?.status === "issued") await send(command(latest.practice ? "practice_ack_help" : "ack_help", { deliveryId: delivery.id }), signal, valid);
         if (valid()) push(m.requestId);
       });
       return;
     }
     if (!isNativeLessonAction(m)) return;
+    if (busyRef.current || pendingRef.current || conflict || activeNativeRequest.current) { push(m.requestId, activeNativeRequest.current ? "老师正在处理这次请求，请稍等或先取消。" : "请先核对尚未保存的操作。"); return; }
     lastRequest.current = m.requestId;
-    if (busyRef.current || pendingRef.current || conflict) { push(m.requestId, "请先核对尚未保存的操作。"); return; }
     if (m.action === "leave") {
       if (!edited.current && !pendingRef.current) guardDone();
       if (!onNavigate("/platform/courses")) push(m.requestId);
       return;
     }
     const action = m.action;
-    if (m.expectedVersion !== state.current.version || m.stepId !== state.current.currentStep?.id || m.draftRevision !== state.current.draft.revision) {
+    if (m.expectedVersion !== state.current.version || m.stepId !== state.current.currentStep?.id || m.draftRevision !== activeDraft(state.current).revision || (m.practiceId ?? null) !== activePracticeId(state.current)) {
       push(m.requestId, "课堂位置已变化，已恢复最新进度。"); return;
     }
-    if (m.edited || !sameDraft(m.answer, state.current.draft.answer)) {
+    if (m.edited || !sameDraft(m.answer, activeDraft(state.current).answer)) {
       local.current = m.answer; edited.current = true; setDirty(true);
       if (!saveReviewedDraft(state.current, m.answer, true)) { push(m.requestId, "输入未保存，请允许网站存储。"); return; }
     }
     void work(async (signal, valid) => {
-      if (action !== "resume" && action !== "ack_help") await flush(signal, valid);
+      if (action !== "resume" && action !== "ack_help" && action !== "practice_ack_help") await flush(signal, valid);
       if (!valid()) return;
-      if (action !== "save_draft") {
-        if (action === "next" && !state.current.capabilities.canNext) throw Error("请先提交当前答案，再继续。");
-        await send(command(action, action === "submit" ? { draftRevision: state.current.draft.revision, answer: local.current, adultHelp: m.adultHelp ?? "unknown" }
-          : action === "ack_help" ? { deliveryId: m.deliveryId } : {}), signal, valid);
+      if (action !== "save_draft" && action !== "practice_save_draft") {
+        if (action === "next" && (state.current.practice || !state.current.capabilities.canNext)) throw Error("请先提交当前答案，再继续。");
+        await send(command(action, action === "submit" || action === "practice_submit" ? { draftRevision: activeDraft(state.current).revision, answer: local.current, adultHelp: m.adultHelp ?? "unknown" }
+          : action === "ack_help" || action === "practice_ack_help" ? { deliveryId: m.deliveryId } : action === "select_practice" ? { direction: m.direction } : {}), signal, valid);
       }
       if (valid()) push(m.requestId);
     });
@@ -210,9 +234,9 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
   }, [request, initial.id, reload]);
   function adopt(keep: boolean) {
     if (!conflict || !backupReviewedDraft(state.current, local.current)) return;
-    if (!keep || conflict.currentStep?.id !== state.current.currentStep?.id) { local.current = conflict.draft.answer; edited.current = false; }
+    if (!keep || conflict.currentStep?.id !== state.current.currentStep?.id || activePracticeId(conflict) !== activePracticeId(state.current)) { local.current = activeDraft(conflict).answer; edited.current = false; }
     if (conflict.currentStep && !saveReviewedDraft(conflict, local.current, edited.current)) { setError("输入副本没有保存，暂不替换当前进度。"); return; }
-    setDirty(edited.current || !sameDraft(local.current, conflict.draft.answer));
+    setDirty(edited.current || !sameDraft(local.current, activeDraft(conflict).answer));
     state.current = conflict; setSession(conflict); setConflict(null); setError(""); push(lastRequest.current);
   }
   function frameLoaded() {
@@ -224,7 +248,7 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
   }
   return <section className="native-classroom" aria-label="OpenMAIC 原生课堂">
     <header className="native-classroom-bar"><button onClick={() => { if (!edited.current && !pending) guardDone(); onNavigate("/platform/courses"); }}><ArrowLeft size={17}/>我的课程</button>
-      <strong>StudyC <span>· {initial.title}</span></strong><span role="status">{busy || pending ? "正在保存…" : edited.current ? "本机输入待保存" : session.status === "completed" ? "学习记录已保存" : "进度已保存"}</span>
+      <strong>StudyC <span>· {initial.title}</span></strong><span role="status">{modelBusy ? "老师正在处理…" : busy || pending ? "正在保存…" : edited.current ? "本机输入待保存" : session.status === "completed" ? "学习记录已保存" : "进度已保存"}</span>
     </header>
     {error ? <div className="native-classroom-notice" role="alert">{error}{!pending && !conflict ? <button onClick={() => setReload(n => n + 1)}><RotateCcw size={14}/>重新打开</button> : null}</div> : null}
     {pending ? <div className="native-classroom-notice"><span>正在核对上一次操作，请先留在这里。</span><button disabled={busy} onClick={() => void work(async (s, v) => { await send(pending, s, v, true); if (v()) push(lastRequest.current); })}>查询保存结果</button><button disabled={busy} onClick={() => void work(async (s, v) => { await send(pending, s, v); if (v()) push(lastRequest.current); })}>原样重试</button></div> : null}

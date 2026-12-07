@@ -40,10 +40,14 @@ function installBridge(config) {
   const choices = { whole: "整块地", base: "蔬菜地", outside: "没有种菜的部分" };
   const formulas = { add: "3/5+2/3", multiply: "3/5×2/3", divide: "3/5÷2/3" };
   let session = null, pending = null, dirty = false, error = "", saveTimer = null, hostBlocked = false;
-  let selectedHelpId = null, closeAfterAck = false, nextAfterAck = false, adultHelp = "unknown";
+  let selectedHelpId = null, closeAfterAck = false, nextAfterAck = false, adultHelp = "unknown", practiceAnswer = null;
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const post = data => window.parent.postMessage({ protocol: config.protocol, sessionId: config.sessionId, nonce: config.nonce, ...data }, "*");
+  const active = () => session?.practice ?? session;
+  const practiceId = () => session?.practice?.id ?? null;
+  const emptyPractice = () => ({ kind: "nested_fraction", referenceId: null, operation: null, numerator: "", denominator: "" });
   function answer() {
+    if (session?.practice) return { ...(practiceAnswer ?? emptyPractice()) };
     const t = currentTask(), d = t.draft;
     if (!session?.currentStep?.task) return null;
     if (t.id === "check") return { kind: "reference_choice", choiceId: choiceIds[d.choice] ?? null };
@@ -60,17 +64,19 @@ function installBridge(config) {
     if (a === null || b === null) return a === b;
     if (!a || !b || a.kind !== b.kind) return false;
     return a.kind === "reference_choice" ? a.choiceId === b.choiceId : a.numerator === b.numerator && a.denominator === b.denominator &&
-      (a.kind === "area_fraction" ? a.figureId === b.figureId : a.operation === b.operation);
+      (a.kind === "area_fraction" ? a.figureId === b.figureId : a.kind === "nested_fraction" ? a.referenceId === b.referenceId && a.operation === b.operation : a.operation === b.operation);
   }
   function emit(action, extra = {}) {
     if (!session || pending || hostBlocked || !session.currentStep && action !== "leave") return;
     if (session.status !== "active" && !["resume", "finish", "leave"].includes(action)) return;
+    if (session.practice && ["save_draft", "submit", "request_help", "ack_help"].includes(action)) action = "practice_" + action;
+    if (session.practice && action === "next") return;
     clearTimeout(saveTimer);
     error = "";
     pending = { type: "studyc:lesson:action", requestId: crypto.randomUUID(), action,
       expectedVersion: session.version, stepId: session.currentStep?.id ?? null,
-      draftRevision: session.draft.revision, answer: answer(), edited: dirty,
-      ...(action === "submit" ? { adultHelp } : {}), ...extra };
+      draftRevision: active().draft.revision, practiceId: practiceId(), answer: answer(), edited: dirty,
+      ...(["submit", "practice_submit"].includes(action) ? { adultHelp } : {}), ...extra };
     updateControls();
     post(pending);
   }
@@ -80,16 +86,16 @@ function installBridge(config) {
   }
   function edited() {
     dirty = true;
-    currentTask().draftRevision = session.draft.revision + 1;
+    if (!session.practice) currentTask().draftRevision = session.draft.revision + 1;
     currentTask().validationMessage = null;
     error = "";
     post({ type: "studyc:lesson:draft", expectedVersion: session.version, stepId: session.currentStep.id,
-      draftRevision: session.draft.revision, answer: answer(), edited: true });
+      draftRevision: active().draft.revision, practiceId: practiceId(), answer: answer(), edited: true });
     scheduleSave();
   }
-  canAdvanceTask = () => !!session?.capabilities.canNext && !dirty && !pending;
+  canAdvanceTask = () => !session?.practice && !!session?.capabilities.canNext && !dirty && !pending;
   renderTask = function () {
-    const result = nativeRenderTask();
+    const result = session?.practice ? renderPracticeVariant() : nativeRenderTask();
     // Native renderer keeps its exact picture/options/fields. Feedback is
     // sourced from the last authenticated receipt, never gradeTask().
     const choices = { unknown: "不清楚，先如实保留", none: "没有帮助，自己完成", access_only: "只帮忙读题或按原话输入", math_hint: "给过数学提示", answer: "讲过做法或答案" };
@@ -104,6 +110,51 @@ function installBridge(config) {
     const last = session?.attempts.at(-1);
     return escape(last?.grade.feedback ?? "");
   };
+  function practiceDiagram(diagram) {
+    const colors = ["var(--teal)", "var(--focus)", "var(--pink)"], w = 440 / diagram.columns, h = 220 / diagram.rows;
+    let cells = "";
+    for (let i = 0; i < diagram.rows * diagram.columns; i++) {
+      let layer = -1;
+      diagram.layers.forEach((l, n) => { if (l.cells.includes(i)) layer = n; });
+      const x = 20 + i % diagram.columns * w, y = 38 + Math.floor(i / diagram.columns) * h;
+      cells += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${layer < 0 ? "var(--surface)" : colors[layer]}" stroke="var(--border)" stroke-width="1.5"/>`;
+      if (layer > 0) cells += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#variant-hatch)"/>`;
+    }
+    const tomatoIndex = diagram.layers.findIndex(l => l.id === "tomato");
+    const legend = diagram.layers.map((l, i) => {
+      const includesTomato = l.id === "vegetable" && tomatoIndex >= 0;
+      const background = includesTomato ? `linear-gradient(90deg,${colors[i]} 50%,${colors[tomatoIndex]} 50%)` : colors[i];
+      const label = includesTomato ? `${l.label}（含番茄区域）` : l.label;
+      return `<span><i class="swatch" style="background:${background}"></i>${escape(label)}</span>`;
+    }).join("");
+    return `<svg viewBox="0 0 480 290" role="img" aria-label="完整单位1和题目给出的嵌套区域，不标出最后所求部分" style="display:block;width:100%;max-width:560px;margin:16px auto">
+      <defs><pattern id="variant-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 2L2-2M0 8L8 0M6 10L10 6" stroke="var(--surface)" stroke-opacity=".4" stroke-width="2"/></pattern></defs>
+      <text x="240" y="22" text-anchor="middle" font-size="17" fill="var(--text)">整块地 = 1</text>${cells}
+      <rect data-whole-boundary x="20" y="38" width="440" height="220" fill="none" stroke="var(--primary)" stroke-width="3"/>
+      </svg><div class="legend">${legend}<span><i class="swatch" style="background:var(--surface)"></i>其余部分</span></div>`;
+  }
+  function renderPracticeVariant() {
+    const p = session.practice, t = p.task, d = practiceAnswer ?? emptyPractice(), last = p.attempts.at(-1);
+    const currentSubmitted = last && !dirty && !p.capabilities.canSubmit && equivalent(last.answer, p.draft.answer);
+    const feedback = last ? `<div class="feedback ${currentSubmitted ? last.grade.status === "correct" ? "ok" : "no" : "info"}">${currentSubmitted ? escape(last.grade.feedback) : "答案已修改，请重新提交。"}</div>` : "";
+    const symbol = { multiply: "×", add: "+", divide: "÷" };
+    return `<div class="card" data-practice-id="${escape(p.id)}">
+      <div class="kicker">${p.direction === "harder" ? "进阶练习" : "简化练习"}</div><h2>${escape(t.title)}</h2>
+      <p>${escape(t.prompt).replace(/\n/g, "<br>")}</p>
+      ${practiceDiagram(t.diagram)}
+      <ol style="padding-left:26px;font-size:18px">${t.factors.map(f => `<li>${escape(f.label)}：${f.numerator}/${f.denominator}</li>`).join("")}</ol>
+      <p style="margin-top:18px"><strong>${escape(t.referencePrompt)}</strong></p>
+      ${t.referenceOptions.map(o => `<button class="choice" data-action="reference" data-value="${escape(o.id)}" aria-pressed="${d.referenceId === o.id}">${escape(o.label)}</button>`).join("")}
+      <p style="margin-top:18px"><strong>选出合适的算式</strong></p>
+      ${t.operations.map(op => `<button class="choice" data-action="operation" data-value="${op}" aria-pressed="${d.operation === op}">${t.factors.map(f => `${f.numerator}/${f.denominator}`).join(` ${symbol[op]} `)}</button>`).join("")}
+      <p>最后所求部分占整块地的：</p><div class="frac-wrap"><div class="frac-input">
+        <input data-testid="numerator" data-field="numerator" value="${escape(d.numerator)}" inputmode="numeric" autocomplete="off" aria-label="分子"><div class="frac-bar"></div>
+        <input data-testid="denominator" data-field="denominator" value="${escape(d.denominator)}" inputmode="numeric" autocomplete="off" aria-label="分母"></div></div>
+      ${feedback}<p class="small">这道练习已提交 ${p.attempts.length} 次。原题的答案与进度已保留。</p>
+      <div class="btn-row"><button class="btn btn-primary" data-action="submit" data-testid="submit">提交这道练习</button>
+        <button class="btn" data-action="help" data-testid="help">求助</button><button class="btn" data-action="clear" data-testid="clear">清空本题</button>
+        <button class="btn btn-ghost" data-action="return-original" data-testid="return-original">回到原题</button></div></div>`;
+  }
   renderReport = function () {
     const p = session.progress;
     return `<div class="card"><div class="kicker">本次课堂记录</div><h1>本次课堂小结</h1>
@@ -113,7 +164,7 @@ function installBridge(config) {
       <p class="small">原始答案、订正和帮助记录已保存在 StudyC，回来可以继续查看。</p>
       <div class="btn-row">${session.status === "completed" ? '<button class="btn btn-primary" data-action="leave">回到我的课程</button>' : '<button class="btn btn-primary" data-action="end-report">结束并保存记录</button>'}</div></div>`;
   };
-  function currentDelivery() { return session?.deliveries.find(d => d.id === selectedHelpId) ?? null; }
+  function currentDelivery() { return active()?.deliveries.find(d => d.id === selectedHelpId) ?? null; }
   renderHelp = function () {
     const delivery = currentDelivery();
     if (!delivery) return;
@@ -137,9 +188,9 @@ function installBridge(config) {
       const action = el.getAttribute("data-action");
       el.disabled = disabled;
       if (!pending && !hostBlocked && session && (action === "resume" && session.capabilities.canResume || action === "leave" && session.status === "completed")) el.disabled = false;
-      if (!disabled && action === "submit") el.disabled = !dirty && !session.capabilities.canSubmit;
+      if (!disabled && action === "submit") el.disabled = !dirty && !active().capabilities.canSubmit;
       if (!disabled && (action === "next-task" || action === "end-report")) el.disabled = dirty || !session.capabilities.canNext;
-      if (!disabled && action === "help") el.disabled = !session.capabilities.canRequestHelp && !session.deliveries.some(d => d.status === "acknowledged");
+      if (!disabled && action === "help") el.disabled = !active().capabilities.canRequestHelp && !active().deliveries.some(d => d.status === "acknowledged");
     });
     let controls = root.querySelector("[data-studyc-controls]");
     if (!controls) { controls = document.createElement("div"); controls.dataset.studycControls = ""; root.appendChild(controls); }
@@ -162,13 +213,13 @@ function installBridge(config) {
   // Do not expose future tasks, hidden hints, local grading or invented reports.
   buildObservation = function () {
     return { summary: session ? `当前步骤：${session.currentStep?.name ?? "本次结束"}。${dirty ? "草稿尚未提交。" : "记录以服务器为准。"}` : "课堂正在读取。",
-      state: { phase: state.phase, currentTask: { taskId: session?.currentStep?.task?.id ?? null, phase: state.phase,
-        draftAnswer: session ? answer() : null, draftRevision: session?.draft.revision ?? 0,
+      state: { phase: state.phase, currentTask: { taskId: session?.practice?.task.id ?? session?.currentStep?.task?.id ?? null, phase: state.phase,
+        draftAnswer: session ? answer() : null, draftRevision: active()?.draft.revision ?? 0, practiceId: practiceId(),
         draftStatus: dirty ? "local_unsubmitted" : "server_saved_not_new_evidence", canAdvance: canAdvanceTask() },
-        submissions: (session?.attempts ?? []).map(a => ({ taskId: session.currentStep?.task?.id, attemptNumber: a.number,
+        submissions: (active()?.attempts ?? []).map(a => ({ taskId: session.practice?.task.id ?? session.currentStep?.task?.id, attemptNumber: a.number,
           answer: a.answer, correct: a.grade.status === "correct", helpLevel: a.helpLevel, submittedAt: a.createdAt })),
         helpPanel: { isOpen: state.helpPanel.isOpen, displayedLevel: state.helpPanel.displayedLevel },
-        deliveredHelp: (session?.deliveries ?? []).filter(d => d.status === "acknowledged").map(d => ({ id: d.id, text: d.text, level: d.level })),
+        deliveredHelp: (active()?.deliveries ?? []).filter(d => d.status === "acknowledged").map(d => ({ id: d.id, text: d.text, level: d.level })),
         progress: session?.progress ?? null } };
   };
   function receive(event) {
@@ -177,15 +228,17 @@ function installBridge(config) {
     const next = message.session;
     if (!next || next.id !== config.sessionId || next.runtime !== "mkt-002.classroom.v1" || !Number.isInteger(next.version) || session && next.version < session.version) return;
     if (pending && message.requestId !== pending.requestId) return;
-    const previousStep = session?.currentStep?.id;
+    const previousStep = session?.currentStep?.id, previousPractice = practiceId();
+    const nextPractice = next.practice?.id ?? null, nextActive = next.practice ?? next;
+    const sameActivity = previousStep === next.currentStep?.id && previousPractice === nextPractice;
     const local = session ? answer() : null;
     const restored = message.localDraft;
     const restoreLocal = restored?.edited === true && restored.stepId === next.currentStep?.id && restored.version === next.version &&
-      restored.revision === next.draft.revision && validDraftForStep(restored.answer, next.currentStep?.name);
-    const savedLocal = dirty && session && next.draft.revision > session.draft.revision && equivalent(local, next.draft.answer);
+      restored.revision === nextActive.draft.revision && (restored.practiceId ?? null) === nextPractice && validDraftForStep(restored.answer, nextPractice ? "nested_fraction" : next.currentStep?.name);
+    const savedLocal = dirty && sameActivity && session && nextActive.draft.revision > active().draft.revision && equivalent(local, nextActive.draft.answer);
     // An AI delivery/state refresh may arrive before the debounce saves local
     // input. Only this document's successful command receipt can replace it.
-    const preserve = !savedLocal && dirty && previousStep === next.currentStep?.id && (!!message.error || !message.requestId);
+    const preserve = !savedLocal && dirty && sameActivity && (!!message.error || !message.requestId);
     pending = null;
     hostBlocked = message.blocked === true;
     session = next;
@@ -195,16 +248,19 @@ function installBridge(config) {
     state.phase = next.status === "completed" || name === "report" ? "report" : name === "teaching" ? "teach" : name === "opening" ? "opening" : "task";
     state.taskIndex = Math.max(0, TASK_DEFS.findIndex(t => t.id === name));
     state.needSupplement = next.adaptation.path === "supplement";
-    if (previousStep !== next.currentStep?.id) { state.teachStep = 0; selectedHelpId = null; adultHelp = "unknown"; }
+    if (!sameActivity) { state.teachStep = 0; selectedHelpId = null; adultHelp = "unknown"; }
     const task = currentTask();
-    task.draft = localDraft(restoreLocal ? restored.answer : preserve ? local : next.draft.answer, task);
-    task.draftRevision = next.draft.revision + (dirty ? 1 : 0);
-    task.submissions = next.attempts.map(a => ({ taskId: task.id, answer: localDraft(a.answer, task), correct: a.grade.status === "correct",
-      // Only the current submitted answer may activate native feedback. The
-      // host's canNext remains authoritative even when a field is edited back.
-      draftRevision: !dirty && equivalent(a.answer, next.draft.answer) && !next.capabilities.canSubmit ? task.draftRevision : -1,
-      hintsSeenBeforeSubmit: [], helpLevel: a.helpLevel, submittedAt: Date.parse(a.createdAt) }));
-    const issued = next.deliveries.find(d => d.status === "issued");
+    const nextAnswer = restoreLocal ? restored.answer : preserve ? local : nextActive.draft.answer;
+    if (session.practice) practiceAnswer = nextAnswer ? { ...nextAnswer } : emptyPractice();
+    else {
+      practiceAnswer = null;
+      task.draft = localDraft(nextAnswer, task);
+      task.draftRevision = next.draft.revision + (dirty ? 1 : 0);
+      task.submissions = next.attempts.map(a => ({ taskId: task.id, answer: localDraft(a.answer, task), correct: a.grade.status === "correct",
+        draftRevision: !dirty && equivalent(a.answer, next.draft.answer) && !next.capabilities.canSubmit ? task.draftRevision : -1,
+        hintsSeenBeforeSubmit: [], helpLevel: a.helpLevel, submittedAt: Date.parse(a.createdAt) }));
+    }
+    const issued = nextActive.deliveries.find(d => d.status === "issued");
     if (issued) selectedHelpId = issued.id;
     const continueHint = nextAfterAck && !message.error;
     if (closeAfterAck && !message.error) selectedHelpId = null;
@@ -215,6 +271,7 @@ function installBridge(config) {
   }
   function validDraftForStep(value, name) {
     if (!value || typeof value !== "object") return false;
+    if (name === "nested_fraction") return value.kind === "nested_fraction" && [null,"whole","vegetable","tomato"].includes(value.referenceId) && [null,"multiply","add","divide"].includes(value.operation) && typeof value.numerator === "string" && value.numerator.length <= 16 && typeof value.denominator === "string" && value.denominator.length <= 16;
     if (name === "check") return value.kind === "reference_choice" && [null, "whole", "base", "outside"].includes(value.choiceId);
     if (typeof value.numerator !== "string" || value.numerator.length > 16 || typeof value.denominator !== "string" || value.denominator.length > 16) return false;
     return name === "practice" ? value.kind === "area_fraction" && [null, "A", "B", "C"].includes(value.figureId) :
@@ -226,6 +283,16 @@ function installBridge(config) {
     if (action === "resume") { emit("resume"); return; }
     if (session.status !== "active") return;
     const task = currentTask();
+    if (action === "return-original") { emit("select_practice", { direction: "original" }); return; }
+    if (session.practice && ["reference", "operation", "clear"].includes(action)) {
+      if (action === "clear") practiceAnswer = emptyPractice();
+      else {
+        const key = action === "reference" ? "referenceId" : "operation", value = el.getAttribute("data-value");
+        if (practiceAnswer[key] === value) return;
+        practiceAnswer[key] = value;
+      }
+      edited(); render(); return;
+    }
     if (["choice", "figure", "formula", "clear"].includes(action)) {
       if (!session.currentStep?.task) return;
       if (action === "clear") task.draft = emptyDraft(task.kind);
@@ -243,7 +310,7 @@ function installBridge(config) {
     if (action === "submit") { emit("submit"); return; }
     if (action === "save") { emit("save_draft"); return; }
     if (action === "help") {
-      const last = session.deliveries.filter(d => d.source === "reviewed_course").at(-1);
+      const last = active().deliveries.filter(d => d.source === "reviewed_course").at(-1);
       if (last) { selectedHelpId = last.id; renderHelp(); publishCurrentState(); }
       else emit("request_help");
       return;
@@ -269,7 +336,8 @@ function installBridge(config) {
     if (!el.matches("input[data-field]") || !session || pending || hostBlocked || session.status !== "active" || !session.currentStep?.task) return;
     const field = el.getAttribute("data-field");
     if (field !== "numerator" && field !== "denominator") return;
-    currentTask().draft[field] = el.value.slice(0, 16);
+    if (session.practice) practiceAnswer[field] = el.value.slice(0, 16);
+    else currentTask().draft[field] = el.value.slice(0, 16);
     if (el.value.length > 16) el.value = el.value.slice(0, 16);
     edited();
     const feedback = app.querySelector(".card > .feedback");

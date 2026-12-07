@@ -9,7 +9,9 @@ import { fractionTaskFingerprints, gradeFractionTask, type FractionGrade } from 
 import {
   REVIEWED_CLASSROOM_VERSION, hasReviewedClassroomRuntime, reviewedStepNames, reviewedStartSchema, reviewedActionSchema, draftStateSchema,
   chooseInitialPath, chooseDiagnosticPath, type PathDecision, type ReviewedSessionPlan, type ReviewedReceipt,
+  selectPracticeSchema,
 } from "../market-courses/session-contracts.js";
+import { reviewedPractice, readPractice, publicPractice, practiceSource, practiceFingerprint, gradePractice, type PracticeState } from "../market-courses/practice.js";
 import { learnerFields, EMPTY_LEARNER_FIELDS, type LearnerFields } from "./learner.js";
 import { requireActiveUser } from "./identity.js";
 import { ensureLearnerIdentity } from "./learner-identity.js";
@@ -102,6 +104,7 @@ export class ReviewedMarketClassroomService {
     const decisionEvent = events.find(e => e.kind === "path_selected");
     const decision = decisionEvent ? decisionEvent.data.decision as PathDecision : p.initialDecision;
     const active = r.status === "active";
+    const practice = readPractice(events, this.stepId(r));
     let currentStep: Record<string, unknown> | null = null;
     if (name) {
       currentStep = { id: this.stepId(r), name, phase: task ? "tasks" : name, title: p.release.metadata.title };
@@ -120,16 +123,16 @@ export class ReviewedMarketClassroomService {
       source: p.source, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version,
       version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.step_ids.length,
       adaptation: { ...decision, selectedAfterDiagnosis: !!decisionEvent }, presentation: p.presentation,
-      currentStep, draft: r.draft,
+      currentStep, draft: r.draft, practice: practice ? publicPractice(practice, active) : null,
       attempts: currentAttempts.map(a => ({ id: a.id, stepId: a.step_id, number: a.number, first: a.number === 1, answer: a.response,
         grade: { status: a.grade.status, checks: a.grade.checks, feedback: a.grade.feedback }, helpLevel: a.help_level, createdAt: iso(a.created_at) })),
       deliveries: currentDeliveries.map(d => ({ id: d.id, helpId: d.help_id, ordinal: d.source === "reviewed_course" ? Number(d.help_id.split(":").at(-1)) : null, level: d.level,
         text: d.text, status: d.status, source: d.source, createdAt: iso(d.created_at), acknowledgedAt: d.acknowledged_at ? iso(d.acknowledged_at) : null })),
       progress: { attemptedTasks: new Set(attempts.map(a => a.step_id)).size, totalTasks: p.release.tasks.length,
         submissionCount: attempts.length, acknowledgedHints: deliveries.filter(d => d.status === "acknowledged").length },
-      capabilities: { canSaveDraft: active && !!task, canSubmit: active && !!task && r.draft.answer !== null && !pending && !submittedCurrent,
-        canNext: active && !pending && (!task || submittedCurrent && last!.grade.advanceAllowed),
-        canRequestHelp: active && !!task && !pending && currentDeliveries.filter(d => d.source === "reviewed_course").length < task.hints.length,
+      capabilities: { canSaveDraft: active && !!task && !practice, canSubmit: active && !!task && !practice && r.draft.answer !== null && !pending && !submittedCurrent,
+        canNext: active && !practice && !pending && (!task || submittedCurrent && last!.grade.advanceAllowed),
+        canRequestHelp: active && !!task && !practice && !pending && currentDeliveries.filter(d => d.source === "reviewed_course").length < task.hints.length,
         canPause: active, canResume: r.status === "paused", canFinish: r.status !== "completed" },
       createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null,
     };
@@ -196,7 +199,7 @@ export class ReviewedMarketClassroomService {
       const rows = await q.query<{ id: string }>("SELECT id FROM study_classroom_sessions WHERE user_id=$1 AND content_snapshot->>'schemaVersion'=$2 ORDER BY updated_at DESC,id DESC LIMIT 100", [user, REVIEWED_CLASSROOM_VERSION]);
       const items = [];
       for (const item of rows) {
-        const { currentStep, draft, attempts, deliveries, capabilities, ...summary } = await this.view(q, await this.row(q, user, item.id));
+        const { currentStep, draft, practice, attempts, deliveries, capabilities, ...summary } = await this.view(q, await this.row(q, user, item.id));
         items.push(summary);
       }
       return { items };
@@ -221,12 +224,15 @@ export class ReviewedMarketClassroomService {
       await requireActiveUser(q, user);
       const r = await this.row(q, user, id), view = await this.view(q, r);
       if (r.status !== "active" || !view.currentStep) throw blocked("请先恢复当前课堂，再提问。");
-      if (view.deliveries.some(d => d.status === "issued")) throw blocked("请先确认当前讲解已经显示，再向 AI 提问。");
+      const current = view.practice ?? view;
+      if (current.deliveries.some(d => d.status === "issued")) throw blocked("请先确认当前讲解已经显示，再向 AI 提问。");
       const body = { runtime: REVIEWED_CLASSROOM_VERSION, sessionId: id, courseId: r.course_id, courseVersion: r.course_version,
         courseTitle: view.title, sessionVersion: r.version, stepId: view.currentStep.id as string,
-        step: view.currentStep, currentAnswers: view.attempts,
-        currentDraft: { status: r.draft.answer !== null && view.attempts.length > 0 && !view.capabilities.canSubmit ? "matches_submitted_answer" : "unsubmitted_not_evidence", revision: r.draft.revision, answer: r.draft.answer },
-        deliveredHelp: view.deliveries.filter(d => d.status === "acknowledged").map(d => ({ id: d.id, level: d.level, text: d.text, source: d.source })),
+        practiceId: view.practice?.id ?? null,
+        step: view.practice ? { id: view.currentStep.id, name: view.currentStep.name, phase: "tasks", title: view.practice.task.title, task: view.practice.task } : view.currentStep,
+        currentAnswers: current.attempts,
+        currentDraft: { status: current.draft.answer !== null && current.attempts.length > 0 && !current.capabilities.canSubmit ? "matches_submitted_answer" : "unsubmitted_not_evidence", revision: current.draft.revision, answer: current.draft.answer },
+        deliveredHelp: current.deliveries.filter(d => d.status === "acknowledged").map(d => ({ id: d.id, level: d.level, text: d.text, source: d.source })),
         profile: { ageMonths: r.content_snapshot.learner.fields.ageMonths, readingSupport: r.content_snapshot.learner.fields.readingSupport,
           density: r.content_snapshot.presentation.density },
         policy: "只围绕当前步骤解释。首次错误、订正和未提交草稿必须区分。不要给出本题最终答案、预告后续题、替孩子作答、改判或宣布掌握。一次只给一个思考提示。" };
@@ -239,18 +245,27 @@ export class ReviewedMarketClassroomService {
     afterIssue?: (q: Transaction, info: { receipt: ReviewedReceipt; deliveryId: string; sessionVersion: number }) => Promise<void>;
   } = {}) {
     user = uuid.parse(user); id = uuid.parse(id);
-    const input = z.object({ clientRequestId: uuid, expectedVersion: z.number().int().positive(), stepId: z.string().min(1).max(120), turnId: uuid,
+    const input = z.object({ clientRequestId: uuid, expectedVersion: z.number().int().positive(), stepId: z.string().min(1).max(120), turnId: uuid, practiceId: uuid.nullable().optional(),
       text: z.string().transform(v => v.replace(/\r\n/g, "\n")).pipe(z.string().min(1).max(6000).refine(v => v.trim().length > 0 && !/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\uD800-\uDFFF]/u.test(v))) }).strict().parse(raw);
     const digest = courseContentHash({ runtime: REVIEWED_CLASSROOM_VERSION, action: "model_explanation", id, input });
     return this.db.tx(async q => {
       await requireActiveUser(q, user);
       let r = await this.row(q, user, id);
       const old = await this.oldCommand(q, user, input.clientRequestId, digest);
-      if (old) return { session: await this.view(q, r), receipt: receipt(old), replayed: true };
+      if (old) { if (old.session_id !== id) throw missing(); return { session: await this.view(q, r), receipt: receipt(old), replayed: true }; }
       if (r.version !== input.expectedVersion || this.stepId(r) !== input.stepId) throw conflict();
       if (r.status !== "active") throw blocked("课堂已暂停或结束，这段解释没有显示。");
       await hooks.beforeIssue?.(q);
       const view = await this.view(q, r), task = this.task(r);
+      if ((view.practice?.id ?? null) !== (input.practiceId ?? null)) throw conflict();
+      if (view.practice) {
+        const state = readPractice((await this.facts(q, r)).events, this.stepId(r))!;
+        const deliveryId = await this.issuePracticeHelp(q, r, state, { text: input.text, source: "model", turnId: input.turnId });
+        r = await this.update(q, r, {});
+        const saved = await this.saveCommand(q, r, input.clientRequestId, "practice_request_help", digest);
+        await hooks.afterIssue?.(q, { receipt: saved, deliveryId, sessionVersion: r.version });
+        return { session: await this.view(q, r), receipt: saved, replayed: false };
+      }
       if (view.deliveries.some(d => d.status === "issued")) throw blocked("请先核对已经发出的解释，再显示新内容。");
       if (view.deliveries.filter(d => d.source === "model").length >= 20) throw blocked("这一步的讲解已经很多，可以先休息一下。");
       const [d] = await q.query<{ id: string }>(`INSERT INTO study_classroom_deliveries(user_id,session_id,step_index,step_id,help_id,level,text,source,external_turn_id)
@@ -263,6 +278,66 @@ export class ReviewedMarketClassroomService {
       await hooks.afterIssue?.(q, { receipt: saved, deliveryId: d!.id, sessionVersion: r.version });
       return { session: await this.view(q, r), receipt: saved, replayed: false };
     }, this.lock(user));
+  }
+
+  async selectPractice(user: string, id: string, raw: unknown) {
+    user = uuid.parse(user); id = uuid.parse(id);
+    const input = selectPracticeSchema.parse(raw), digest = courseContentHash({ runtime: REVIEWED_CLASSROOM_VERSION, action: "select_practice", id, input });
+    return this.db.tx(async q => {
+      await requireActiveUser(q, user);
+      let r = await this.row(q, user, id);
+      const old = await this.oldCommand(q, user, input.clientRequestId, digest);
+      if (old) {
+        if (old.session_id !== id) throw missing();
+        return { session: await this.view(q, r), receipt: receipt(old), replayed: true, changed: false, reason: "该换题请求已处理，返回当前课堂。" };
+      }
+      const view = await this.view(q, r), current = view.practice;
+      if (r.version !== input.expectedVersion || this.stepId(r) !== input.stepId || input.practiceId !== (current?.id ?? null) || input.draftRevision !== (current?.draft.revision ?? null)) throw conflict();
+      if (r.status !== "active" || !["practice", "transfer"].includes(this.name(r) ?? "")) throw blocked("先进入练习并继续课堂，再调整难度。");
+      if (r.course_id !== "fraction-garden" || r.course_version !== 1) throw blocked("这节课暂时没有其他难度的练习。");
+      if ((current ?? view).deliveries.some(d => d.status === "issued")) throw blocked("请先确认当前讲解已显示，再切换题目。");
+      if (current?.direction === input.direction || !current && input.direction === "original") {
+        const reason = input.direction === "harder" ? "已是这节样课现有最高挑战级别。" : input.direction === "easier" ? "已是这节样课现有最简练习级别。" : "当前已经是原题。";
+        return { session: view, receipt: await this.saveCommand(q, r, input.clientRequestId, "select_practice", digest), replayed: false, changed: false, reason };
+      }
+      if (current) await this.event(q, r, "practice_closed", { practiceId: current.id, reason: input.direction === "original" ? "return_original" : "switch_variant", draftRevision: current.draft.revision });
+      if (input.direction !== "original") {
+        const history = (await this.facts(q, r)).events;
+        if (history.filter(e => e.kind === "practice_selected").length >= 30) throw blocked("这次课堂的加练已很多，请先休息一下。");
+        const definition = reviewedPractice(input.direction);
+        await this.event(q, r, "practice_selected", { practiceId: randomUUID(), definition, contentSha256: practiceSource(definition).contentSha256,
+          practiceFingerprint: practiceFingerprint(definition), presentation: "issued" });
+      }
+      r = await this.update(q, r, {});
+      return { session: await this.view(q, r), receipt: await this.saveCommand(q, r, input.clientRequestId, "select_practice", digest), replayed: false, changed: true,
+        reason: input.direction === "original" ? "已返回原题，你之前填写和提交的答案都还在。" : "已切换练习，请到左侧课堂作答。原题答案已保留。" };
+    }, this.lock(user));
+  }
+
+  private async issuePracticeHelp(q: Queryable, r: Row, practice: PracticeState, input: { source: "model"; text: string; turnId: string } | { source: "reviewed_course" }) {
+    if (input.source === "model" && practice.deliveries.some(d => d.helpId === `model:${input.turnId}`)) throw new GenerationError("idempotency_conflict", "这段讲解已准备好，请先查看当前讲解。");
+    if (practice.deliveries.some(d => d.status === "issued")) throw blocked("请先查看当前讲解，再继续这道练习。");
+    const ordinal = input.source === "reviewed_course" ? practice.deliveries.filter(d => d.source === "reviewed_course").length + 1 : null;
+    if (ordinal !== null && ordinal > practice.definition.hints.length || input.source === "model" && practice.deliveries.filter(d => d.source === "model").length >= 20) throw blocked("这道练习暂时没有新的讲解，可以先休息或返回原题。");
+    const deliveryId = randomUUID();
+    await this.event(q, r, "practice_help_issued", { practiceId: practice.id, deliveryId, ordinal, source: input.source,
+      level: input.source === "model" ? "E" : "P", text: input.source === "model" ? input.text : practice.definition.hints[ordinal! - 1],
+      helpId: input.source === "model" ? `model:${input.turnId}` : `practice:${practice.definition.variantId}:hint:${ordinal}`,
+      ...(input.source === "model" ? { turnId: input.turnId } : {}), practiceFingerprint: practiceFingerprint(practice.definition) });
+    return deliveryId;
+  }
+
+  private async practiceExposure(q: Queryable, r: Row, practice: PracticeState, adultHelp: string): Promise<Attempt["help_level"]> {
+    const history = await q.query<Event & { session_id: string }>(`SELECT e.* FROM study_classroom_events e
+      JOIN study_classroom_sessions s ON s.id=e.session_id AND s.user_id=e.user_id
+      WHERE e.user_id=$1 AND s.learner_id=$2 AND e.data->>'practiceFingerprint'=$3 ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, practiceFingerprint(practice.definition)]);
+    const delivered = history.filter(e => e.kind === "practice_help_acknowledged");
+    const adults = [adultHelp, ...history.filter(e => e.kind === "practice_submitted").map(e => e.data.adultHelp ?? "unknown")];
+    if (adults.includes("answer") || delivered.some(e => e.data.level === "E")) return "E";
+    if (adults.includes("math_hint") || delivered.some(e => e.data.level === "P")) return "P";
+    if (adults.includes("unknown") || history.some(e => e.kind === "practice_submitted" || e.kind === "practice_selected" && e.data.practiceId !== practice.id
+      || e.kind === "practice_help_issued" && !history.some(a => a.kind === "practice_help_acknowledged" && a.data.deliveryId === e.data.deliveryId))) return "unknown";
+    return "I";
   }
 
   private async update(q: Queryable, r: Row, patch: { index?: number; status?: Row["status"]; draft?: Row["draft"] }) {
@@ -299,7 +374,34 @@ export class ReviewedMarketClassroomService {
       if (r.status === "completed" || input.action === "resume" && r.status !== "paused"
         || !["resume", "finish"].includes(input.action) && r.status !== "active") throw blocked("请先恢复课堂，已结束的课堂不能再修改。");
       const view = await this.view(q, r), task = this.task(r);
-      if (input.action === "save_draft") {
+      if (view.practice && ["save_draft", "submit", "request_help", "ack_help", "next"].includes(input.action)) throw blocked("你正在加练。请先返回原题，再继续原来的练习。");
+      if (input.action === "practice_save_draft" || input.action === "practice_submit" || input.action === "practice_request_help" || input.action === "practice_ack_help") {
+        const practice = readPractice((await this.facts(q, r)).events, this.stepId(r));
+        if (!practice || practice.id !== input.practiceId || practice.draft.revision !== input.draftRevision) throw conflict();
+        if (input.action === "practice_save_draft") {
+          if (practice.draft.revision >= 2147483646) throw blocked("这道练习已保存了很多次，请先返回原题。");
+          await this.event(q, r, "practice_draft_saved", { practiceId: practice.id, draftRevision: practice.draft.revision + 1, answer: input.answer });
+        } else if (input.action === "practice_submit") {
+          if (!same(practice.draft.answer, input.answer)) throw conflict();
+          if (!view.practice!.capabilities.canSubmit) throw blocked("这份答案已提交，或还有一段讲解需要查看。");
+          if (practice.attempts.length >= 50) throw blocked("这道练习已尝试了很多次，请先休息一下。");
+          const grade = gradePractice(practice.definition, input.answer);
+          if (!grade) throw new GenerationError("invalid_input", "请选出参照范围和运算关系；分子填写 0–999 的整数，分母填写 1–999 的整数。");
+          const adultHelp = input.adultHelp ?? "unknown", helpLevel = await this.practiceExposure(q, r, practice, adultHelp);
+          const { graderVersion, ...publicGrade } = grade;
+          await this.event(q, r, "practice_submitted", { practiceId: practice.id, attemptId: randomUUID(), draftRevision: practice.draft.revision,
+            answer: input.answer, grade: publicGrade, graderVersion, adultHelp, helpLevel, practiceFingerprint: practiceFingerprint(practice.definition),
+            helpSeenBeforeSubmit: practice.deliveries.filter(d => d.status === "acknowledged").map(d => ({ deliveryId: d.id, level: d.level })) });
+        } else if (input.action === "practice_request_help") {
+          await this.issuePracticeHelp(q, r, practice, { source: "reviewed_course" });
+        } else {
+          const delivery = practice.deliveries.find(d => d.id === input.deliveryId && d.status === "issued");
+          if (!delivery) throw blocked("这段讲解与当前练习不一致，请重新打开当前讲解。");
+          await this.event(q, r, "practice_help_acknowledged", { practiceId: practice.id, deliveryId: delivery.id, level: delivery.level,
+            ordinal: delivery.ordinal, practiceFingerprint: practiceFingerprint(practice.definition) });
+        }
+        r = await this.update(q, r, {});
+      } else if (input.action === "save_draft") {
         if (!task || input.answer && input.answer.kind !== task.kind) throw new GenerationError("invalid_input", "草稿不属于当前题。");
         if (input.draftRevision !== r.draft.revision) throw conflict();
         // A new save command records an edit, including editing back to the same text.
@@ -340,6 +442,7 @@ export class ReviewedMarketClassroomService {
         await this.event(q, r, input.action === "pause" ? "paused" : "resumed", { draftRevision: r.draft.revision });
         r = await this.update(q, r, { status: input.action === "pause" ? "paused" : "active" });
       } else if (input.action === "finish") {
+        if (view.practice) await this.event(q, r, "practice_closed", { practiceId: view.practice.id, reason: "finished", draftRevision: view.practice.draft.revision });
         await this.event(q, r, "finished_by_child", { fromStepId: input.stepId, draft: r.draft,
           pendingHelp: view.deliveries.some(d => d.status === "issued"), assessed: false });
         // Bounded six-step transaction preserves the existing +1 DB transition guard.

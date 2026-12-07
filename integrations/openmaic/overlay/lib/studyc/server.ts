@@ -29,7 +29,7 @@ export async function readStudyCSession(headers: Headers): Promise<StudyCSession
 }
 
 export async function studyCRequest(headers: Headers, sessionId: string, suffix: string, body?: unknown): Promise<Response> {
-  if (!SESSION_ID.test(sessionId) || !['native-player', 'native-context', 'native-exposure'].includes(suffix)) {
+  if (!SESSION_ID.test(sessionId) || !['native-player', 'native-context', 'native-exposure', 'native-practice'].includes(suffix)) {
     throw new Error('Invalid StudyC classroom endpoint');
   }
   const account = await readStudyCSession(headers);

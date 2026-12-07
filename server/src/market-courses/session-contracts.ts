@@ -2,6 +2,7 @@ import { z } from "zod";
 import { reviewedMarketSourceSchema, type ReviewedCoursePackage, type ReviewedMarketSource } from "./contracts.js";
 import type { CourseContextSnapshot } from "../openmaic/context-contracts.js";
 import type { LearnerFields } from "../services/learner.js";
+import { practiceDraftSchema } from "./practice.js";
 
 export const REVIEWED_CLASSROOM_VERSION = "mkt-002.classroom.v1" as const;
 export function hasReviewedClassroomRuntime(value: unknown): boolean {
@@ -41,14 +42,20 @@ export type ReviewedDraft = z.infer<typeof reviewedDraftSchema>;
 export const draftStateSchema = z.object({ revision, answer: reviewedDraftSchema.nullable() }).strict();
 const base = z.object({ clientRequestId: uuid, expectedVersion: positive, stepId: z.string().min(1).max(120) });
 const adultHelp = z.enum(["none", "access_only", "math_hint", "answer", "unknown"]);
+const practiceBase = base.extend({ practiceId: uuid, draftRevision: revision });
+export const selectPracticeSchema = base.extend({ direction: z.enum(["harder", "easier", "original"]), practiceId: uuid.nullable(), draftRevision: revision.nullable() }).strict();
 export const reviewedActionSchema = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("save_draft"), draftRevision: revision, answer: reviewedDraftSchema.nullable() }).strict(),
   base.extend({ action: z.literal("submit"), draftRevision: revision, answer: reviewedDraftSchema, adultHelp: adultHelp.optional() }).strict(),
   base.extend({ action: z.literal("ack_help"), deliveryId: uuid }).strict(),
+  practiceBase.extend({ action: z.literal("practice_save_draft"), answer: practiceDraftSchema.nullable() }).strict(),
+  practiceBase.extend({ action: z.literal("practice_submit"), answer: practiceDraftSchema, adultHelp: adultHelp.optional() }).strict(),
+  practiceBase.extend({ action: z.literal("practice_request_help") }).strict(),
+  practiceBase.extend({ action: z.literal("practice_ack_help"), deliveryId: uuid }).strict(),
   ...(["next", "request_help", "pause", "resume", "finish"] as const).map(action => base.extend({ action: z.literal(action) }).strict()),
 ]);
 export type ReviewedAction = z.infer<typeof reviewedActionSchema>;
-export type ReviewedReceipt = { clientRequestId: string; action: "start" | ReviewedAction["action"]; sessionVersion: number; appliedAt: string };
+export type ReviewedReceipt = { clientRequestId: string; action: "start" | "select_practice" | ReviewedAction["action"]; sessionVersion: number; appliedAt: string };
 export interface ReviewedSessionPlan {
   schemaVersion: typeof REVIEWED_CLASSROOM_VERSION;
   visibility: "server_private";

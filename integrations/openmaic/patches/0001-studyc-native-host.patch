@@ -84,15 +84,16 @@
                ? // A flex CHILD of the pane's row box, so it has to claim both
 --- a/app/api/chat/pi/route.ts
 +++ b/app/api/chat/pi/route.ts
-@@ -4,6 +4,7 @@
+@@ -4,6 +4,8 @@
   * POST /api/chat/pi - runs the in-class multi-agent chain as a single
   * server-side Pi agent loop.
   */
 +import { prepareStudyCChat, studyCExposureGate } from '@/lib/studyc/chat';
++import { buildStudyCPracticeTool, STUDYC_PRACTICE_DIRECTOR_RULES } from '@/lib/studyc/practice-tool';
  import { attachInteractiveState } from '@/lib/chat/pi/interactive-state-evidence';
  import { ModelAuthorizationError } from '@/lib/server/model-config/model-authorization';
  import { PiGeminiNativeRequiredError } from '@/lib/server/model-config/pi-gemini-route';
-@@ -73,6 +74,8 @@
+@@ -73,6 +75,8 @@
  
    try {
      const body: StatelessChatRequest = await req.json();
@@ -101,7 +102,7 @@
      chatModel = body.model;
      chatMessageCount = body.messages?.length;
  
-@@ -138,6 +141,9 @@
+@@ -138,6 +142,9 @@
        }
        throw error;
      }
@@ -111,7 +112,7 @@
  
      const agentIds = body.config.agentIds;
      if (
-@@ -200,6 +206,8 @@
+@@ -200,6 +207,8 @@
      const writer = writable.getWriter();
  
      const send: SendEvent = async (event) => {
@@ -120,46 +121,73 @@
        await writer.write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
      };
  
+@@ -306,6 +315,12 @@
+             : undefined;
+ 
+         await runPiDirectorLoop({
++          hostTools: [buildStudyCPracticeTool({ request: req, body, context: studycContext,
++            onApplied: async (data) => { await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'studyc:practice-updated', data })}\n\n`)); },
++          })],
++          hostPrompt: STUDYC_PRACTICE_DIRECTOR_RULES,
++          getCurrentInteractiveStateNote: () => studycContext.evidenceNote,
++          getCurrentContextVersion: () => studycContext.expectedVersion,
+           body,
+           elementReference,
+           interactiveStateNote,
 --- a/components/chat/use-chat-sessions.ts
 +++ b/components/chat/use-chat-sessions.ts
 @@ -1,5 +1,6 @@
  'use client';
  
-+import { beforeStudyCChat } from '@/lib/studyc/chat-client';
++import { beforeStudyCChat, finishStudyCChat } from '@/lib/studyc/chat-client';
  import { sampleInteractiveState } from '@/lib/interactive/chat-observation';
  import {
    providerFailureText,
-@@ -412,6 +413,10 @@
+@@ -412,6 +413,11 @@
    t: (key: string) => string,
    onResponseAccepted?: (response: Response) => void,
  ): Promise<void> {
-+  await beforeStudyCChat(controller.signal);
++  const studycRequestId = await beforeStudyCChat(controller.signal);
++  const studycDeadline = window.setTimeout(() => controller.abort(), 180000);
 +  const onStudyCStepChange = () => controller.abort();
 +  window.addEventListener('studyc:native:step-changed', onStudyCStepChange);
 +  try {
    const consumer = createConsumer(sessionId, controller, sessionType);
    const endWithError = (message: string) => {
      clearLiveSessionAfterError(sessionId, message);
-@@ -474,6 +479,7 @@
+@@ -441,7 +447,7 @@
+   const response = await fetch('/api/chat/pi', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+-    body: JSON.stringify({ ...requestTemplate, ...(interactiveState ? { interactiveState } : {}) }),
++    body: JSON.stringify({ ...requestTemplate, studycRequestId, ...(interactiveState ? { interactiveState } : {}) }),
+     signal: controller.signal,
+   });
+ 
+@@ -474,6 +480,7 @@
    const reader = response.body.getReader();
    const decoder = new TextDecoder();
    let sseBuffer = '';
-+  let studycExposure: { sessionId: string; deliveryId: string; requestId: string } | null = null;
++  let studycExposure: { sessionId: string; deliveryId: string; requestId: string; nativeRequestId: string; practiceId: string | null } | null = null;
    let sawDoneEvent = false;
    let sawAgentOutput = false;
    let presentation: Promise<void> | undefined;
-@@ -490,7 +496,9 @@
+@@ -490,7 +497,13 @@
        if (!part.trim() || part.startsWith(':')) continue;
        const dataLine = part.split('\n').find((line) => line.startsWith('data: '));
        if (!dataLine) continue;
 -      const event = JSON.parse(dataLine.slice(6)) as StatelessEvent;
 +      const rawEvent = JSON.parse(dataLine.slice(6));
++      if (rawEvent.type === 'studyc:practice-updated') {
++        window.dispatchEvent(new CustomEvent('studyc:native:practice-update', { detail: rawEvent.data }));
++        continue;
++      }
 +      if (rawEvent.type === 'studyc:exposure') { studycExposure = rawEvent.data; continue; }
 +      const event = rawEvent as StatelessEvent;
        // Handle an error immediately, even while a drawing is loading.
        if (event.type === 'error') {
          const provider = providerFailureText(event.data);
-@@ -520,6 +528,16 @@
+@@ -520,6 +533,16 @@
              if (!controller.signal.aborted && !presentationFailure) return consumer.onEvent(event);
            })
          : consumer.onEvent(event);
@@ -176,11 +204,13 @@
        if (pending) {
          presentation = pending.catch((error: unknown) => {
            if (controller.signal.aborted) return;
-@@ -568,6 +586,9 @@
+@@ -568,6 +591,11 @@
      source: 'turn_complete',
    });
    onStopSessionRef.current?.({ sessionId, source: 'turn_complete' });
 +  } finally {
++    window.clearTimeout(studycDeadline);
++    finishStudyCChat(studycRequestId);
 +    window.removeEventListener('studyc:native:step-changed', onStudyCStepChange);
 +  }
  }
@@ -262,3 +292,106 @@
        courseEndFiredRef.current = true;
        const token = ++courseEndTokenRef.current;
        const deck = useStageStore.getState().scenes;
+--- a/lib/chat/pi/director-loop.ts
++++ b/lib/chat/pi/director-loop.ts
+@@ -36,6 +36,11 @@
+   elementReference?: ResolvedElementReference;
+   /** Area state for the current Scene when it travels without a component reference. */
+   interactiveStateNote?: string;
++  /** Server-supplied host tools; never accepted from the browser request. */
++  hostTools?: AgentTool[];
++  hostPrompt?: string;
++  getCurrentInteractiveStateNote?: () => string | undefined;
++  getCurrentContextVersion?: () => number;
+   agentConfigs: AgentConfig[];
+   send: SendEvent;
+   languageModel: LanguageModel;
+@@ -76,15 +81,16 @@
+   const pendingSceneEvidence = new Map<string, DirectorSceneEvidencePacket>();
+   // Request-scoped read-only evidence. `metadata` exists only when a component was
+   // referenced; area state alone carries content without any element identity.
+-  const elementReferenceEvidence =
+-    opts.elementReference || opts.interactiveStateNote
++  const getElementReferenceEvidence = () => {
++    const note = opts.getCurrentInteractiveStateNote?.() ?? opts.interactiveStateNote;
++    return opts.elementReference || note
+       ? Object.freeze({
+-          content: [opts.elementReference?.childEvidence, opts.interactiveStateNote]
+-            .filter(Boolean)
+-            .join('\n\n'),
++          content: [opts.elementReference?.childEvidence, note].filter(Boolean).join('\n\n'),
+           ...(opts.elementReference ? { metadata: opts.elementReference.evidence } : {}),
+         })
+       : undefined;
++  };
++  let hostContextVersion = opts.getCurrentContextVersion?.();
+   const directorToolTrace: DirectorToolTraceEntry[] = [];
+   const piAgentResponses: AgentTurnSummary[] = [];
+   const piWhiteboardLedger: WhiteboardActionRecord[] = [];
+@@ -231,7 +237,7 @@
+           ),
+         };
+       },
+-      elementReferenceEvidence,
++      getElementReferenceEvidence,
+     }),
+     buildCloseSessionTool({
+       closeSession,
+@@ -247,6 +253,7 @@
+       cueUserSkipReason: 'no_substantive_teaching_turn',
+       isSessionClosed: () => sessionClosed,
+     }),
++    ...(opts.hostTools ?? []),
+   ];
+ 
+   const director = buildAgent({
+@@ -259,7 +266,7 @@
+       opts.childRuntimeMode === 'native' && opts.nativeWebFetch
+         ? { searchConfigured: Boolean(opts.nativeWebSearchConfig) }
+         : undefined,
+-    ),
++    ) + (opts.hostPrompt ?? ''),
+     tools,
+     allowedToolNames: new Set(tools.map((tool) => tool.name)),
+     history: toHistoryMessages(opts.body.messages, null),
+@@ -279,6 +286,12 @@
+         : compactionRuntime.transformContext,
+     convertToLlm,
+     afterToolCall: (context) => {
++      const latestHostVersion = opts.getCurrentContextVersion?.();
++      if (hostContextVersion !== latestHostVersion) {
++        // An approved host activity switch invalidates previously read content.
++        pendingSceneEvidence.clear();
++        hostContextVersion = latestHostVersion;
++      }
+       directorToolCalls += 1;
+       const evidenceStatus =
+         context.toolCall.name === 'read_scene'
+@@ -327,7 +340,7 @@
+   signal.addEventListener('abort', abortDirector, { once: true });
+   try {
+     signal.throwIfAborted();
+-    const directorEvidence = [opts.elementReference?.directorSummary, opts.interactiveStateNote]
++    const directorEvidence = [opts.elementReference?.directorSummary, opts.getCurrentInteractiveStateNote?.() ?? opts.interactiveStateNote]
+       .filter(Boolean)
+       .join('\n');
+     await director.prompt(buildUserPrompt(opts.body, directorEvidence || undefined));
+--- a/lib/chat/pi/tools/call-agent.ts
++++ b/lib/chat/pi/tools/call-agent.ts
+@@ -589,6 +589,7 @@
+   takeSceneEvidence?: () => RuntimeEvidenceAttachment<DirectorSceneEvidenceMetadata[]> | undefined;
+   // `metadata` is absent when only area state travels, so no element identity and
+   // no Spotlight authorization can be derived from it.
++  getElementReferenceEvidence?: () => Readonly<{ content: string; metadata?: Readonly<ElementReferenceEvidence> }> | undefined;
+   elementReferenceEvidence?: Readonly<{
+     content: string;
+     metadata?: Readonly<ElementReferenceEvidence>;
+@@ -655,7 +656,7 @@
+       // immutable request context and is attached to every valid child delegation,
+       // including retries and handoffs after an earlier child failure.
+       const sceneEvidence = opts.takeSceneEvidence?.();
+-      const elementReferenceEvidence = opts.elementReferenceEvidence;
++      const elementReferenceEvidence = opts.getElementReferenceEvidence?.() ?? opts.elementReferenceEvidence;
+       const capturedScene = opts.requestStartCurrentScene;
+       const hasMatchingCurrentSceneEvidence = Boolean(
+         capturedScene &&

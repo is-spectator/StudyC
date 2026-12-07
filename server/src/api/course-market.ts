@@ -15,7 +15,7 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
   const market = "/v1/study/course-market", sessions = "/v1/study/classroom-sessions", uuid = z.uuid();
   const guard: MiddlewareHandler<StudyEnv> = async (c, next) => {
     if (/^\/v1\/study\/classroom-sessions\/[0-9a-f-]{36}\/ai-turns(?:\/[0-9a-f-]{36}(?:\/(?:apply|cancel|retry))?)?$/i.test(c.req.path)) { await next(); return; }
-    const collection = c.req.path === sessions, action = /\/(?:actions|native-exposure)$/.test(c.req.path);
+    const collection = c.req.path === sessions, action = /\/(?:actions|native-exposure|native-practice)$/.test(c.req.path);
     const methods = collection ? ["GET", "POST"] : action ? ["POST"] : ["GET"];
     if (!methods.includes(c.req.method)) return c.json({ error: { code: "method_not_allowed", message: "请求方法不支持。" } }, 405);
     const params = new URL(c.req.url).searchParams;
@@ -56,6 +56,11 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
     await limits.consume("chat", c.get("userId"), 30);
     // Reporting extra help can only reduce independence, never award correctness or mastery.
     return c.json(await reviewed.issueExternalExplanation(c.get("userId"), uuid.parse(c.req.param("sessionId")), await readJson(c, 16384)));
+  });
+  app.post(sessions + "/:sessionId/native-practice", async c => {
+    await limits.consume("write", c.get("userId"), 120);
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await reviewed.selectPractice(c.get("userId"), uuid.parse(c.req.param("sessionId")), await readJson(c, 2048)));
   });
   app.post(sessions + "/:sessionId/actions", async c => {
     const id = uuid.parse(c.req.param("sessionId")), user = c.get("userId");
