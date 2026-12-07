@@ -1,0 +1,9 @@
+.native-classroom{height:calc(100dvh - 32px);min-height:500px;display:flex;flex-direction:column;background:#f7f6ef;border:1px solid #e2dfd3;border-radius:18px;overflow:hidden}
+.native-classroom-bar{min-height:46px;display:flex;align-items:center;gap:18px;padding:8px 15px;border-bottom:1px solid #e2dfd3;color:#302e28;background:#fffefa}
+.native-classroom-bar button,.native-classroom-notice button{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid #e2dfd3;border-radius:8px;background:#fffefa;color:#302e28;cursor:pointer}
+.native-classroom-bar strong{flex:1;font-size:14px}.native-classroom-bar>span{font-size:12px;color:#716d66}.native-classroom-bar strong span{font-weight:400}
+.native-classroom-notice{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;background:#fff5df;color:#634a18;font-size:14px}
+.native-classroom-surface{flex:1;position:relative;min-height:0}.native-classroom-surface>iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#f7f6ef}
+.native-classroom-loading{position:absolute;inset:0;display:grid;place-content:center;background:#f7f6ef;pointer-events:none;margin:0;color:#716d66}
+.native-classroom-fence{position:absolute;inset:0;background:#ffffff44;cursor:wait}
+@media(max-width:700px){.native-classroom{height:calc(100dvh - 8px);min-height:400px;border-radius:8px}.native-classroom-bar{gap:8px;padding:6px}.native-classroom-bar strong span{display:none}.native-classroom-bar>span{font-size:11px}}

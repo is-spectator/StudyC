@@ -7,13 +7,15 @@ import { GenerationError } from "../generation/types.js";
 import { readJson } from "./study.js";
 import { CourseClassroomService } from "../services/course-classrooms.js";
 import { ReviewedMarketClassroomService, isReviewedClassroom } from "../services/reviewed-market-classrooms.js";
+import { NativeOpenMaicClassrooms } from "../services/native-openmaic-classrooms.js";
 
 export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: SharedRateLimiter) {
   const legacy = new CourseClassroomService(db), reviewed = new ReviewedMarketClassroomService(db);
+  const native = new NativeOpenMaicClassrooms(reviewed);
   const market = "/v1/study/course-market", sessions = "/v1/study/classroom-sessions", uuid = z.uuid();
   const guard: MiddlewareHandler<StudyEnv> = async (c, next) => {
     if (/^\/v1\/study\/classroom-sessions\/[0-9a-f-]{36}\/ai-turns(?:\/[0-9a-f-]{36}(?:\/(?:apply|cancel|retry))?)?$/i.test(c.req.path)) { await next(); return; }
-    const collection = c.req.path === sessions, action = /\/actions$/.test(c.req.path);
+    const collection = c.req.path === sessions, action = /\/(?:actions|native-exposure)$/.test(c.req.path);
     const methods = collection ? ["GET", "POST"] : action ? ["POST"] : ["GET"];
     if (!methods.includes(c.req.method)) return c.json({ error: { code: "method_not_allowed", message: "请求方法不支持。" } }, 405);
     const params = new URL(c.req.url).searchParams;
@@ -37,6 +39,23 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
   app.get(sessions + "/:sessionId", async c => {
     const id = uuid.parse(c.req.param("sessionId")), user = c.get("userId");
     return c.json({ session: await (await runtime(user, id)).get(user, id) });
+  });
+  app.get(sessions + "/:sessionId/native-player/launch", async c => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await native.launch(c.get("userId"), uuid.parse(c.req.param("sessionId"))));
+  });
+  app.get(sessions + "/:sessionId/native-player", async c => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await native.player(c.get("userId"), uuid.parse(c.req.param("sessionId"))));
+  });
+  app.get(sessions + "/:sessionId/native-context", async c => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await native.context(c.get("userId"), uuid.parse(c.req.param("sessionId"))));
+  });
+  app.post(sessions + "/:sessionId/native-exposure", async c => {
+    await limits.consume("chat", c.get("userId"), 30);
+    // Reporting extra help can only reduce independence, never award correctness or mastery.
+    return c.json(await reviewed.issueExternalExplanation(c.get("userId"), uuid.parse(c.req.param("sessionId")), await readJson(c, 16384)));
   });
   app.post(sessions + "/:sessionId/actions", async c => {
     const id = uuid.parse(c.req.param("sessionId")), user = c.get("userId");

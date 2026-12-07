@@ -1,0 +1,9 @@
+{
+  "source": "accepted/stage-reviewed.json",
+  "sha256": "c5923dd2ce1051c5edf30352fab7625c442b9ef551a4cd9b7e914443f50fec2d",
+  "originalStageId": "stage-7sX01ZTPNw74",
+  "originalSceneIds": [
+    "iB3h1IiiirFPJyBLH0El7"
+  ],
+  "note": "Original OpenMAIC stage metadata and authored actions. HTML is loaded from the pinned reviewed StudyC course package; stage IDs are scoped to each learner session at runtime."
+}

@@ -1,0 +1,264 @@
+--- a/instrumentation.ts
++++ b/instrumentation.ts
+@@ -22,6 +22,9 @@
+   // Also invoked for the Edge runtime, which has neither `pg` nor timers we
+   // want; the persistence stack is Node-only.
+   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
++
++  const { configureStudyCOwnerAuthentication } = await import('@/lib/server/identity/host/studyc');
++  configureStudyCOwnerAuthentication();
+ 
+   const { warnIfDefaultDatabasePasswordIsPublished } =
+     await import('@/lib/server/database-password-warning');
+--- a/lib/persistence/owner-bound-document-store.ts
++++ b/lib/persistence/owner-bound-document-store.ts
+@@ -637,7 +637,7 @@
+             throw new StageIdTakenError(operation.stageId);
+           }
+           if (row) {
+-            if (operation.mode !== 'read' && row.owner_id !== options.ownerId) {
++            if (row.owner_id !== options.ownerId) {
+               throw new StageAccessError(operation.stageId, options.ownerId, 'foreign');
+             }
+             if (row.deleted_at !== null && operation.mode !== 'delete') {
+--- a/lib/persistence/document-access.ts
++++ b/lib/persistence/document-access.ts
+@@ -74,7 +74,7 @@
+     case 'read': {
+       const meta = await readMeta(action.stageId);
+       if (!meta) return 'not-found';
+-      return meta.deletedAt === null ? 'allow' : 'not-found';
++      return meta.deletedAt === null && meta.ownerId === ownerId ? 'allow' : 'not-found';
+     }
+     case 'write': {
+       const meta = await readMeta(action.stageId);
+--- a/app/api/stage-meta/[stageId]/route.ts
++++ b/app/api/stage-meta/[stageId]/route.ts
+@@ -52,7 +52,7 @@
+       const access = await resolveStageAccess(stageId);
+ 
+       // Absent or tombstoned — indistinguishable, deliberately.
+-      if (!access) {
++      if (!access || access.ownerId !== ownerId) {
+         return NextResponse.json({ error: 'not_found' }, { status: 404, headers: responseHeaders });
+       }
+ 
+@@ -60,7 +60,8 @@
+       // ONLY owner signal, so a `true` here must mean every write through the
+       // owner-bound store will be accepted (the store re-checks the owner
+       // scope inside its write transactions).
+-      const isOwner = access.ownerId === ownerId;
++      // The StudyC learner owns progress, but the reviewed course is read-only.
++      const isOwner = false;
+ 
+       return NextResponse.json(
+         {
+--- a/components/scene-renderers/InteractiveIframeHost.tsx
++++ b/components/scene-renderers/InteractiveIframeHost.tsx
+@@ -446,6 +446,7 @@
+     <div className="interactive-iframe-viewport" style={wrapStyle}>
+       <iframe
+         ref={iframeRef}
++        data-studyc-scene-id={sceneId}
+         srcDoc={observation.html}
+         onLoad={() => {
+           observationSession.current?.dispose();
+--- a/components/classroom/ClassroomSurface.tsx
++++ b/components/classroom/ClassroomSurface.tsx
+@@ -53,6 +53,8 @@
+   translateFailureText,
+ } from '@/lib/generation-run-client/failure-message';
+ import { PblActivityProvider } from '@/components/scene-renderers/pbl/v3/activity-provider';
++
++import './studyc-classroom-theme.css';
+ 
+ const log = createLogger('Classroom');
+ 
+@@ -310,6 +312,7 @@
+     <ThemeProvider>
+       <MediaStageProvider value={classroomId}>
+         <div
++          data-classroom-theme="studyc"
+           className={
+             variant === 'pane'
+               ? // A flex CHILD of the pane's row box, so it has to claim both
+--- a/app/api/chat/pi/route.ts
++++ b/app/api/chat/pi/route.ts
+@@ -4,6 +4,7 @@
+  * POST /api/chat/pi - runs the in-class multi-agent chain as a single
+  * server-side Pi agent loop.
+  */
++import { prepareStudyCChat, studyCExposureGate } from '@/lib/studyc/chat';
+ import { attachInteractiveState } from '@/lib/chat/pi/interactive-state-evidence';
+ import { ModelAuthorizationError } from '@/lib/server/model-config/model-authorization';
+ import { PiGeminiNativeRequiredError } from '@/lib/server/model-config/pi-gemini-route';
+@@ -73,6 +74,8 @@
+ 
+   try {
+     const body: StatelessChatRequest = await req.json();
++    const studycContext = await prepareStudyCChat(req, body);
++    const issueStudyCExposure = studyCExposureGate(req, studycContext);
+     chatModel = body.model;
+     chatMessageCount = body.messages?.length;
+ 
+@@ -138,6 +141,9 @@
+       }
+       throw error;
+     }
++
++    // This note is built from authenticated server state, never browser HTML or observations.
++    interactiveStateNote = studycContext.evidenceNote;
+ 
+     const agentIds = body.config.agentIds;
+     if (
+@@ -200,6 +206,8 @@
+     const writer = writable.getWriter();
+ 
+     const send: SendEvent = async (event) => {
++      const exposure = await issueStudyCExposure(event);
++      if (exposure) await writer.write(encoder.encode(`data: ${JSON.stringify({ type: 'studyc:exposure', data: exposure })}\n\n`));
+       await writer.write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+     };
+ 
+--- a/components/chat/use-chat-sessions.ts
++++ b/components/chat/use-chat-sessions.ts
+@@ -1,5 +1,6 @@
+ 'use client';
+ 
++import { beforeStudyCChat } from '@/lib/studyc/chat-client';
+ import { sampleInteractiveState } from '@/lib/interactive/chat-observation';
+ import {
+   providerFailureText,
+@@ -412,6 +413,10 @@
+   t: (key: string) => string,
+   onResponseAccepted?: (response: Response) => void,
+ ): Promise<void> {
++  await beforeStudyCChat(controller.signal);
++  const onStudyCStepChange = () => controller.abort();
++  window.addEventListener('studyc:native:step-changed', onStudyCStepChange);
++  try {
+   const consumer = createConsumer(sessionId, controller, sessionType);
+   const endWithError = (message: string) => {
+     clearLiveSessionAfterError(sessionId, message);
+@@ -474,6 +479,7 @@
+   const reader = response.body.getReader();
+   const decoder = new TextDecoder();
+   let sseBuffer = '';
++  let studycExposure: { sessionId: string; deliveryId: string; requestId: string } | null = null;
+   let sawDoneEvent = false;
+   let sawAgentOutput = false;
+   let presentation: Promise<void> | undefined;
+@@ -490,7 +496,9 @@
+       if (!part.trim() || part.startsWith(':')) continue;
+       const dataLine = part.split('\n').find((line) => line.startsWith('data: '));
+       if (!dataLine) continue;
+-      const event = JSON.parse(dataLine.slice(6)) as StatelessEvent;
++      const rawEvent = JSON.parse(dataLine.slice(6));
++      if (rawEvent.type === 'studyc:exposure') { studycExposure = rawEvent.data; continue; }
++      const event = rawEvent as StatelessEvent;
+       // Handle an error immediately, even while a drawing is loading.
+       if (event.type === 'error') {
+         const provider = providerFailureText(event.data);
+@@ -520,6 +528,16 @@
+             if (!controller.signal.aborted && !presentationFailure) return consumer.onEvent(event);
+           })
+         : consumer.onEvent(event);
++      if (isVisibleAgentOutput(event) && studycExposure) {
++        const exposure = studycExposure; studycExposure = null;
++        void Promise.resolve(pending).then(() => {
++          requestAnimationFrame(() => requestAnimationFrame(() => {
++            if (!controller.signal.aborted && document.visibilityState === 'visible') {
++              window.dispatchEvent(new CustomEvent('studyc:native:visible-exposure', { detail: exposure }));
++            }
++          }));
++        }).catch(() => {});
++      }
+       if (pending) {
+         presentation = pending.catch((error: unknown) => {
+           if (controller.signal.aborted) return;
+@@ -568,6 +586,9 @@
+     source: 'turn_complete',
+   });
+   onStopSessionRef.current?.({ sessionId, source: 'turn_complete' });
++  } finally {
++    window.removeEventListener('studyc:native:step-changed', onStudyCStepChange);
++  }
+ }
+ 
+ export async function respondToWhiteboardVisibilityQuery(
+--- a/lib/persistence/owner-assets.ts
++++ b/lib/persistence/owner-assets.ts
+@@ -96,35 +96,13 @@
+  * references. `undefined` when the caller may not read it.
+  */
+ async function foreignReadablePrincipal(
+-  queryable: OwnerAssetQueryable,
+-  ref: string,
+-  callerKey: string,
++  _queryable: OwnerAssetQueryable,
++  _ref: string,
++  _callerKey: string,
+ ): Promise<string | undefined> {
+-  if (!isQueryableId(ref)) return undefined;
+-  const result = await queryable.query(
+-    `SELECT e.principal
+-       FROM asset_entries e
+-      WHERE e.id = $1
+-        AND e.principal <> $2
+-        AND e.mime <> 'application/vnd.openmaic.pbl-project+json'
+-        AND (
+-          e.principal = $3
+-          OR (
+-            e.committed_at IS NOT NULL
+-            AND EXISTS (
+-              SELECT 1
+-                FROM document_asset_refs r
+-                JOIN stage_meta m ON m.stage_id = r.stage_id
+-               WHERE r.asset_id = e.id
+-                 AND m.deleted_at IS NULL
+-                 AND e.principal = $4 || m.owner_id
+-            )
+-          )
+-        )`,
+-    [ref, callerKey, LEGACY_SHARED_ASSET_PRINCIPAL, OWNER_ASSET_PRINCIPAL_PREFIX],
+-  );
+-  const row = result.rows[0] as { principal?: unknown } | undefined;
+-  return typeof row?.principal === 'string' ? row.principal : undefined;
++  // StudyC sessions and their media are private to one account. Knowing a
++  // course or asset id does not grant another learner access in this host.
++  return undefined;
+ }
+ 
+ type EntryOwnership = 'own' | 'legacy' | 'foreign';
+--- a/lib/workbench/classroom-exit.ts
++++ b/lib/workbench/classroom-exit.ts
+@@ -43,6 +43,10 @@
+   router: ClassroomExitRouter,
+   searchParams: Pick<URLSearchParams, 'get'>,
+ ): void {
++  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/studyc/classroom/')) {
++    window.dispatchEvent(new CustomEvent('studyc:native:leave'));
++    return;
++  }
+   router.push(resolveClassroomExit({ searchParams }).href);
+ }
+ 
+--- a/components/edit/PlaybackChromeRoot.tsx
++++ b/components/edit/PlaybackChromeRoot.tsx
+@@ -1323,13 +1323,15 @@
+     };
+     const moreComing = moreIsComing(courseBuild);
+     // The end state: a layer over the last page, with its own way in from next.
+-    const nextOpensEnd = courseIsComplete(courseBuild);
++    // StudyC owns progress inside the interactive scene; one native page is not a completed course.
++    const nextOpensEnd = !stage?.id.startsWith('studyc-') && courseIsComplete(courseBuild);
+     const [courseEnd, setCourseEnd] = useState<CompleteSummary | null>(null);
+     const courseEndFiredRef = useRef(false);
+     const courseEndTokenRef = useRef(0);
+     const lastScene = scenes.at(-1);
+ 
+     const openCourseEnd = useCallback(async () => {
++      if (useStageStore.getState().stage?.id.startsWith('studyc-')) return;
+       courseEndFiredRef.current = true;
+       const token = ++courseEndTokenRef.current;
+       const deck = useStageStore.getState().scenes;

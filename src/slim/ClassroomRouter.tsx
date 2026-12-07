@@ -5,7 +5,7 @@ import { parseClassroomSession } from "./course-market-api.ts";
 import { parseReviewedSession, REVIEWED_RUNTIME, type ReviewedSession } from "./reviewed-classroom-api.ts";
 import type { CourseClassroomProps } from "./CourseClassroom.tsx";
 const Legacy = lazy(() => import("./CourseClassroom.tsx"));
-const Reviewed = lazy(() => import("./ReviewedClassroom.tsx"));
+const Reviewed = lazy(() => import("./NativeOpenMaicClassroom.tsx"));
 export default function ClassroomRouter(props: CourseClassroomProps) {
   const { request, user } = useAuth();
   return <Runtime key={`${user?.id}:${props.sessionId}`} {...props} request={request} />;

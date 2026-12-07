@@ -1,0 +1,14 @@
+diff --git a/next.config.ts b/next.config.ts
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -2,6 +2,10 @@ import type { NextConfig } from 'next';
+ import { PHASE_PRODUCTION_BUILD } from 'next/constants';
+ 
+ const nextConfig: NextConfig = {
++  // The local StudyC launcher can reuse an installed dependency cache in a
++  // sibling checkout. Normal deployments keep the upstream project root.
++  turbopack: { root: process.env.STUDYC_NATIVE_SOURCE_ROOT || process.cwd() },
++
+   // Keep Next dev from creating or rewriting repository agent instructions.
+   agentRules: false,
+   output: 'standalone',
