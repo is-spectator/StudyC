@@ -7,8 +7,10 @@ import { GenerationError } from "../generation/types.js";
 import { readJson } from "./study.js";
 import { CourseClassroomService } from "../services/course-classrooms.js";
 import { ReviewedMarketClassroomService, isReviewedClassroom } from "../services/reviewed-market-classrooms.js";
-import { NativeOpenMaicClassrooms } from "../services/native-openmaic-classrooms.js";
+import { NativeOpenMaicClassrooms, nativeOrigin } from "../services/native-openmaic-classrooms.js";
 import { PracticeProposalError } from "../market-courses/practice.js";
+import { publishedReviewedMarketCourses } from "../market-courses/catalogue.js";
+import { requireActiveUser } from "../services/identity.js";
 
 export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: SharedRateLimiter) {
   const legacy = new CourseClassroomService(db), reviewed = new ReviewedMarketClassroomService(db);
@@ -20,21 +22,52 @@ export function registerCourseMarketRoutes(app: Hono<StudyEnv>, db: Db, limits: 
     const methods = collection ? ["GET", "POST"] : action ? ["POST"] : ["GET"];
     if (!methods.includes(c.req.method)) return c.json({ error: { code: "method_not_allowed", message: "请求方法不支持。" } }, 405);
     const params = new URL(c.req.url).searchParams;
-    // Old clients still receive only their supported runtime. MKT-005 will combine the lists.
+    // Aggregation is opt-in: old clients still receive their exact supported DTO.
     const reviewedList = collection && c.req.method === "GET" && [...params].length === 1 && params.get("runtime") === "reviewed_market";
-    if ([...params].length && !reviewedList) throw new GenerationError("invalid_input", "这个请求的查询参数不支持。");
+    const allList = (collection || c.req.path === market) && c.req.method === "GET" && [...params].length === 1 && params.get("runtime") === "all";
+    if ([...params].length && !reviewedList && !allList) throw new GenerationError("invalid_input", "这个请求的查询参数不支持。");
     await next();
   };
   app.use(market, guard); app.use(market + "/*", guard); app.use(sessions, guard); app.use(sessions + "/*", guard);
   const runtime = async (user: string, id: string) => await isReviewedClassroom(db, user, id) ? reviewed : legacy;
-  app.get(market, async c => c.json(await legacy.market(c.get("userId"))));
-  app.get(market + "/:courseId", async c => c.json(await legacy.course(c.get("userId"), z.string().parse(c.req.param("courseId")))));
-  app.get(sessions, async c => c.json(await (c.req.query("runtime") === "reviewed_market" ? reviewed : legacy).list(c.get("userId"))));
+  const nativeReady = () => { try { nativeOrigin(); return true; } catch { return false; } };
+  app.get(market, async c => {
+    const standard = await legacy.market(c.get("userId"));
+    if (c.req.query("runtime") !== "all") return c.json(standard);
+    c.header("Cache-Control", "private, no-store");
+    const courses = await publishedReviewedMarketCourses(nativeReady());
+    return c.json({ items: [...standard.items.map(course => ({ runtime: "legacy" as const, course })),
+      ...courses.map(course => ({ runtime: "reviewed_market" as const, course }))] });
+  });
+  app.get(market + "/:courseId", async c => {
+    const id = z.string().parse(c.req.param("courseId")), user = c.get("userId");
+    if (id !== "fraction-garden") return c.json(await legacy.course(user, id));
+    await db.tx(q => requireActiveUser(q, user));
+    const course = (await publishedReviewedMarketCourses(nativeReady())).find(item => item.id === id);
+    if (!course) throw new GenerationError("not_found", "没有找到这门课程。");
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ runtime: "reviewed_market" as const, course });
+  });
+  app.get(sessions, async c => {
+    const user = c.get("userId");
+    if (c.req.query("runtime") !== "all") return c.json(await (c.req.query("runtime") === "reviewed_market" ? reviewed : legacy).list(user));
+    const [standard, nativeSessions] = await Promise.all([legacy.list(user), reviewed.list(user)]);
+    const project = (runtime: "legacy" | "reviewed_market", s: typeof standard.items[number] | typeof nativeSessions.items[number]) => ({
+      runtime, id: s.id, courseId: s.courseId, courseVersion: s.courseVersion, title: s.title, status: s.status,
+      stepIndex: s.stepIndex, stepCount: s.stepCount, updatedAt: s.updatedAt, createdAt: s.createdAt, completedAt: s.completedAt,
+    });
+    const items = [...standard.items.map(s => project("legacy", s)), ...nativeSessions.items.map(s => project("reviewed_market", s))]
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.id.localeCompare(a.id)).slice(0, 100);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ items });
+  });
   app.post(sessions, async c => {
     await limits.consume("write", c.get("userId"), 120);
     const input = await readJson(c, 2048);
     const service = input && typeof input === "object" && "source" in input ? reviewed : legacy;
-    const result = await service.start(c.get("userId"), input);
+    const result = service === reviewed ? await reviewed.start(c.get("userId"), input, { beforeCreate: () => {
+      if (!nativeReady()) throw new GenerationError("service_unavailable", "原生课堂服务暂时不可用，请稍后再试。");
+    } }) : await legacy.start(c.get("userId"), input);
     return c.json(result, result.replayed ? 200 : 201);
   });
   app.get(sessions + "/:sessionId", async c => {

@@ -139,7 +139,7 @@ export class ReviewedMarketClassroomService {
     return result;
   }
 
-  async start(user: string, raw: unknown) {
+  async start(user: string, raw: unknown, hooks: { beforeCreate?: () => void | Promise<void> } = {}) {
     user = uuid.parse(user);
     const input = reviewedStartSchema.parse(raw), digest = courseContentHash({ runtime: REVIEWED_CLASSROOM_VERSION, action: "start", input });
     return this.db.tx(async q => {
@@ -154,6 +154,9 @@ export class ReviewedMarketClassroomService {
         return { session: await this.view(q, r), receipt: await this.saveCommand(q, r, input.clientRequestId, "start", digest), replayed: true };
       }
       const release = await this.release(input.source);
+      // Deployment readiness must not hide an already committed receipt or
+      // prevent resuming the account's existing frozen classroom.
+      await hooks.beforeCreate?.();
       const [card] = await q.query<{ id: string; version: number; fields: LearnerFields }>("SELECT id,version,fields FROM study_learners WHERE user_id=$1 FOR SHARE", [user]);
       const learnerId = await ensureLearnerIdentity(q, user), fields = card ? learnerFields.parse(card.fields) : { ...EMPTY_LEARNER_FIELDS };
       if (card) {

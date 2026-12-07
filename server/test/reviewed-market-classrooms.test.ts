@@ -24,10 +24,11 @@ let db: Db, service: ReviewedMarketClassroomService, user: string, other: string
 beforeAll(async () => { db = await openTestDb(); service = new ReviewedMarketClassroomService(db); }, 30000);
 beforeEach(async () => {
   vi.restoreAllMocks();
+  vi.stubEnv("STUDYC_NATIVE_ORIGIN", "http://127.0.0.1:3312");
   const rows = await db.query<{ id: string }>("INSERT INTO users(id) VALUES(DEFAULT),(DEFAULT) RETURNING id");
   user = rows[0]!.id; other = rows[1]!.id;
 });
-afterAll(async () => { vi.restoreAllMocks(); await db.close(); });
+afterAll(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await db.close(); });
 const begin = async (owner = user) => (await service.start(owner, { clientRequestId: randomUUID(), source })).session;
 const stepId = (s: View) => String(s.currentStep?.id ?? `${s.courseId}:report`);
 const actionInput = (s: View, action: string, extra: Record<string, unknown> = {}) => ({ clientRequestId: randomUUID(), expectedVersion: s.version, stepId: stepId(s), action, ...extra });

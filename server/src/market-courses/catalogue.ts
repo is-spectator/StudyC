@@ -22,9 +22,19 @@ export async function resolveReviewedMarketSource(rawSource: unknown) {
   return loadPinnedCoursePackage(packageRoot, pin);
 }
 
-/** Internal catalogue until the runtime lands. Existing four-course HTTP routes stay unchanged. */
+/** The package projection remains independent of deployment readiness. */
 export async function listReviewedMarketCourses() {
   return Promise.all(releases.map(async pin => projectReviewedMarketCourse(await loadPinnedCoursePackage(packageRoot, pin))));
+}
+
+/** Published metadata only; pinned package verification precedes every projection. */
+export async function publishedReviewedMarketCourses(nativeReady: boolean) {
+  return (await listReviewedMarketCourses()).map(course => ({ ...course,
+    estimatedMinutes: course.id === "fraction-garden" ? 12 : course.estimatedMinutes,
+    source: { kind: "reviewed_market_course" as const, courseId: course.id, releaseId: course.releaseId, version: course.version, contentSha256: course.contentSha256 },
+    availability: nativeReady ? "ready" as const : "unavailable" as const,
+    unavailableReason: nativeReady ? null : "原生课堂服务暂时不可用，请稍后再试。",
+  }));
 }
 
 /** A future session passes its frozen source reference, never a client-supplied task/rule. */

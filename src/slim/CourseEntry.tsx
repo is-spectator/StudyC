@@ -2,12 +2,12 @@ import {useEffect,useMemo,useState} from 'react';
 import {ArrowRight,BookOpen,RefreshCw} from 'lucide-react';
 import {useAuth} from '../auth/AuthProvider';
 import {captureStorageSession} from '../lib/account-storage';
-import {createCourseMarketApi,type ClassroomSummary} from './course-market-api';
+import {createCourseCatalogApi,type CatalogSession} from './course-catalog-api';
 
 /** One next course for the single child; material-task checkboxes stay separate. */
 export default function CourseEntry({onNavigate}:{onNavigate:(path:string)=>boolean}) {
-  const {request,user}=useAuth(),api=useMemo(()=>createCourseMarketApi(request),[request]);
-  const [items,setItems]=useState<ClassroomSummary[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[revision,setRevision]=useState(0);
+  const {request,user}=useAuth(),api=useMemo(()=>createCourseCatalogApi(request),[request]);
+  const [items,setItems]=useState<CatalogSession[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[revision,setRevision]=useState(0);
   useEffect(()=>{
     const controller=new AbortController(),current=captureStorageSession();setLoading(true);setError('');setItems([]);
     api.sessions(controller.signal).then(value=>{if(current()&&!controller.signal.aborted)setItems(value)}).catch(e=>{if(current()&&!controller.signal.aborted)setError(e instanceof Error?e.message:'课程暂时没有读到。')}).finally(()=>{if(current()&&!controller.signal.aborted)setLoading(false)});
