@@ -1,0 +1,313 @@
+{
+  "schemaVersion": "mkt-001.package.v1",
+  "courseId": "fraction-garden",
+  "releaseId": "fraction-garden-v1",
+  "version": 1,
+  "contentStatus": "reviewed",
+  "metadata": {
+    "title": "一半的菜地，究竟占多少？",
+    "subtitle": "用一块菜地，理解“一个分数的几分之几”。",
+    "subject": "math",
+    "level": "六年级上册",
+    "estimatedMinutes": 10,
+    "topics": [
+      "一个数乘分数的意义",
+      "分数乘分数"
+    ],
+    "objectives": [
+      "区分整块地与蔬菜地，认清“谁的几分之几”",
+      "把部分的部分与面积图、乘法算式对应",
+      "在新的花圃问题中求整块花圃的几分之几"
+    ],
+    "prerequisites": [
+      "理解平均分与分数表示部分和整体",
+      "能够读取简单分数并填写整数分子、分母"
+    ],
+    "selfLearningBoundary": "课程包含文字、面积图、三层提示和短练习；孩子可自主尝试和暂停，家长无需批改。尚未提供配音。",
+    "coverKind": "fraction_area",
+    "maturity": "reviewed_sample",
+    "maturityLabel": "审核样课·试用"
+  },
+  "runtime": "openmaic_reviewed_html.v1",
+  "graderVersion": "mkt-001.fractions.v1",
+  "classroomStates": [
+    "opening",
+    "teaching",
+    "tasks",
+    "help",
+    "report"
+  ],
+  "teaching": {
+    "example": {
+      "wholePortion": {
+        "numerator": 3,
+        "denominator": 4
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 2
+      }
+    },
+    "standard": [
+      "先把整块地看作单位“1”，其中的3/4种蔬菜。",
+      "在蔬菜地内部再平均分成2份，其中1份种番茄。",
+      "整块地分成4列、2行，共8个等大格，番茄占3格。",
+      "3/4 × 1/2 = 3/8：求一个量的几分之几，用乘法。"
+    ],
+    "supplement": [
+      "先圈出整块地，确认最外面的完整边界。",
+      "再圈出蔬菜地；第二个分数说的是“蔬菜地的”，不要把它当成整块地的一半。",
+      "在这个部分内部平均分，再返回整块地数一数占了多少。"
+    ],
+    "paths": [
+      "standard",
+      "supplement"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "check",
+      "title": "起点检查：认清参照范围",
+      "prompt": "整块地的3/4种了蔬菜。“蔬菜地的1/2种番茄”中，1/2是把哪一部分平均分成2份？",
+      "kind": "reference_choice",
+      "wholePortion": {
+        "numerator": 3,
+        "denominator": 4
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 2
+      },
+      "advancePolicy": "valid_submission",
+      "hints": [
+        {
+          "ordinal": 1,
+          "evidenceLevel": "P",
+          "text": "把\"蔬菜地的 1/2\"这几个字再读一遍：是谁的 1/2？"
+        },
+        {
+          "ordinal": 2,
+          "evidenceLevel": "E",
+          "text": "第二次\"平均分成 2 份\"，要先找到它所说的那部分——\"蔬菜地的\"，就是在蔬菜地上动手。"
+        },
+        {
+          "ordinal": 3,
+          "evidenceLevel": "E",
+          "text": "举个例子：书架的一半，是书架的一半，不是整间屋子的一半。题目说的是\"蔬菜地的 1/2\"，你找到蔬菜地了吗？"
+        }
+      ],
+      "targets": [
+        {
+          "knowledgeId": "math-6a-u01-02",
+          "criterionId": "reference-whole",
+          "use": "scored",
+          "checks": [
+            "reference"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "id": "whole",
+          "label": "整块地"
+        },
+        {
+          "id": "base",
+          "label": "蔬菜地"
+        },
+        {
+          "id": "outside",
+          "label": "没有种菜的部分"
+        }
+      ]
+    },
+    {
+      "id": "practice",
+      "title": "带图练习：图形与分数",
+      "prompt": "另一块地的2/3种了蔬菜，菜地的1/2种番茄。选出番茄所在的图，并填写它占整块地的几分之几。",
+      "kind": "area_fraction",
+      "wholePortion": {
+        "numerator": 2,
+        "denominator": 3
+      },
+      "partPortion": {
+        "numerator": 1,
+        "denominator": 2
+      },
+      "advancePolicy": "correct_current_submission",
+      "hints": [
+        {
+          "ordinal": 1,
+          "evidenceLevel": "P",
+          "text": "先找到原来的 2/3 在哪——三列里，菜地占几列？"
+        },
+        {
+          "ordinal": 2,
+          "evidenceLevel": "P",
+          "text": "只在菜地范围里取一半，不能取到空白地。看看三幅图，哪一幅的深色格都落在菜地里？"
+        },
+        {
+          "ordinal": 3,
+          "evidenceLevel": "P",
+          "text": "注意：分母和整块地的所有等大格有关，分子和选中的番茄格有关。先数整块地被分成几格，再数番茄占几格。"
+        }
+      ],
+      "targets": [
+        {
+          "knowledgeId": "math-6a-u01-02",
+          "criterionId": "nested-area",
+          "use": "scored",
+          "checks": [
+            "representation"
+          ]
+        },
+        {
+          "knowledgeId": "math-6a-u01-03",
+          "criterionId": "fraction-product",
+          "use": "scored",
+          "checks": [
+            "representation",
+            "value"
+          ]
+        }
+      ],
+      "diagram": {
+        "rows": 2,
+        "columns": 3,
+        "indexing": "row_major",
+        "baseCells": [
+          0,
+          1,
+          3,
+          4
+        ],
+        "figures": [
+          {
+            "id": "A",
+            "label": "图A",
+            "selectedCells": [
+              0,
+              1
+            ]
+          },
+          {
+            "id": "B",
+            "label": "图B",
+            "selectedCells": [
+              0,
+              1,
+              3,
+              4
+            ]
+          },
+          {
+            "id": "C",
+            "label": "图C",
+            "selectedCells": [
+              0,
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "transfer",
+      "title": "换题应用：花圃里的蓝花",
+      "prompt": "学校一块花圃的3/5种了花，其中2/3种蓝色的花。蓝色的花占整块花圃的几分之几？",
+      "kind": "formula_fraction",
+      "wholePortion": {
+        "numerator": 3,
+        "denominator": 5
+      },
+      "partPortion": {
+        "numerator": 2,
+        "denominator": 3
+      },
+      "advancePolicy": "correct_current_submission",
+      "hints": [
+        {
+          "ordinal": 1,
+          "evidenceLevel": "P",
+          "text": "\"其中\"指的是哪个范围？是整块花圃，还是种了花的部分？"
+        },
+        {
+          "ordinal": 2,
+          "evidenceLevel": "P",
+          "text": "取一个量的一部分，想想该用哪种运算——是合起来、分出来，还是取其中的一部分？"
+        },
+        {
+          "ordinal": 3,
+          "evidenceLevel": "P",
+          "text": "用一个小例子：1/2 的 1/3，可以画 6 格，先取 3 格（1/2），再从那 3 格里取 1 格（1/3）。看看本题可以怎么对应。"
+        }
+      ],
+      "targets": [
+        {
+          "knowledgeId": "math-6a-u01-02",
+          "criterionId": "multiplication-meaning",
+          "use": "scored",
+          "checks": [
+            "representation"
+          ]
+        },
+        {
+          "knowledgeId": "math-6a-u01-03",
+          "criterionId": "fraction-product",
+          "use": "scored",
+          "checks": [
+            "representation",
+            "value"
+          ]
+        }
+      ],
+      "operations": [
+        "add",
+        "multiply",
+        "divide"
+      ]
+    }
+  ],
+  "provenance": {
+    "engine": "OpenMAIC",
+    "generationRunId": "run-AmjTV5_J0LDAO0LT",
+    "generatedOn": "2026-12-07",
+    "editedAfterGeneration": true,
+    "editor": "Codex 教学与运行时定向修订",
+    "reviewNote": "原型已完成数学、帮助时序和桌面流程审核。存档HTML仅作为视觉与教学对照；StudyC持久化、AI及知识状态接入另行验收。提示2/3直接指出诊断题参照范围，保守记为E；其他提示只作脚手架，记为P。",
+    "textbook": {
+      "title": "北京版义务教育教科书·数学六年级上册，第1单元分数乘法",
+      "url": "https://github.com/TapXWorld/ChinaTextbook/blob/master/小学/数学/北京版/义务教育教科书·数学六年级上册.pdf",
+      "printedPages": [
+        5,
+        6
+      ],
+      "pdfPages": [
+        10,
+        11
+      ],
+      "usage": "original_lesson_with_source_reference"
+    }
+  },
+  "assets": [
+    {
+      "path": "generated-reference.html",
+      "role": "generated_reference",
+      "sha256": "b26e796aee72f9813cc2e23de626c776a66b0748008cb653de60dc389b63ed0e",
+      "bytes": 42919
+    },
+    {
+      "path": "reviewed-reference.html",
+      "role": "reviewed_reference",
+      "sha256": "d83c3c5dfd6cc50e4164fecb6b2c983ecf615e1e32de3dc115aaecc7eb666953",
+      "bytes": 43796
+    },
+    {
+      "path": "OPENMAIC-LICENSE.txt",
+      "role": "license",
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+      "bytes": 1065
+    }
+  ]
+}

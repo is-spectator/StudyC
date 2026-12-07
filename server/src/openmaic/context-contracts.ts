@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { LearnerFields } from "../services/learner.js";
 import type { KnowledgeStateEntry } from "../teaching/knowledge-state.js";
+import { reviewedMarketSourceSchema } from "../market-courses/contracts.js";
 
 export const COURSE_CONTEXT_SCHEMA_VERSION = "om-001.context.v1" as const;
 export const courseContextRequestSchema = z.object({
@@ -10,6 +11,15 @@ export const courseContextRequestSchema = z.object({
   sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 export type CourseContextRequest = z.infer<typeof courseContextRequestSchema>;
+
+/** Source selection for the market-first path. Material ownership checks keep
+ * their existing contract; a published release is not a synthetic private upload.
+ * MKT-002 will persist the market context with the authenticated learner. */
+export const courseInputSourceSchema = z.discriminatedUnion("kind", [
+  courseContextRequestSchema.extend({ kind: z.literal("uploaded_material") }).strict(),
+  reviewedMarketSourceSchema,
+]);
+export type CourseInputSource = z.infer<typeof courseInputSourceSchema>;
 
 export interface VerifiedAttemptContext {
   stream: "segment" | "curriculum";

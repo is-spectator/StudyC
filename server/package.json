@@ -14,7 +14,8 @@
     "test": "vitest run --exclude \"dist/**\" --maxWorkers=1 --no-file-parallelism",
     "db:migrate": "tsx src/main.ts migrate",
     "start": "node dist/main.js",
-    "verify:generation:live": "tsx scripts/verify-generation-live.ts"
+    "verify:generation:live": "tsx scripts/verify-generation-live.ts",
+    "market:verify": "tsx scripts/verify-market-course.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.11",
