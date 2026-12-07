@@ -4,7 +4,10 @@ import { useAuth } from "../auth/AuthProvider.tsx";
 import { AuthApiError } from "../auth/api.ts";
 import { captureStorageSession } from "../lib/account-storage.ts";
 import { useDraftGuard } from "../study/organization/useDraftGuard.ts";
-import type { CourseAiChatSlotProps } from "./CourseClassroom.tsx";
+import type { ClassroomResult, ClassroomSession } from "./course-market-api.ts";
+export type AiChatSession = Pick<ClassroomSession, "id" | "version" | "status" | "delivery" | "messages"> & { currentStep: { id: string } | null };
+export type AiChatResult = { session: { currentStep: { id: string } | null; delivery?: { source: string } | null; deliveries?: { source: string }[] }; receipt: { action: string } };
+export interface AiChatProps<R extends AiChatResult = ClassroomResult> { session: AiChatSession; disabled: boolean; onSessionChanged: (result: R) => void; parseResult?: (value: unknown, expectedId?: string) => R; onBusyChange?: (busy: boolean) => void; questionPlaceholder?: string }
 import { courseAiIsOutdated, courseAiIsPolling, createCourseAiApi, validCourseQuestionText, type CourseAiTurn } from "./course-ai-api.ts";
 import { clearCourseAiDraft, clearCourseAiIntent, otherCourseAiDrafts, readCourseAiDraft, readCourseAiIntent, saveCourseAiDraft, saveCourseAiIntent, type CourseAiIntent } from "./course-ai-local.ts";
 import "./course-ai.css";
@@ -12,17 +15,18 @@ import "./course-ai.css";
 const message = (error: unknown) => error instanceof Error ? error.message : "没有核对到这次 AI 操作的结果，原问题会保留。";
 const labels: Record<CourseAiTurn["status"], string> = { queued: "问题已排队", running: "AI 正在整理讲解", succeeded: "讲解已准备好", failed: "这次讲解没有完成", cancelled: "这次生成已取消", interrupted: "上次生成中断了" };
 
-export default function CourseAiChat(props: CourseAiChatSlotProps) {
+export function RuntimeCourseAiChat<R extends AiChatResult = ClassroomResult>(props: AiChatProps<R>) {
   const { user } = useAuth();
   return <CourseAiChatContent key={`${user?.id}:${props.session.id}:${props.session.currentStep?.id}`} {...props} />;
 }
-function CourseAiChatContent({ session, disabled, onSessionChanged }: CourseAiChatSlotProps) {
+function CourseAiChatContent<R extends AiChatResult>({ session, disabled, onSessionChanged, parseResult, onBusyChange, questionPlaceholder }: AiChatProps<R>) {
   const { request } = useAuth(), stepId = session.currentStep?.id ?? "";
-  const api = useMemo(() => createCourseAiApi(request, session.id), [request, session.id]);
+  const api = useMemo(() => createCourseAiApi<R>(request, session.id, parseResult), [request, session.id, parseResult]);
   const [text, setText] = useState(() => readCourseAiDraft(session.id, stepId));
   const [pending, setPending] = useState(() => readCourseAiIntent(session.id));
   const [turns, setTurns] = useState<CourseAiTurn[]>([]), [available, setAvailable] = useState<boolean | null>(null), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [storageError, setStorageError] = useState(""), [revision, setRevision] = useState(0);
+  useEffect(() => { onBusyChange?.(busy || !!pending); return () => onBusyChange?.(false); }, [busy, pending, onBusyChange]);
   const mounted = useRef(true), operation = useRef<AbortController | null>(null), readSequence = useRef(0), textRef = useRef(text); textRef.current = text;
   const sessionRef = useRef(session); sessionRef.current = session;
   useDraftGuard(text.trim().length > 0 || !!pending);
@@ -63,7 +67,7 @@ function CourseAiChatContent({ session, disabled, onSessionChanged }: CourseAiCh
       } else {
         const result = await api.apply(intent.turnId, controller.signal); if (!current() || !mounted.current || controller.signal.aborted) return;
         onSessionChanged(result); setTurns(values => values.map(t => t.id === intent.turnId ? { ...t, disposition: "applied" } : t));
-        setNotice(result.session.currentStep?.id === stepId && result.session.delivery?.source === "model" ? "AI 讲解已加入上方。看完后，请点“这段我看到了”。" : "原来的交付操作已核对，课堂保留在最新位置。");
+        setNotice(result.session.currentStep?.id === stepId && (result.session.delivery?.source === "model" || result.session.deliveries?.some(d => d.source === "model")) ? "AI 讲解已加入上方。看完后，请点“这段我看到了”。" : "原来的交付操作已核对，课堂保留在最新位置。");
       }
       clearCourseAiIntent(intent); setPending(null); setRevision(v => v + 1);
     } catch (e) {
@@ -113,10 +117,12 @@ function CourseAiChatContent({ session, disabled, onSessionChanged }: CourseAiCh
     {session.messages.filter(m => m.text !== session.delivery?.text && m.role === "assistant").map(m => <div className="cm-ai-past-message" key={m.id}><small>{m.source === "model" ? "之前的 AI 讲解" : "标准课程回应"}</small><p>{m.text}</p></div>)}
     <form onSubmit={e => { e.preventDefault(); submit(); }}>
       <label htmlFor="cm-ai-question">哪里没明白？也可以说说你的想法</label>
-      <textarea id="cm-ai-question" value={text} maxLength={1000} disabled={busy || !!pending} onChange={e => updateText(e.target.value)} placeholder="比如：为什么不能只看大小？" />
+      <textarea id="cm-ai-question" value={text} maxLength={1000} disabled={busy || !!pending} onChange={e => updateText(e.target.value)} placeholder={questionPlaceholder ?? "比如：为什么不能只看大小？"} />
       <div><small>{hasRunning ? "AI 生成中，左边仍可继续。" : "围绕当前这一步提问。"}</small><button className="btn" disabled={disabled || busy || !!pending || !available || hasRunning || !validCourseQuestionText(text)}><Send size={15} />问小C</button></div>
     </form>
     {previousTurns.length ? <details className="cm-ai-history"><summary>之前步骤的问题（{previousTurns.length}）</summary>{previousTurns.map(turnView)}</details> : null}
     {olderDrafts.length ? <details className="cm-ai-old-drafts"><summary>之前步骤未发送的问题（{olderDrafts.length}）</summary>{olderDrafts.map(draft => <div key={draft.stepId}><small>本机问题草稿 · 未发送给 AI</small><p>{draft.text}</p></div>)}</details> : null}
   </section>;
 }
+
+export default function CourseAiChat(props: AiChatProps<ClassroomResult>) { return <RuntimeCourseAiChat {...props}/>; }

@@ -1,0 +1,64 @@
+{
+  "runtime": "mkt-002.classroom.v1",
+  "id": "268e1aea-875e-4a65-8a01-5600001fb73c",
+  "courseId": "fraction-garden",
+  "courseVersion": 1,
+  "title": "一半的菜地，究竟占多少？",
+  "source": {
+    "kind": "reviewed_market_course",
+    "version": 1,
+    "courseId": "fraction-garden",
+    "releaseId": "fraction-garden-v1",
+    "contentSha256": "d36ec6351a9f75c50dc0252a3c698a481e18245f28dccaf5af9dc132d345e488"
+  },
+  "learnerId": "231434ac-53bd-49b9-b05a-a913cf44380c",
+  "learnerCardVersion": null,
+  "version": 1,
+  "status": "active",
+  "stepIndex": 0,
+  "stepCount": 6,
+  "adaptation": {
+    "path": "standard",
+    "reason": "unknown_diagnose_first",
+    "selectedAfterDiagnosis": false
+  },
+  "presentation": {
+    "density": "one_action",
+    "readingSupport": null
+  },
+  "currentStep": {
+    "id": "fraction-garden:opening",
+    "name": "opening",
+    "phase": "opening",
+    "title": "一半的菜地，究竟占多少？",
+    "objectives": [
+      "区分整块地与蔬菜地，认清“谁的几分之几”",
+      "把部分的部分与面积图、乘法算式对应",
+      "在新的花圃问题中求整块花圃的几分之几"
+    ]
+  },
+  "draft": {
+    "answer": null,
+    "revision": 0
+  },
+  "attempts": [],
+  "deliveries": [],
+  "progress": {
+    "attemptedTasks": 0,
+    "totalTasks": 3,
+    "submissionCount": 0,
+    "acknowledgedHints": 0
+  },
+  "capabilities": {
+    "canSaveDraft": false,
+    "canSubmit": false,
+    "canNext": true,
+    "canRequestHelp": false,
+    "canPause": true,
+    "canResume": false,
+    "canFinish": true
+  },
+  "createdAt": "2026-12-07T01:59:57.721Z",
+  "updatedAt": "2026-12-07T01:59:57.721Z",
+  "completedAt": null
+}

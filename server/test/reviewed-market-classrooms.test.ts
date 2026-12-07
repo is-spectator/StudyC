@@ -174,6 +174,15 @@ describe("MKT-002 reviewed classroom sessions", () => {
     expect(s.attempts[1]!.helpLevel).toBe("unknown"); expect(s.capabilities.canNext).toBe(true);
   });
 
+  it("a new save with the same final text invalidates a prior submission, but retrying that save does not", async () => {
+    let s = await practice(); s = await submit(s, practiceAnswer);
+    expect(s.capabilities.canNext).toBe(true);
+    const input = actionInput(s, "save_draft", { draftRevision: s.draft.revision, answer: practiceAnswer }), revision = s.draft.revision;
+    const first = await service.act(user, s.id, input); s = first.session;
+    expect(s.draft.revision).toBe(revision + 1); expect(s.capabilities.canNext).toBe(false); expect(s.capabilities.canSubmit).toBe(true);
+    const retry = await service.act(user, s.id, input); expect(retry.receipt).toEqual(first.receipt); expect(retry.session.draft.revision).toBe(s.draft.revision);
+  });
+
   it("keeps issued help pending, advances three ordinals separately from strength, and freezes pre-submit exposure", async () => {
     let s = await practice(); s = await act(s, "save_draft", { draftRevision: 0, answer: practiceAnswer });
     for (let ordinal = 1; ordinal <= 3; ordinal++) {

@@ -22,7 +22,8 @@ export function parseCourseAiTurn(v: unknown, expectedId?: string): CourseAiTurn
 }
 export const courseAiIsPolling = (turn: CourseAiTurn) => turn.disposition === "active" && (turn.status === "queued" || turn.status === "running");
 export const courseAiIsOutdated = (turn: CourseAiTurn, current: { version: number; currentStep: { id: string } | null }) => turn.disposition === "discarded" || turn.disposition !== "applied" && (turn.sessionVersion !== current.version || turn.stepId !== current.currentStep?.id);
-export function createCourseAiApi(request: Request, sessionId: string) {
+export function createCourseAiApi<Result extends { receipt: { action: string } } = ClassroomResult>(request: Request, sessionId: string,
+  parseResult: (value: unknown, expectedId?: string) => Result = parseClassroomResult as unknown as (value: unknown, expectedId?: string) => Result) {
   if (!isClassroomId(sessionId)) return bad(); const base = `/v1/study/classroom-sessions/${sessionId.toLowerCase()}/ai-turns`;
   const id = (v: string) => isClassroomId(v) ? v.toLowerCase() : bad();
   async function call(path: string, options: RequestOptions = {}) { throwIfAborted(options.signal); const v = await request<unknown>(base + path, options); throwIfAborted(options.signal); return v; }
@@ -31,7 +32,7 @@ export function createCourseAiApi(request: Request, sessionId: string) {
     async list(signal?: AbortSignal) { const v = await call("", { signal }); if (!object(v) || !keys(v, ["available", "items"]) || typeof v.available !== "boolean" || !Array.isArray(v.items) || v.items.length > 100) return invalid(); const items = v.items.map(t => parseCourseAiTurn(t)); if (new Set(items.map(t => t.id)).size !== items.length) return invalid(); return { available: v.available, items }; },
     async create(input: CourseAiQuestion, signal?: AbortSignal) { if (!validCourseAiQuestion(input)) return bad(); const result = turn(await call("", { method: "POST", body: structuredClone(input), signal }), undefined, true); if (result.turn.sessionVersion !== input.expectedVersion || result.turn.stepId !== input.stepId || result.turn.question !== normalizedCourseQuestion(input.text)) return invalid(); return result; },
     async get(turnId: string, signal?: AbortSignal) { return turn(await call(`/${id(turnId)}`, { signal }), turnId).turn; },
-    async apply(turnId: string, signal?: AbortSignal): Promise<ClassroomResult> { const result = parseClassroomResult(await call(`/${id(turnId)}/apply`, { method: "POST", body: {}, signal }), sessionId); if (result.receipt.action !== "request_help") return invalid(); return result; },
+    async apply(turnId: string, signal?: AbortSignal): Promise<Result> { const result = parseResult(await call(`/${id(turnId)}/apply`, { method: "POST", body: {}, signal }), sessionId); if (result.receipt.action !== "request_help") return invalid(); return result; },
     async cancel(turnId: string, signal?: AbortSignal) { return turn(await call(`/${id(turnId)}/cancel`, { method: "POST", body: {}, signal }), turnId).turn; },
     async retry(turnId: string, input: CourseAiRetry, signal?: AbortSignal) { if (!validCourseAiRetry(input)) return bad(); return turn(await call(`/${id(turnId)}/retry`, { method: "POST", body: structuredClone(input), signal }), turnId, true); },
   };
