@@ -94,7 +94,8 @@ async function readExposure(q: Queryable, user: string, learner: string): Promis
   };
 }
 
-async function readKnowledge(q: Queryable, user: string, learner: string): Promise<CourseContextSnapshot["knowledge"]> {
+/** Shared server-only evidence reader for owned material and reviewed market contexts. */
+export async function readOwnedCourseKnowledge(q: Queryable, user: string, learner: string): Promise<CourseContextSnapshot["knowledge"]> {
   const source = await readKnowledgeEvidence(q, user, learner);
   const curriculum = await readCurriculumEvidence(q, user, learner);
   const entries = [...aggregateKnowledgeEvidence(source.evidence), ...CURRICULUM_KNOWLEDGE_OBJECTIVES.map(objective => evaluateKnowledgeHistory(objective, curriculum.histories[objective.knowledgeId] ?? []))];
@@ -195,7 +196,7 @@ export class OpenMaicCourseContextService {
               cardSha256: courseContentHash({ version: card?.version ?? null, fields, source: card?.source ?? null, confirmed: card?.confirmed ?? false }) },
             material: { studySetId: input.studySetId, id: material.id, version: material.version, title: material.title, body: material.body,
               sourceSha256: input.sourceSha256, geometryStatus: "unverified", childExposure: "unknown", sourceFiles: files },
-            knowledge: await readKnowledge(q, user, learnerId), exposure: await readExposure(q, user, learnerId),
+            knowledge: await readOwnedCourseKnowledge(q, user, learnerId), exposure: await readExposure(q, user, learnerId),
           };
           const digest = courseContentHash(snapshot);
           await q.query(`INSERT INTO study_course_context_snapshots(user_id,learner_id,study_set_id,material_id,material_version,schema_version,content_sha256,snapshot)

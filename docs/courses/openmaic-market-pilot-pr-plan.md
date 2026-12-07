@@ -1,6 +1,6 @@
 # StudyC slim：首节 OpenMAIC 市场课程接入计划
 
-规划日期：2026-12-07。当前已开始 MKT-001；具体范围见 [MKT-001 实现说明](mkt-001-reviewed-fraction-course.md)。MKT-002～005 尚未实施。
+规划日期：2026-12-07。MKT-001 已实现；MKT-002 的会话与 API 已实现，见 [MKT-002 实现说明](mkt-002-reviewed-classroom-sessions.md)。MKT-003～005 尚未实施；新课堂画面与市场上架仍未开放。
 
 ## 1. 本轮要交付什么
 

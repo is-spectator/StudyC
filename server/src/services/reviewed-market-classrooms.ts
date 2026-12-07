@@ -1,0 +1,311 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { Db, Queryable } from "../db/db.js";
+import { GenerationError } from "../generation/types.js";
+import { courseContentHash } from "../teaching/segment-course-template.js";
+import { resolveReviewedMarketSource } from "../market-courses/catalogue.js";
+import { assertApprovedRelease, packageContentHash } from "../market-courses/packages.js";
+import { fractionTaskFingerprints, gradeFractionTask, type FractionGrade } from "../market-courses/grader.js";
+import {
+  REVIEWED_CLASSROOM_VERSION, hasReviewedClassroomRuntime, reviewedStepNames, reviewedStartSchema, reviewedActionSchema, draftStateSchema,
+  chooseInitialPath, chooseDiagnosticPath, type PathDecision, type ReviewedSessionPlan, type ReviewedReceipt,
+} from "../market-courses/session-contracts.js";
+import { learnerFields, EMPTY_LEARNER_FIELDS, type LearnerFields } from "./learner.js";
+import { requireActiveUser } from "./identity.js";
+import { ensureLearnerIdentity } from "./learner-identity.js";
+import { readOwnedCourseKnowledge } from "./openmaic-course-context.js";
+
+const uuid = z.uuid().transform(s => s.toLowerCase());
+const iso = (v: Date | string) => new Date(v).toISOString();
+const json = (v: unknown) => JSON.stringify(v);
+const same = (a: unknown, b: unknown) => courseContentHash(a) === courseContentHash(b);
+const missing = () => new GenerationError("not_found", "没有找到这节课程或课堂记录。");
+const conflict = () => new GenerationError("version_conflict", "课堂已变化，请读取最新进度后继续。");
+const blocked = (message: string) => new GenerationError("job_conflict", message);
+type Row = { id: string; user_id: string; course_id: string; course_version: number; learner_id: string; learner_card_version: number | null;
+  version: number; status: "active" | "paused" | "completed"; step_index: number; step_ids: string[];
+  content_snapshot: ReviewedSessionPlan; content_sha256: string; draft: z.infer<typeof draftStateSchema>;
+  created_at: Date | string; updated_at: Date | string; completed_at: Date | string | null };
+type Attempt = { id: string; step_id: string; number: number; response: Record<string, unknown>;
+  grade: Extract<FractionGrade, { recordAttempt: true }>; help_level: "I" | "P" | "E" | "unknown"; created_at: Date | string };
+type Delivery = { id: string; step_id: string; help_id: string; level: "P" | "E"; text: string; status: "issued" | "acknowledged";
+  source: "reviewed_course" | "model"; created_at: Date | string; acknowledged_at: Date | string | null };
+type Event = { id: string; step_id: string; sequence: number; kind: string; data: Record<string, unknown>; created_at: Date | string };
+type Command = { client_request_id: string; session_id: string; action: ReviewedReceipt["action"]; request_digest: string; session_version: number; created_at: Date | string };
+const receipt = (c: Command): ReviewedReceipt => ({ clientRequestId: c.client_request_id, action: c.action, sessionVersion: c.session_version, appliedAt: iso(c.created_at) });
+
+/** Ownership-scoped dispatch; unknown/foreign IDs still reach the normal 404 path. */
+export async function isReviewedClassroom(q: Queryable, user: string, id: string) {
+  const [row] = await q.query("SELECT id FROM study_classroom_sessions WHERE id=$1 AND user_id=$2 AND content_snapshot->>'schemaVersion'=$3", [uuid.parse(id), uuid.parse(user), REVIEWED_CLASSROOM_VERSION]);
+  return !!row;
+}
+
+/** Same identity, immutable history tables and per-account lesson lock as native classrooms. */
+export class ReviewedMarketClassroomService {
+  constructor(private readonly db: Db) {}
+  private lock(user: string) { return `studyc:lessons:${user}`; }
+  private name(r: Row) { return reviewedStepNames[r.step_index] ?? null; }
+  private task(r: Row) { return r.content_snapshot.release.tasks.find(t => t.id === this.name(r)) ?? null; }
+  private stepId(r: Row) { return r.step_ids[Math.min(r.step_index, r.step_ids.length - 1)]!; }
+
+  private async row(q: Queryable, user: string, id: string): Promise<Row> {
+    const [r] = await q.query<Row>("SELECT * FROM study_classroom_sessions WHERE id=$1 AND user_id=$2", [id, user]);
+    if (!r || !hasReviewedClassroomRuntime(r.content_snapshot)) throw missing();
+    const p = r.content_snapshot;
+    if (p.visibility !== "server_private" || p.ownerId !== user || p.learner.id !== r.learner_id || p.learner.cardVersion !== r.learner_card_version
+      || p.source.kind !== "reviewed_market_course" || p.source.courseId !== r.course_id || p.source.version !== r.course_version
+      || p.source.courseId !== p.release.courseId || p.source.releaseId !== p.release.releaseId || p.source.version !== p.release.version
+      || p.release.contentStatus !== "reviewed" || courseContentHash(p) !== r.content_sha256 || packageContentHash(p.release) !== p.source.contentSha256
+      || !same(r.step_ids, reviewedStepNames.map(n => `${r.course_id}:${n}`)) || p.learner.cardSha256 !== courseContentHash({ version: p.learner.cardVersion, fields: p.learner.fields }))
+      throw blocked("课堂快照需要核对，原有记录已保留。");
+    draftStateSchema.parse(r.draft);
+    return r;
+  }
+  private async event(q: Queryable, r: Row, kind: string, data: Record<string, unknown>) {
+    const index = Math.min(r.step_index, r.step_ids.length - 1);
+    await q.query(`INSERT INTO study_classroom_events(user_id,session_id,sequence,step_index,step_id,kind,data)
+      VALUES($1,$2,(SELECT coalesce(max(sequence),0)+1 FROM study_classroom_events WHERE session_id=$2),$3,$4,$5,$6)`,
+    [r.user_id, r.id, index, r.step_ids[index], kind, json(data)]);
+  }
+  private async enter(q: Queryable, r: Row) {
+    const task = this.task(r);
+    await this.event(q, r, "step_presented", { runtime: REVIEWED_CLASSROOM_VERSION, ...(task ? fractionTaskFingerprints(task) : {}), presentation: "issued" });
+  }
+  private async oldCommand(q: Queryable, user: string, key: string, digest: string) {
+    const [c] = await q.query<Command>("SELECT * FROM study_classroom_commands WHERE user_id=$1 AND client_request_id=$2", [user, key]);
+    if (c && c.request_digest !== digest) throw new GenerationError("idempotency_conflict", "同一次课堂请求的内容已变化，请核对原请求。");
+    return c ?? null;
+  }
+  private async saveCommand(q: Queryable, r: Row, key: string, action: ReviewedReceipt["action"], digest: string) {
+    const [c] = await q.query<Command>(`INSERT INTO study_classroom_commands(user_id,client_request_id,session_id,action,request_digest,session_version)
+      VALUES($1,$2,$3,$4,$5,$6) RETURNING *`, [r.user_id, key, r.id, action, digest, r.version]);
+    // MKT-004 will add the fraction evidence adapter + transactional KS outbox.
+    // Keeping attempts/events now must not pretend they are supported KS evidence already.
+    return receipt(c!);
+  }
+  private async facts(q: Queryable, r: Row) {
+    const [attempts, deliveries, events] = await Promise.all([
+      q.query<Attempt>("SELECT * FROM study_classroom_attempts WHERE session_id=$1 AND user_id=$2 ORDER BY step_index,number", [r.id, r.user_id]),
+      q.query<Delivery>("SELECT * FROM study_classroom_deliveries WHERE session_id=$1 AND user_id=$2 ORDER BY created_at,id", [r.id, r.user_id]),
+      q.query<Event>("SELECT * FROM study_classroom_events WHERE session_id=$1 AND user_id=$2 ORDER BY sequence", [r.id, r.user_id]),
+    ]);
+    return { attempts, deliveries, events };
+  }
+  private async view(q: Queryable, r: Row) {
+    const { attempts, deliveries, events } = await this.facts(q, r), p = r.content_snapshot, task = this.task(r), name = this.name(r);
+    const currentAttempts = attempts.filter(a => a.step_id === this.stepId(r));
+    const currentDeliveries = deliveries.filter(d => d.step_id === this.stepId(r));
+    const last = currentAttempts.at(-1);
+    const lastEvent = last && events.find(e => e.kind === "answer_submitted" && e.data.attemptId === last.id);
+    const submittedCurrent = !!lastEvent && lastEvent.data.draftRevision === r.draft.revision && same(last!.response, r.draft.answer);
+    const pending = currentDeliveries.find(d => d.status === "issued");
+    const decisionEvent = events.find(e => e.kind === "path_selected");
+    const decision = decisionEvent ? decisionEvent.data.decision as PathDecision : p.initialDecision;
+    const active = r.status === "active";
+    let currentStep: Record<string, unknown> | null = null;
+    if (name) {
+      currentStep = { id: this.stepId(r), name, phase: task ? "tasks" : name, title: p.release.metadata.title };
+      if (task) {
+        // Deliberate current-question allowlist: never copy task hints, targets or grader policy.
+        currentStep.task = { id: task.id, kind: task.kind, title: task.title, prompt: task.prompt,
+          wholePortion: task.wholePortion, partPortion: task.partPortion,
+          ...(task.kind === "reference_choice" ? { options: task.options } : task.kind === "area_fraction" ? { diagram: task.diagram } : { operations: task.operations }) };
+      } else if (name === "opening") currentStep.objectives = p.release.metadata.objectives;
+      else if (name === "teaching") currentStep.teaching = { example: p.release.teaching.example,
+        text: decision.path === "supplement" ? [...p.release.teaching.supplement, ...p.release.teaching.standard] : p.release.teaching.standard };
+      else if (name === "report") currentStep.notice = "本次作答已保存；完成课程不等于完全掌握。";
+    }
+    const result = {
+      runtime: REVIEWED_CLASSROOM_VERSION, id: r.id, courseId: r.course_id, courseVersion: r.course_version, title: p.release.metadata.title,
+      source: p.source, learnerId: r.learner_id, learnerCardVersion: r.learner_card_version,
+      version: r.version, status: r.status, stepIndex: r.step_index, stepCount: r.step_ids.length,
+      adaptation: { ...decision, selectedAfterDiagnosis: !!decisionEvent }, presentation: p.presentation,
+      currentStep, draft: r.draft,
+      attempts: currentAttempts.map(a => ({ id: a.id, stepId: a.step_id, number: a.number, first: a.number === 1, answer: a.response,
+        grade: { status: a.grade.status, checks: a.grade.checks, feedback: a.grade.feedback }, helpLevel: a.help_level, createdAt: iso(a.created_at) })),
+      deliveries: currentDeliveries.map(d => ({ id: d.id, helpId: d.help_id, ordinal: Number(d.help_id.split(":").at(-1)), level: d.level,
+        text: d.text, status: d.status, source: d.source, createdAt: iso(d.created_at), acknowledgedAt: d.acknowledged_at ? iso(d.acknowledged_at) : null })),
+      progress: { attemptedTasks: new Set(attempts.map(a => a.step_id)).size, totalTasks: p.release.tasks.length,
+        submissionCount: attempts.length, acknowledgedHints: deliveries.filter(d => d.status === "acknowledged").length },
+      capabilities: { canSaveDraft: active && !!task, canSubmit: active && !!task && r.draft.answer !== null && !pending && !submittedCurrent,
+        canNext: active && !pending && (!task || submittedCurrent && last!.grade.advanceAllowed),
+        canRequestHelp: active && !!task && !pending && currentDeliveries.length < task.hints.length,
+        canPause: active, canResume: r.status === "paused", canFinish: r.status !== "completed" },
+      createdAt: iso(r.created_at), updatedAt: iso(r.updated_at), completedAt: r.completed_at ? iso(r.completed_at) : null,
+    };
+    return result;
+  }
+
+  async start(user: string, raw: unknown) {
+    user = uuid.parse(user);
+    const input = reviewedStartSchema.parse(raw), digest = courseContentHash({ runtime: REVIEWED_CLASSROOM_VERSION, action: "start", input });
+    return this.db.tx(async q => {
+      await requireActiveUser(q, user);
+      const old = await this.oldCommand(q, user, input.clientRequestId, digest);
+      if (old) return { session: await this.view(q, await this.row(q, user, old.session_id)), receipt: receipt(old), replayed: true };
+      const [open] = await q.query<{ id: string }>("SELECT id FROM study_classroom_sessions WHERE user_id=$1 AND course_id=$2 AND status IN('active','paused')", [user, input.source.courseId]);
+      if (open) {
+        const r = await this.row(q, user, open.id);
+        // Validate the requested public source too; do not accept an invented release on resume.
+        if (!same(r.content_snapshot.source, input.source)) await this.release(input.source);
+        return { session: await this.view(q, r), receipt: await this.saveCommand(q, r, input.clientRequestId, "start", digest), replayed: true };
+      }
+      const release = await this.release(input.source);
+      const [card] = await q.query<{ id: string; version: number; fields: LearnerFields }>("SELECT id,version,fields FROM study_learners WHERE user_id=$1 FOR SHARE", [user]);
+      const learnerId = await ensureLearnerIdentity(q, user), fields = card ? learnerFields.parse(card.fields) : { ...EMPTY_LEARNER_FIELDS };
+      if (card) {
+        const [saved] = await q.query<{ fields: LearnerFields }>("SELECT fields FROM study_learner_card_versions WHERE learner_id=$1 AND user_id=$2 AND version=$3", [learnerId, user, card.version]);
+        if (card.id !== learnerId || !saved || !same(saved.fields, fields)) throw blocked("学习卡版本需要核对。");
+      }
+      const knowledge = await readOwnedCourseKnowledge(q, user, learnerId);
+      const ids = [...new Set(release.manifest.tasks.flatMap(t => t.targets.map(k => k.knowledgeId)))];
+      const relatedKnowledge = ids.map(knowledgeId => {
+        const entry = knowledge.entries.find(e => e.knowledgeId === knowledgeId);
+        return { knowledgeId, status: entry?.status ?? "unknown" as const, assessmentAvailable: !!entry };
+      });
+      const p: ReviewedSessionPlan = { schemaVersion: REVIEWED_CLASSROOM_VERSION, visibility: "server_private", ownerId: user,
+        source: release.source, release: release.manifest, learner: { id: learnerId, cardVersion: card?.version ?? null, fields,
+          cardSha256: courseContentHash({ version: card?.version ?? null, fields }) }, knowledge, relatedKnowledge,
+        initialDecision: chooseInitialPath(relatedKnowledge), presentation: { density: fields.presentationPreference === "concise" ? "compact" : "one_action", readingSupport: fields.readingSupport } };
+      const id = randomUUID();
+      await q.query(`INSERT INTO study_classroom_sessions(id,user_id,course_id,course_version,learner_id,learner_card_version,step_ids,content_snapshot,content_sha256,preferences,draft)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [id, user, p.source.courseId, p.source.version, learnerId, card?.version ?? null,
+        json(reviewedStepNames.map(n => `${p.source.courseId}:${n}`)), json(p), courseContentHash(p), json(p.presentation), json({ revision: 0, answer: null })]);
+      const r = await this.row(q, user, id);
+      await this.event(q, r, "started", { runtime: REVIEWED_CLASSROOM_VERSION, source: p.source, initialDecision: p.initialDecision, learnerCardVersion: p.learner.cardVersion });
+      await this.enter(q, r);
+      return { session: await this.view(q, r), receipt: await this.saveCommand(q, r, input.clientRequestId, "start", digest), replayed: false };
+    }, this.lock(user));
+  }
+  private async release(source: unknown) {
+    try {
+      const release = await resolveReviewedMarketSource(source);
+      assertApprovedRelease(release);
+      if (!same(release.manifest.tasks.map(t => t.id), ["check", "practice", "transfer"])) throw new Error("unsupported_tasks");
+      return release;
+    } catch { throw new GenerationError("invalid_input", "课程发布版本未通过核验，请重新选择课程。"); }
+  }
+  async get(user: string, id: string) {
+    user = uuid.parse(user); id = uuid.parse(id);
+    return this.db.tx(async q => { await requireActiveUser(q, user); return this.view(q, await this.row(q, user, id)); }, this.lock(user));
+  }
+  async list(user: string) {
+    user = uuid.parse(user);
+    return this.db.tx(async q => {
+      await requireActiveUser(q, user);
+      const rows = await q.query<{ id: string }>("SELECT id FROM study_classroom_sessions WHERE user_id=$1 AND content_snapshot->>'schemaVersion'=$2 ORDER BY updated_at DESC,id DESC LIMIT 100", [user, REVIEWED_CLASSROOM_VERSION]);
+      const items = [];
+      for (const item of rows) {
+        const { currentStep, draft, attempts, deliveries, capabilities, ...summary } = await this.view(q, await this.row(q, user, item.id));
+        items.push(summary);
+      }
+      return { items };
+    }, this.lock(user));
+  }
+  async operation(user: string, id: string, key: string) {
+    user = uuid.parse(user); id = uuid.parse(id); key = uuid.parse(key);
+    return this.db.tx(async q => {
+      await requireActiveUser(q, user);
+      const r = await this.row(q, user, id);
+      const [c] = await q.query<Command>("SELECT * FROM study_classroom_commands WHERE user_id=$1 AND session_id=$2 AND client_request_id=$3", [user, id, key]);
+      if (!c) throw missing();
+      return { session: await this.view(q, r), receipt: receipt(c) };
+    }, this.lock(user));
+  }
+
+  private async update(q: Queryable, r: Row, patch: { index?: number; status?: Row["status"]; draft?: Row["draft"] }) {
+    const status = patch.status ?? r.status;
+    const rows = await q.query(`UPDATE study_classroom_sessions SET version=version+1,status=$4,step_index=$5,draft=$6,
+      updated_at=clock_timestamp(),completed_at=CASE WHEN $4='completed' THEN clock_timestamp() ELSE NULL END
+      WHERE id=$1 AND user_id=$2 AND version=$3 RETURNING id`, [r.id, r.user_id, r.version, status, patch.index ?? r.step_index, json(patch.draft ?? r.draft)]);
+    if (!rows.length) throw conflict();
+    return this.row(q, r.user_id, r.id);
+  }
+  private async exposure(q: Queryable, r: Row, adultHelp: string): Promise<Attempt["help_level"]> {
+    const fingerprint = fractionTaskFingerprints(this.task(r)!).taskFingerprint;
+    const history = await q.query<Event & { session_id: string }>(`SELECT e.* FROM study_classroom_events e
+      JOIN study_classroom_sessions s ON s.id=e.session_id AND s.user_id=e.user_id
+      WHERE e.user_id=$1 AND s.learner_id=$2 AND e.data->>'taskFingerprint'=$3 ORDER BY e.created_at,e.session_id,e.sequence`, [r.user_id, r.learner_id, fingerprint]);
+    const delivered = history.filter(e => e.kind === "help_acknowledged");
+    const adults = [adultHelp, ...history.filter(e => e.kind === "answer_submitted").map(e => e.data.adultHelp ?? "unknown")];
+    if (adults.includes("answer") || delivered.some(e => e.data.level === "E")) return "E";
+    if (adults.includes("math_hint") || delivered.some(e => e.data.level === "P")) return "P";
+    if (adults.includes("unknown") || history.some(e => e.kind === "answer_submitted" || e.kind === "step_presented" && e.session_id !== r.id
+      || e.kind === "help_issued" && !history.some(a => a.kind === "help_acknowledged" && a.data.deliveryId === e.data.deliveryId))) return "unknown";
+    return "I";
+  }
+
+  async act(user: string, id: string, raw: unknown) {
+    user = uuid.parse(user); id = uuid.parse(id);
+    const input = reviewedActionSchema.parse(raw), digest = courseContentHash({ runtime: REVIEWED_CLASSROOM_VERSION, id, input });
+    return this.db.tx(async q => {
+      await requireActiveUser(q, user);
+      let r = await this.row(q, user, id);
+      const old = await this.oldCommand(q, user, input.clientRequestId, digest);
+      if (old) { if (old.session_id !== id) throw missing(); return { session: await this.view(q, r), receipt: receipt(old), replayed: true }; }
+      if (r.version !== input.expectedVersion || this.stepId(r) !== input.stepId) throw conflict();
+      if (r.status === "completed" || input.action === "resume" && r.status !== "paused"
+        || !["resume", "finish"].includes(input.action) && r.status !== "active") throw blocked("请先恢复课堂，已结束的课堂不能再修改。");
+      const view = await this.view(q, r), task = this.task(r);
+      if (input.action === "save_draft") {
+        if (!task || input.answer && input.answer.kind !== task.kind) throw new GenerationError("invalid_input", "草稿不属于当前题。");
+        if (input.draftRevision !== r.draft.revision) throw conflict();
+        const draft = { revision: r.draft.revision + (same(input.answer, r.draft.answer) ? 0 : 1), answer: input.answer };
+        if (draft.revision > 2147483646) throw blocked("草稿版本已达上限，请结束这次课堂。");
+        await this.event(q, r, "draft_saved", { draftRevision: draft.revision });
+        r = await this.update(q, r, { draft });
+      } else if (input.action === "submit") {
+        if (!task || input.answer.kind !== task.kind) throw new GenerationError("invalid_input", "作答不属于当前题。");
+        if (input.draftRevision !== r.draft.revision || !same(input.answer, r.draft.answer)) throw conflict();
+        if (!view.capabilities.canSubmit) throw blocked("本版答案已经提交，或有尚未确认显示的提示。");
+        const grade = gradeFractionTask(task, input.answer);
+        if (!grade.recordAttempt) throw new GenerationError("invalid_input", grade.feedback);
+        if (view.attempts.length >= 50) throw new GenerationError("quota_exceeded", "本题尝试已很多，可以先结束休息。");
+        const adultHelp = input.adultHelp ?? "unknown", helpLevel = await this.exposure(q, r, adultHelp);
+        const [a] = await q.query<{ id: string }>(`INSERT INTO study_classroom_attempts(user_id,session_id,step_index,step_id,number,response,grade,help_level)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [user, id, r.step_index, input.stepId, view.attempts.length + 1, json(grade.answer), json(grade), helpLevel]);
+        await this.event(q, r, "answer_submitted", { attemptId: a!.id, draftRevision: r.draft.revision, number: view.attempts.length + 1,
+          evidenceVersion: REVIEWED_CLASSROOM_VERSION, ...fractionTaskFingerprints(task), helpLevel, adultHelp,
+          helpSeenBeforeSubmit: view.deliveries.filter(d => d.status === "acknowledged").map(d => ({ deliveryId: d.id, ordinal: d.ordinal, level: d.level })) });
+        r = await this.update(q, r, {});
+      } else if (input.action === "request_help") {
+        if (!task || !view.capabilities.canRequestHelp) throw blocked("当前没有新的可用提示，请先核对已经显示的内容。");
+        const hint = task.hints[view.deliveries.length]!;
+        const helpId = `reviewed:${task.id}:hint:${hint.ordinal}`;
+        const [d] = await q.query<{ id: string }>(`INSERT INTO study_classroom_deliveries(user_id,session_id,step_index,step_id,help_id,level,text)
+          VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [user, id, r.step_index, input.stepId, helpId, hint.evidenceLevel, hint.text]);
+        await this.event(q, r, "help_issued", { deliveryId: d!.id, ordinal: hint.ordinal, level: hint.evidenceLevel, text: hint.text, ...fractionTaskFingerprints(task) });
+        r = await this.update(q, r, {});
+      } else if (input.action === "ack_help") {
+        const d = view.deliveries.find(d => d.id === input.deliveryId && d.status === "issued");
+        if (!d || !task) throw blocked("提示不属于当前待显示内容。");
+        await q.query("UPDATE study_classroom_deliveries SET status='acknowledged',acknowledged_at=clock_timestamp() WHERE id=$1 AND user_id=$2", [d.id, user]);
+        await this.event(q, r, "help_acknowledged", { deliveryId: d.id, ordinal: d.ordinal, level: d.level, ...fractionTaskFingerprints(task) });
+        r = await this.update(q, r, {});
+      } else if (input.action === "pause" || input.action === "resume") {
+        await this.event(q, r, input.action === "pause" ? "paused" : "resumed", { draftRevision: r.draft.revision });
+        r = await this.update(q, r, { status: input.action === "pause" ? "paused" : "active" });
+      } else if (input.action === "finish") {
+        await this.event(q, r, "finished_by_child", { fromStepId: input.stepId, draft: r.draft,
+          pendingHelp: view.deliveries.some(d => d.status === "issued"), assessed: false });
+        // Bounded six-step transaction preserves the existing +1 DB transition guard.
+        // No enter/attempt events are fabricated for the unvisited steps.
+        while (r.step_index < r.step_ids.length) r = await this.update(q, r, { index: r.step_index + 1,
+          status: r.step_index + 1 === r.step_ids.length ? "completed" : r.status, draft: { revision: 0, answer: null } });
+        await this.event(q, r, "completed", { reason: "child_finished", masteryClaim: false });
+      } else {
+        if (!view.capabilities.canNext) throw blocked("请先提交当前版本的答案，并确认提示已经显示。");
+        if (this.name(r) === "check") {
+          const decision = chooseDiagnosticPath(r.content_snapshot.initialDecision, view.attempts.map(a => ({ correct: a.grade.status === "correct", helpLevel: a.helpLevel })), view.deliveries.some(d => d.status === "acknowledged"));
+          await this.event(q, r, "path_selected", { decision, attemptIds: view.attempts.map(a => a.id), source: "frozen_knowledge_and_diagnosis" });
+        }
+        await this.event(q, r, "step_advanced", {});
+        const index = r.step_index + 1;
+        r = await this.update(q, r, { index, status: index === r.step_ids.length ? "completed" : "active", draft: { revision: 0, answer: null } });
+        if (r.status !== "completed") await this.enter(q, r);
+        else await this.event(q, r, "completed", { reason: "reached_report", masteryClaim: false });
+      }
+      return { session: await this.view(q, r), receipt: await this.saveCommand(q, r, input.clientRequestId, input.action, digest), replayed: false };
+    }, this.lock(user));
+  }
+}
