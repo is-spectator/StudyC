@@ -8,7 +8,7 @@ import { configuredOrigin, readStudyCSession, SESSION_ID, studyCRequest } from '
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const metadata = { title: 'StudyC 课堂' };
+export const metadata = { title: 'StudyC 课堂', description: '跟着孩子的理解，一步一步学会。', icons: { icon: '/studyc/mark.svg', apple: '/studyc/mark.svg' } };
 
 export default async function StudyCClassroomPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

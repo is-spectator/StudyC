@@ -481,8 +481,8 @@ function Sections({
                 </summary>
                 <blockquote>{c.quote}</blockquote>
                 <details>
-                  <summary>查看原始资料快照</summary>
-                  <pre>{source?.body ?? "快照暂时无法读取"}</pre>
+                  <summary>查看当时使用的原文</summary>
+                  <pre>{source?.body ?? "原文暂时无法读取"}</pre>
                 </details>
                 <a href={materialPath(setId, c.materialId)}>查看当前资料</a>
               </details>

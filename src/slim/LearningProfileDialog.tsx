@@ -315,11 +315,11 @@ export default function LearningProfileDialog({
         <section aria-label="学习记忆" className="slim-memory-controls">
           <p role="status" className="cloud-field-hint">
             {memory.state === "resetting"
-              ? "正在清空并准备新的学习上下文…"
+              ? "正在清空学习记忆…"
               : memory.sync === "synced"
                 ? "学习偏好已同步"
                 : memory.sync === "pending_retry"
-                  ? "档案已保存，运行时副本待重试同步"
+                  ? "档案已保存，学习偏好暂未同步，请稍后重试。"
                   : memory.sync === "pending"
                     ? "档案已保存，正在同步学习偏好…"
                     : "尚无已确认学习偏好"}

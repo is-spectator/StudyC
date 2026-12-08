@@ -45,7 +45,7 @@ export default function SlimPlans(props: Props) {
     </details>
   </>;
   return <>
-    {!dailyJob || selection.kind !== "list" ? <Suspense fallback={<p role="status">正在打开样板课程…</p>}><ReviewedCourses studySetId={props.studySetId} path={props.path} onNavigate={props.onNavigate} onOpenLearnerCard={props.onOpenLearnerCard} learnerRevision={props.learnerRevision} /></Suspense> : null}
+    {!dailyJob || selection.kind !== "list" ? <Suspense fallback={<p role="status">正在打开课程…</p>}><ReviewedCourses studySetId={props.studySetId} path={props.path} onNavigate={props.onNavigate} onOpenLearnerCard={props.onOpenLearnerCard} learnerRevision={props.learnerRevision} /></Suspense> : null}
     {selection.kind === "list" ? <DailyPlans {...props} /> : null}
   </>;
 }
@@ -270,7 +270,7 @@ function DailyPlans({
                 ） · {selectedBuild.days} 天
               </p>
               <p>
-                生成时的档案与资料版本已固定，后续修改不会改写这份计划或完成记录。
+                修改学习档案或资料，不会改变这份已保存的计划和完成记录。
               </p>
             </details>
           ) : null}

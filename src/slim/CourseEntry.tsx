@@ -25,6 +25,5 @@ export default function CourseEntry({onNavigate}:{onNavigate:(path:string)=>bool
       {last?<button className="btn" onClick={()=>onNavigate(`/platform/classroom/${last.id}`)}>查看上次课堂简报</button>:null}
       <button className="btn" onClick={()=>onNavigate('/platform/courses')}>我的课程</button>
     </>:null}
-    <p className="cloud-field-hint">市场里的课程为自编样板试用。上传资料、资料计划和已有课堂记录仍可继续使用。</p>
   </section>;
 }

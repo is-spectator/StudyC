@@ -91,7 +91,7 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
       clearCourseIntent(studySetId); setPendingCreate(null);
       setItems((previous) => [value, ...previous.filter((item) => item.id !== value.id)].slice(0, 100));
       if (selectedRef.current === null) {
-        setNotice(value.status === "confirmed" ? "已核对这份已确认的样板课程。" : "样板课程已保存为草稿，请查看完整预览后确认。");
+        setNotice(value.status === "confirmed" ? "已核对这份已确认的课程。" : "课程已保存为草稿，请查看完整预览后确认。");
         onNavigate(reviewedCoursePath(studySetId, value.id));
       }
     } catch (cause) {
@@ -113,7 +113,7 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
       if (signal?.aborted) return;
       setLearner(value);
       clearCourseIntent(studySetId); setPendingCreate(null); setCreateNeedsReview(false); setCreateError("");
-      setNotice(value.id ? "已核对最新学习卡。再次创建会采用这一版本和新的请求。" : "请先保存一张孩子学习卡，未知信息可以留空。");
+      setNotice(value.id ? "已读取最新学习卡，可以继续创建课程。" : "请先保存一张孩子学习卡，未知信息可以留空。");
     } catch (cause) { if (!signal?.aborted) setLearnerError(message(cause)); }
     finally { lock.current = false; if (!signal?.aborted) setLearnerLoading(false); }
   }
@@ -145,14 +145,14 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
     setDetailRevision((value) => value + 1);
   }
 
-  if (selection.kind === "invalid") return <section className="reviewed-courses"><div className="cloud-error" role="alert"><h2>课程链接无效</h2><p>请从学习计划中的样板课程列表重新打开。</p><button className="btn" onClick={() => onNavigate(base)}>返回学习计划</button></div></section>;
-  if (selectedId) return <section className="reviewed-courses" aria-label="样板课程家长预览">
+  if (selection.kind === "invalid") return <section className="reviewed-courses"><div className="cloud-error" role="alert"><h2>课程链接无效</h2><p>请从学习计划中的课程列表重新打开。</p><button className="btn" onClick={() => onNavigate(base)}>返回学习计划</button></div></section>;
+  if (selectedId) return <section className="reviewed-courses" aria-label="课程家长预览">
     <button className="btn" disabled={confirming} onClick={() => onNavigate(base)}>返回学习计划</button>
     {detailLoading ? <p role="status"><LoaderCircle size={16} className="study-auth-spinner" /> 正在读取课程预览…</p> : null}
     {detailError ? <div className="cloud-error" role="alert"><p>{detailError}</p><button className="btn" onClick={reloadCourse}><RefreshCw size={15} />重新读取课程</button></div> : null}
     {course ? <>
-      <header className="reviewed-course-heading"><div><span className="reviewed-course-source">{course.preview.adaptivePlan ? "审核样板 · 按本次起点安排" : "标准审核样板"}</span><h1>{course.title}</h1></div><span className="reviewed-course-status">{course.status === "confirmed" ? "已确认" : "待家长确认"}</span></header>
-      <p className="cloud-field-hint">{course.preview.adaptivePlan ? "已结合本次安排与可核对的起点记录选择审核活动；" : "这是预先审核的线段课，尚未自动个性化；"}采用孩子学习卡 v{course.learnerCardVersion} 作为建课记录。本课不是从当前上传资料自动生成。</p>
+      <header className="reviewed-course-heading"><div><span className="reviewed-course-source">{course.preview.adaptivePlan ? "按孩子的起点安排" : "线段计数"}</span><h1>{course.title}</h1></div><span className="reviewed-course-status">{course.status === "confirmed" ? "已确认" : "待家长确认"}</span></header>
+      <p className="cloud-field-hint">{course.preview.adaptivePlan ? "本课已根据孩子的起点记录安排活动。" : "本课采用统一的线段计数学习安排。"}本课不使用当前上传的资料。</p>
       {course.preparationId ? <button className="btn" onClick={() => onNavigate(preparationPath(studySetId, course.preparationId!))}>返回这次备课安排</button> : null}
       <p className="reviewed-course-note">以下为家长预览，包含教学讲解和答案。独立新题时不要让孩子照看本页。</p>
       <section className="reviewed-course-section"><h2>这节课要学会什么</h2><p>{course.preview.goal}</p><h3>开始前需要什么</h3><ul>{course.preview.prerequisites.map((item, index) => <li key={index}>{item}</li>)}</ul></section>
@@ -161,27 +161,27 @@ export default function ReviewedCourses({ studySetId, path, onNavigate, onOpenLe
       <section className="reviewed-course-section"><h2>参考主线 · 可拆开完成</h2><ol className="reviewed-course-steps">{course.preview.recommendedQuestionIds.map((questionId) => <CourseStep key={questionId} step={course.preview.steps.find((step) => step.questionId === questionId)!} steps={course.preview.steps} />)}</ol></section>
       {([ ["support", "按需补救与分项核查"], ["alternative", "替换活动"], ["followup", "下次复查"] ] as const).filter(([usage]) => !course.preview.adaptivePlan || course.preview.steps.some((step) => step.usage === usage)).map(([usage, label]) => <details className="reviewed-course-group" key={usage}><summary>{label} · {course.preview.steps.filter((step) => step.usage === usage).length} 项</summary><ol className="reviewed-course-steps">{course.preview.steps.filter((step) => step.usage === usage).map((step) => <CourseStep key={step.id} step={step} steps={course.preview.steps} />)}</ol></details>)}
       <section className="reviewed-course-confirm" aria-label="家长确认课程">
-        {course.status === "confirmed" ? <><h2><CheckCircle2 size={20} />课程已确认</h2><p>已保存这份审核课程的内容版本，按预览中的本次活动进行，可以分次完成。</p><p className="cloud-field-hint">确认时间：{course.confirmedAt ? date(course.confirmedAt) : ""} · 内容版本 v{course.version}</p><Suspense fallback={<p role="status">正在准备课堂入口…</p>}><LessonStartButton key={course.id} studySetId={studySetId} courseId={course.id} preparationId={course.preparationId} adaptivePlan={course.preview.adaptivePlan} onNavigate={onNavigate} /></Suspense></> : <><h2>确认这份课程</h2><label><input type="checkbox" checked={parentReviewed} disabled={confirming} onChange={(event) => setParentReviewed(event.target.checked)} />我已看过本课目标、参考步骤与家长参与方式，确认保留这份课程。</label><p className="cloud-field-hint">数学内容由样板审核流程负责，不需要家长逐题计算质检。确认后可以交给孩子开始，实际作答与帮助会分别记录。</p><button className="btn btn-black" disabled={!parentReviewed || confirming || confirmNeedsReview} onClick={() => void confirm()}>{confirming ? "正在确认…" : pendingConfirm ? "按原请求重试确认" : "确认课程"}</button></>}
-        {confirmError ? <div className="cloud-error" role="alert"><p>{confirmError}</p>{confirmNeedsReview ? <button className="btn" onClick={reloadCourse}>重新读取课程后再核对</button> : <p>结果尚未核对时，可按原请求重试；刷新也会保留待核对请求。</p>}</div> : null}
+        {course.status === "confirmed" ? <><h2><CheckCircle2 size={20} />课程已确认</h2><p>课程已保存，孩子可以按预览中的活动开始学习，也可以分次完成。</p><p className="cloud-field-hint">确认时间：{course.confirmedAt ? date(course.confirmedAt) : ""}</p><Suspense fallback={<p role="status">正在准备课堂入口…</p>}><LessonStartButton key={course.id} studySetId={studySetId} courseId={course.id} preparationId={course.preparationId} adaptivePlan={course.preview.adaptivePlan} onNavigate={onNavigate} /></Suspense></> : <><h2>确认这份课程</h2><label><input type="checkbox" checked={parentReviewed} disabled={confirming} onChange={(event) => setParentReviewed(event.target.checked)} />我已看过本课目标、参考步骤与家长参与方式，确认保留这份课程。</label><p className="cloud-field-hint">确认后就可以交给孩子开始，学习进度会自动保存。</p><button className="btn btn-black" disabled={!parentReviewed || confirming || confirmNeedsReview} onClick={() => void confirm()}>{confirming ? "正在确认…" : pendingConfirm ? "重试确认" : "确认课程"}</button></>}
+        {confirmError ? <div className="cloud-error" role="alert"><p>{confirmError}</p>{confirmNeedsReview ? <button className="btn" onClick={reloadCourse}>重新读取课程后再核对</button> : <p>暂未收到结果，可以重试确认，刷新页面后也能继续。</p>}</div> : null}
       </section>
     </> : null}
     {notice ? <p role="status" className="cloud-field-hint">{notice}</p> : null}
   </section>;
 
-  return <section className="reviewed-courses reviewed-course-library" aria-label="线段计数样板课">
-    <header className="reviewed-course-heading"><div><span className="reviewed-course-source">标准审核样板</span><h2><BookOpen size={22} />线段计数样板课</h2></div></header>
-    <p>这是此前的线段计数拓展课流程，保留原有课堂和安排。</p><p className="cloud-field-hint">当前使用审核样板，尚未读取上传资料。数学起点来自实际记录，家长描述不会直接当成学情。</p><div className="preparation-entry"><button className="btn btn-black" onClick={() => onNavigate(preparationPath(studySetId, "new"))}>安排线段拓展课</button><p className="cloud-field-hint">新的直接开课体验可从市场进入。</p></div><h3>标准固定主线</h3>
+  return <section className="reviewed-courses reviewed-course-library" aria-label="线段计数课程">
+    <header className="reviewed-course-heading"><div><span className="reviewed-course-source">线段计数</span><h2><BookOpen size={22} />线段计数课程</h2></div></header>
+    <p>这是此前的线段计数拓展课流程，保留原有课堂和安排。</p><p className="cloud-field-hint">本课不使用上传资料，将通过孩子的实际作答了解学习起点。</p><div className="preparation-entry"><button className="btn btn-black" onClick={() => onNavigate(preparationPath(studySetId, "new"))}>安排线段拓展课</button><p className="cloud-field-hint">新的直接开课体验可从市场进入。</p></div><h3>课程内容</h3>
     {learnerLoading ? <p role="status">正在核对孩子学习卡…</p> : null}
     {learnerError ? <div className="cloud-error" role="alert"><p>{learnerError}</p><button className="btn" onClick={() => setRevision((value) => value + 1)}>重新读取学习卡</button></div> : null}
     {!learnerLoading && !learnerError && !learner?.id ? <div className="reviewed-course-note"><p>先保存一张孩子学习卡，未知信息可以留空。不会预置模拟学情。</p><button className="btn btn-black" onClick={onOpenLearnerCard}>打开孩子学习卡</button></div> : null}
-    {learner?.id && !learnerError ? <div className="reviewed-course-create"><p className="cloud-field-hint">本次记录孩子学习卡 v{pendingCreate?.input.expectedLearnerVersion ?? learner.version}；能力状态不会因创建课程而改变。</p>{pendingCreate ? <p className="reviewed-course-note">上次创建请求仍待核对。重试会沿用原请求，避免再次创建一份。{pendingCreate.input.expectedLearnerVersion !== learner.version ? `当前学习卡已是 v${learner.version}；先核对原请求的结果，再按新卡另建。` : ""}</p> : null}<button className="btn btn-black" disabled={creating || learnerLoading || createNeedsReview} onClick={() => void create()}>{creating ? "正在创建草稿…" : pendingCreate ? "按原请求重试创建" : "创建样板课草稿"}</button></div> : null}
-    {createError ? <div className="cloud-error" role="alert"><p>{createError}</p>{createNeedsReview ? <button className="btn" disabled={learnerLoading} onClick={() => void reviewLearner()}>核对最新学习卡后重新创建</button> : <p>请按原请求重试创建；刷新后也可以继续核对。</p>}</div> : null}
+    {learner?.id && !learnerError ? <div className="reviewed-course-create">{pendingCreate ? <p className="reviewed-course-note">上次创建结果尚未确认。可以重试，不会重复创建课程。{pendingCreate.input.expectedLearnerVersion !== learner.version ? "学习卡已更新，请先确认上次创建的结果。" : ""}</p> : null}<button className="btn btn-black" disabled={creating || learnerLoading || createNeedsReview} onClick={() => void create()}>{creating ? "正在创建草稿…" : pendingCreate ? "重试创建" : "创建课程草稿"}</button></div> : null}
+    {createError ? <div className="cloud-error" role="alert"><p>{createError}</p>{createNeedsReview ? <button className="btn" disabled={learnerLoading} onClick={() => void reviewLearner()}>核对最新学习卡后重新创建</button> : <p>请重试创建，刷新页面后也可以继续。</p>}</div> : null}
     {notice ? <p role="status" className="cloud-field-hint">{notice}</p> : null}
-    <h3>已建样板课程</h3>
+    <h3>已建课程</h3>
     {listLoading ? <p role="status">正在读取课程列表…</p> : null}
     {listError ? <div className="cloud-error" role="alert"><p>{listError}</p><button className="btn" onClick={() => setRevision((value) => value + 1)}>重新读取课程列表</button></div> : null}
-    {!listLoading && !listError && items.length === 0 ? <p className="cloud-field-hint">还没有样板课程。创建草稿后会出现在这里。</p> : null}
-    <ul className="reviewed-course-cards">{items.map((item) => <li key={item.id}><div><strong>{item.title}</strong><p className="cloud-field-hint">{item.status === "confirmed" ? "已确认 · 可交给孩子" : "草稿 · 待家长预览确认"} · 学习卡 v{item.learnerCardVersion} · {date(item.createdAt)}</p></div><button className="btn" onClick={() => onNavigate(reviewedCoursePath(studySetId, item.id))}>查看课程预览</button></li>)}</ul>
+    {!listLoading && !listError && items.length === 0 ? <p className="cloud-field-hint">还没有课程。创建草稿后会出现在这里。</p> : null}
+    <ul className="reviewed-course-cards">{items.map((item) => <li key={item.id}><div><strong>{item.title}</strong><p className="cloud-field-hint">{item.status === "confirmed" ? "已确认 · 可交给孩子" : "草稿 · 待家长预览确认"} · {date(item.createdAt)}</p></div><button className="btn" onClick={() => onNavigate(reviewedCoursePath(studySetId, item.id))}>查看课程预览</button></li>)}</ul>
   </section>;
 }
 
