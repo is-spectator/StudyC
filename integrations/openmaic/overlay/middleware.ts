@@ -4,7 +4,7 @@ import { configuredOrigin, readStudyCSession, SESSION_ID, studyCRequest } from '
 /** StudyC player deployment: no anonymous library, editing or generation endpoints. */
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  if (path === '/api/health' || path === '/logo-horizontal.png' || path === '/openmaic-share-logo.png') return NextResponse.next();
+  if (path === '/api/health' || path === '/studyc/wordmark.svg' || path === '/studyc/mark.svg') return NextResponse.next();
   if (!path.startsWith('/api/') && !path.startsWith('/studyc/classroom/')) {
     return new NextResponse('Not found', { status: 404 });
   }

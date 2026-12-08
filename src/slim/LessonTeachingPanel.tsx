@@ -71,7 +71,7 @@ export default function LessonTeachingPanel(props: Props) {
     }
     // Persist before transmission. A quota failure must not create an untrackable mutation.
     if (!saveTeachingOperation(operation)) {
-      setStorageWarning(true); setError("本机未能保存原请求，暂未发送。可先使用标准提示，释放浏览器存储后再试。");
+      setStorageWarning(true); setError("浏览器存储空间不足，问题尚未发送。可以先使用标准提示，清理存储空间后再试。");
       working.current = false; setBusy(false); live.current.release(); return;
     }
     setPending(operation); live.current.onPending(operation.kind);
@@ -87,7 +87,7 @@ export default function LessonTeachingPanel(props: Props) {
           : advice === "practice" ? "后续练习已安排在学习卡里。可以完成当前题目，也可以保存后去看看。"
           : advice === "try" ? "先按自己的想法继续试一试。这次没有显示数学提示，需要时仍可以请求帮助。"
           : result.turn.deliveryId === null ? "小C建议先休息。你可以使用“暂停并保存”，也可以继续当前任务。"
-          : "这一步的审核帮助已经取回。查看正文，实际显示后才会记录帮助。");
+          : "提示已准备好，打开后就能查看。");
       } else {
         const result = operation.kind === "create" ? await api.create(input, signal)
           : operation.kind === "retry" ? await api.retry(operation.turnId!, operation.clientRequestId, signal)
@@ -104,7 +104,7 @@ export default function LessonTeachingPanel(props: Props) {
         clearTeachingOperation(operation); setPending(null); live.current.onPending(null);
         if (cause.status === 409 && operation.kind === "apply") live.current.onConflict();
         setRefresh((v) => v + 1);
-      } else setNotice("结果尚未确认，原请求已保留。请按原请求核对或重试，不会自动重复发送。");
+      } else setNotice("暂未收到结果。你的问题已保留，可以重试查看。");
     } finally {
       working.current = false;
       if (!signal?.aborted && stillAccount()) { setBusy(false); live.current.release(); }
@@ -129,7 +129,7 @@ export default function LessonTeachingPanel(props: Props) {
     {!pending && current?.status === "succeeded" ? <>
       <p>{current.knowledgeAdvice?.action === "practice" ? `小C建议接下来练习：${current.knowledgeAdvice.practiceTitle}`
         : current.knowledgeAdvice?.action === "try" ? "小C建议先保留自己的想法，继续独立试一试。"
-        : current.suggestsPause ? "小C建议先休息一下。是否暂停由你决定。" : "小C选好了这一步的审核帮助。确认后才会显示正文。"}</p>
+        : current.suggestsPause ? "小C建议先休息一下。是否暂停由你决定。" : "小C准备好了这一步的提示，点击下方按钮查看。"}</p>
       {current.knowledgeAdvice ? <p className="cloud-field-hint">{current.knowledgeAdvice.reason}</p> : null}
       <button className="btn btn-black" disabled={!available || busy} onClick={() => start("apply")}>{current.knowledgeAdvice?.action === "practice" ? "安排这次练习"
         : current.knowledgeAdvice?.action === "try" ? "继续自己试一试" : current.suggestsPause ? "记录这条休息建议" : "使用这一步的帮助"}</button>

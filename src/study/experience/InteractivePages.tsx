@@ -427,7 +427,7 @@ function InteractiveWorkspace({
                     <small>知识配对</small>
                     <h1>{current.title}</h1>
                     <p>
-                      {current.data.pairs.length} 对内容，来自你保存的配对快照。
+                      {current.data.pairs.length} 对内容，来自已保存的配对练习。
                     </p>
                   </div>
                   <button
@@ -1287,7 +1287,7 @@ function ConfigurationForm({
                   record ? (
                     <div className="interactive-fixed-sources">
                       <p>
-                        资料来源在创建时固定；编辑目标不会改写原来的资料快照。
+                        编辑目标不会改变创建时使用的参考资料。
                       </p>
                       {record.sources.map((item) => (
                         <span key={item.materialId}>
@@ -1416,7 +1416,7 @@ function ConfigurationForm({
                       </>
                     ) : (
                       <p className="interactive-help">
-                        下一步填写至少两组概念与解释。内容会保存为独立的配对快照。
+                        下一步填写至少两组概念与解释。保存后即可开始配对练习。
                       </p>
                     )}
                   </>
@@ -2027,7 +2027,7 @@ function TutorWorkspace({
       ]);
       if (results.some((result) => result.status === "rejected"))
         setSourceError(
-          "部分当前资料暂时无法读取。历史对话和创建时快照仍保留，请确认本轮资料选择。",
+          "部分当前资料暂时无法读取。历史对话和创建时的资料仍保留，请确认本轮资料选择。",
         );
       setSourceLoading(false);
     });

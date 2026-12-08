@@ -4,10 +4,10 @@ export const NATIVE_LESSON_PROTOCOL = "studyc.openmaic.lesson.v1";
 export type NativeLaunch = { runtime: "openmaic-native.v1"; sessionId: string; nonce: string; url: string };
 export function parseNativeLaunch(value: unknown, sessionId: string): NativeLaunch {
   const v = value as NativeLaunch;
-  if (!v || v.runtime !== "openmaic-native.v1" || v.sessionId !== sessionId || typeof v.nonce !== "string" || !/^[a-f0-9]{64}$/.test(v.nonce) || typeof v.url !== "string") throw Error("原生课堂入口回复不完整。");
+  if (!v || v.runtime !== "openmaic-native.v1" || v.sessionId !== sessionId || typeof v.nonce !== "string" || !/^[a-f0-9]{64}$/.test(v.nonce) || typeof v.url !== "string") throw Error("课堂暂时无法打开，请重试。");
   const url = new URL(v.url);
   if (url.username || url.password || url.pathname !== `/studyc/classroom/${sessionId}` || url.hash || url.search
-    || !(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname))) throw Error("原生课堂地址不正确。");
+    || !(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname))) throw Error("课堂链接无效，请从“我的课程”重新进入。");
   return v;
 }
 export type NativeLessonAction = {

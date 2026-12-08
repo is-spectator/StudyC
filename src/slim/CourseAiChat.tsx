@@ -112,7 +112,7 @@ function CourseAiChatContent<R extends AiChatResult>({ session, disabled, onSess
     {error ? <div className="cm-ai-error" role="alert"><p>{error}</p><button className="cm-text-button" onClick={() => { setError(""); setRevision(v => v + 1); }}>重新读取 AI 状态</button></div> : null}
     {storageError ? <p className="cm-ai-error" role="alert">{storageError}</p> : null}
     {notice ? <p className="cm-ai-notice" role="status">{notice}</p> : null}
-    {pending ? <div className="cm-ai-pending" aria-label="核对原 AI 请求"><strong>{busy ? "正在核对这次操作…" : "这次 AI 操作的结果还没确认"}</strong>{pending.kind === "create" ? <p>原问题：{pending.input.text}</p> : null}<p>先核对原请求。重试会保留原问题和同一个请求编号，不会另建一次生成。</p><button className="btn" disabled={busy} onClick={() => void run(pending)}>{pending.kind === "apply" ? "核对并读取原讲解" : pending.kind === "cancel" ? "核对原取消操作" : "原样重试并核对"}</button></div> : null}
+    {pending ? <div className="cm-ai-pending" aria-label="恢复这次提问"><strong>{busy ? "正在核对这次操作…" : "还未收到这次操作的结果"}</strong>{pending.kind === "create" ? <p>原问题：{pending.input.text}</p> : null}<p>问题已保留，可以重试查看结果，不会重复生成。</p><button className="btn" disabled={busy} onClick={() => void run(pending)}>{pending.kind === "apply" ? "核对并读取原讲解" : pending.kind === "cancel" ? "核对原取消操作" : "重试并查看结果"}</button></div> : null}
     <div className="cm-ai-turn-list">{currentTurns.map(turnView)}</div>
     {session.messages.filter(m => m.text !== session.delivery?.text && m.role === "assistant").map(m => <div className="cm-ai-past-message" key={m.id}><small>{m.source === "model" ? "之前的 AI 讲解" : "标准课程回应"}</small><p>{m.text}</p></div>)}
     <form onSubmit={e => { e.preventDefault(); submit(); }}>

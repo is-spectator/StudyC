@@ -135,7 +135,7 @@ export default function LearnerCardDialog({ onClose }: { onClose: () => void }) 
       setDraft(learnerDraft(saved.fields));
       setLatest(null);
       setNeedsReview(false);
-      setNotice("孩子学习卡已保存。背景与偏好已记录，数学能力仍需实际课堂证据。");
+      setNotice("孩子学习卡已保存。数学能力会根据实际学习与答题情况更新。");
     } catch (cause) {
       if (signal?.aborted) return;
       if (cause instanceof AuthApiError && cause.status === 409 && cause.code !== "account_mismatch") {
@@ -147,7 +147,7 @@ export default function LearnerCardDialog({ onClose }: { onClose: () => void }) 
         if (!(cause instanceof AuthApiError) || cause.status === 0 || cause.status >= 500) {
           setNeedsReview(true);
           setLatest(null);
-          setNotice("这次保存的结果尚未确认。请先读取服务端版本，避免重复或覆盖修改。");
+          setNotice("这次保存的结果尚未确认。请先查看已保存的学习卡，避免重复或覆盖修改。");
         }
       }
     } finally {
@@ -235,13 +235,13 @@ export default function LearnerCardDialog({ onClose }: { onClose: () => void }) 
           </fieldset>
         </form>
       ) : null}
-      {error ? <div className="cloud-error" role="alert"><p>{error}</p>{!busy && !latest ? <button className="btn" onClick={() => void reload()}>{learner ? "读取最新版本（保留草稿）" : "重新读取学习卡"}</button> : null}</div> : null}
-      {needsReview && !error && !latest ? <button className="btn" disabled={busy} onClick={() => void reload()}>读取最新版本（保留草稿）</button> : null}
+      {error ? <div className="cloud-error" role="alert"><p>{error}</p>{!busy && !latest ? <button className="btn" onClick={() => void reload()}>{learner ? "查看最新学习卡（保留草稿）" : "重新读取学习卡"}</button> : null}</div> : null}
+      {needsReview && !error && !latest ? <button className="btn" disabled={busy} onClick={() => void reload()}>查看最新学习卡（保留草稿）</button> : null}
       {latest ? (
         <section className="learner-review" aria-label="比较最新版本与草稿">
-          <h3>服务端最新版本{latest.id ? ` v${latest.version}` : "（尚未创建）"}</h3>
-          <p className="cloud-field-hint">上面的表单仍是你的草稿。按草稿保存会覆盖服务端对应字段，请先查看。选择保留草稿后，也需要再次点保存才会提交。</p>
-          <details><summary>查看服务端已保存的内容</summary><dl>{(Object.keys(fieldLabels) as (keyof LearnerFields)[]).map((key) => <div key={key}><dt>{fieldLabels[key]}</dt><dd>{fieldValue(key, latest.fields)}</dd></div>)}</dl></details>
+          <h3>已保存的学习卡{latest.id ? "" : "（尚未创建）"}</h3>
+          <p className="cloud-field-hint">上面的表单仍是你的草稿。按草稿保存会替换已保存的对应内容，请先查看。选择保留草稿后，也需要再次点保存才会提交。</p>
+          <details><summary>查看已保存的内容</summary><dl>{(Object.keys(fieldLabels) as (keyof LearnerFields)[]).map((key) => <div key={key}><dt>{fieldLabels[key]}</dt><dd>{fieldValue(key, latest.fields)}</dd></div>)}</dl></details>
           <div className="learner-actions">
             <button className="btn btn-black" onClick={() => acceptLatest(true)}>保留我的草稿，检查后再保存</button>
             <button className="btn" onClick={() => acceptLatest(false)}>放弃草稿，采用最新版本</button>
@@ -249,10 +249,10 @@ export default function LearnerCardDialog({ onClose }: { onClose: () => void }) 
         </section>
       ) : null}
       {notice ? <p className="cloud-field-hint" role="status">{notice}</p> : null}
-      {learner ? <section className="learner-evidence" aria-label="实际课堂证据">
-        <h3 className="learner-section-title">实际课堂证据</h3>
-        <p className="cloud-field-hint">线段计数 · 学习卡暂未归并持续课堂证据。以下能力分别保留为未观察，家长填写的背景与偏好不作为数学证据。</p>
-        <ul>{learner.skills.map((skill) => <li key={skill.id}><span>{skill.id} {skill.label}</span><span>未观察</span></li>)}</ul>
+      {learner ? <section className="learner-evidence" aria-label="建卡时的学习起点">
+        <h3 className="learner-section-title">建卡时的学习起点</h3>
+        <p className="cloud-field-hint">以下是建卡时的初始记录，最新学习状态请查看知识地图。</p>
+        <ul>{learner.skills.map((skill) => <li key={skill.id}><span>{skill.label}</span><span>未观察</span></li>)}</ul>
         <p className="cloud-field-hint">课程安排中的暂定理由可以结合本次原始记录核对；持续学情结论需要后续真实作答与实际帮助证据。</p>
       </section> : null}
     </Modal>
