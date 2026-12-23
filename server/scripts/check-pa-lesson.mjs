@@ -42,10 +42,11 @@ function compile(base, lock, input) {
 }
 
 function main(args) {
-  if (process.versions.node.split(".")[0] !== "24") throw Error("requires_node_24");
   const snapshot = args.length === 1 && args[0] === "--snapshot";
   if (!snapshot && !(args.length === 2 && args[0] === "--compiler" && isAbsolute(args[1])))
     throw Error("usage: node scripts/check-pa-lesson.mjs --snapshot | --compiler /absolute/path/to/tujie-math");
+  // Match the isolated compiler environment without narrowing the server test runtime.
+  if (!snapshot && process.versions.node.split(".")[0] !== "24") throw Error("requires_node_24");
   const lock = JSON.parse(pinnedFile(directory, "compiler.lock.json", "37204e70a38ce402a51c8becfb564124d387336c61a58afc05e79b5b2bbecf03"));
   const input = pinnedFile(directory, "plan.json", planSha256);
   const saved = JSON.parse(pinnedFile(directory, "preflight.json", "9e7e965c0bb966b15a1cf82894987019cc3115826ecd37b20e0a75efa102cf12"));
