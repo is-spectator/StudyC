@@ -15,12 +15,34 @@ const nativeAssets = {
 export const nativeChannelNonce = (sessionId: string) => createHash("sha256").update(`studyc-native-v1:${sessionId}`).digest("hex");
 export function nativeOrigin() {
   const raw = process.env.STUDYC_NATIVE_ORIGIN;
-  if (!raw) throw new GenerationError("service_unavailable", "原生课堂服务尚未启动。");
+  if (!raw || !URL.canParse(raw)) throw new GenerationError("service_unavailable", "原生课堂服务尚未启动。");
   const url = new URL(raw);
   if (url.username || url.password || url.pathname !== "/" || url.search || url.hash
     || !(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)))
     throw new GenerationError("service_unavailable", "原生课堂服务地址需要配置。");
   return url.origin;
+}
+
+/** Probe the private Next listener without user headers or cookies. A static
+ * gateway fallback or a redirect must never be mistaken for a heartbeat. */
+export async function nativeAvailable(transport: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const origin = new URL(nativeOrigin());
+    const port = process.env.STUDYC_NATIVE_HEALTH_PORT
+      ?? (origin.protocol === "http:" ? origin.port : "3312");
+    if (!/^[1-9]\d{3,4}$/.test(port) || Number(port) < 1024 || Number(port) > 65535 || port === "3310") return false;
+    const response = await transport(`http://127.0.0.1:${port}/api/health`, {
+      redirect: "error", signal: AbortSignal.timeout(2000), credentials: "omit",
+    });
+    if (response.status !== 200 || !/^application\/json(?:;|$)/i.test(response.headers.get("content-type") ?? "")) {
+      await response.body?.cancel();
+      return false;
+    }
+    const body = await response.json() as { success?: unknown; status?: unknown };
+    return body?.success === true && body.status === "ok";
+  } catch {
+    return false;
+  }
 }
 
 /** Native playback owns its visuals; the existing StudyC session owns evidence and grading. */

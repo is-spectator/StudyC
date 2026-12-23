@@ -21,6 +21,7 @@ STUDY_API_ROUTES = {
     '/v1/study/course-market/{courseId}': ['GET'],
     '/v1/study/classroom-sessions': ['GET', 'POST'],
     '/v1/study/classroom-sessions/{sessionId}': ['GET'],
+    '/v1/study/classroom-sessions/{sessionId}/native-player/launch': ['GET'],
     '/v1/study/classroom-sessions/{sessionId}/actions': ['POST'],
     '/v1/study/classroom-sessions/{sessionId}/actions/{clientRequestId}': ['GET'],
     '/v1/study/classroom-sessions/{sessionId}/ai-turns': ['GET', 'POST'],
@@ -189,6 +190,106 @@ STUDY_PROXY_DIRECTIVES = PROXY_DIRECTIVES.replace(
     'proxy_pass http://127.0.0.1:8789;', 'proxy_pass http://127.0.0.1:8790;', 1)
 
 
+# Consumer subset of the pinned OpenMAIC middleware and storage client. Only
+# the public classroom page may be framed; the app and APIs keep their DENY.
+NATIVE_STAGE = 'studyc-' + UUID_PATTERN
+NATIVE_CHAT = f'(?:chat|chat-restore-marker|chat-deletion):{NATIVE_STAGE}:{UUID_PATTERN}:[A-Za-z0-9_:%.-]{{1,256}}'
+NATIVE_ROUTES = [
+    (f'/studyc/classroom/{UUID_PATTERN}', 'GET', '1k', 'page'),
+    (r'/_next/static/[A-Za-z0-9_.@~+()\x5b\x5d/-]+\.(?:js|css|woff2?|ttf|eot|png|jpg|jpeg|gif|webp|avif|svg|ico|wasm)', 'GET|HEAD', '1k', 'static'),
+    (r'/studyc/(?:mark|wordmark)\.svg', 'GET|HEAD', '1k', 'static'),
+    (r'/(?:avatars|logos)/[A-Za-z0-9_./-]+\.(?:svg|png|webp|jpg)', 'GET|HEAD', '1k', 'static'),
+    (r'/vendor/interactive/[A-Za-z0-9_./@-]+\.(?:js|css|woff2?|ttf|wasm)', 'GET|HEAD', '1k', 'static'),
+    ('/api/(?:model-config|agents|agent/runtime|sandbox/capabilities|export-video/capability|generate-classroom/capabilities|access-code/status|persistence/learner-key)', 'GET', '1k', 'api'),
+    (f'/api/(?:stage-meta/{NATIVE_STAGE}|stages/{NATIVE_STAGE}(?:/manifest|/scenes|/roster|/freshness|/status)?)', 'GET', '1k', 'api'),
+    (f'/api/persistence/documents/{NATIVE_STAGE}(?:/scenes/{NATIVE_STAGE}-scene-0)?', 'GET', '1k', 'api'),
+    (f'/api/persistence/runtime/stages/{NATIVE_STAGE}/learners/{UUID_PATTERN}/sessions', 'GET', '1k', 'api'),
+    ('/api/persistence/runtime/sessions', 'POST', '16k', 'api'),
+    (f'/api/persistence/runtime/sessions/{NATIVE_CHAT}', 'GET|DELETE', '1k', 'api'),
+    (f'/api/persistence/runtime/sessions/{NATIVE_CHAT}/records', 'GET|POST', '1m', 'api'),
+    (f'/api/persistence/runtime/sessions/{NATIVE_CHAT}/status', 'PATCH', '1k', 'api'),
+    ('/api/chat/pi', 'POST', '2m', 'api'),
+    ('/api/chat/pi/whiteboard-visibility', 'POST', '16k', 'api'),
+    ('/api/generate/tts', 'POST', '16k', 'api'),
+]
+NATIVE_CALLBACKS = {
+    'native-player': ('GET', '1k'),
+    'native-context': ('GET', '1k'),
+    'native-exposure': ('POST', '16k'),
+    'native-practice': ('POST', '8k'),
+}
+
+
+def native_classroom_locations() -> str:
+    # Drop arbitrary browser routing/identity headers at the Next boundary.
+    # Middleware verifies the forwarded cookie, write Origin and stage owner.
+    blocks = []
+    for path, methods, size, kind in NATIVE_ROUTES:
+        lines = [f'    location ~ "^{path}$" {{',
+                 f'        if ($request_method !~ ^({methods})$) {{ return 405; }}',
+                 f'        client_max_body_size {size};',
+                 '        proxy_pass http://127.0.0.1:3312;',
+                 '        proxy_http_version 1.1;',
+                 '        proxy_pass_request_headers off;',
+                 '        proxy_set_header Host $http_host;',
+                 '        proxy_set_header X-Forwarded-Proto https;',
+                 '        proxy_set_header Connection "";',
+                 '        proxy_set_header Accept $http_accept;',
+                 '        proxy_set_header Accept-Language $http_accept_language;',
+                 '        proxy_set_header Content-Type $http_content_type;',
+                 '        proxy_set_header Origin $http_origin;',
+                 '        proxy_connect_timeout 3s;',
+                 '        proxy_read_timeout 180s;',
+                 '        proxy_next_upstream off;',
+                 '        proxy_buffering off;',
+                 '        proxy_cache off;',
+                 '        proxy_hide_header Set-Cookie;',
+                 '        proxy_hide_header Cache-Control;']
+        if kind != 'static':
+            lines.append('        proxy_set_header Cookie $http_cookie;')
+        if kind == 'page':
+            # Nginx does not inherit the host add_header list when a location
+            # sets its own. Next hydration and sandboxed srcdoc need scripts.
+            lines.extend([
+                '        proxy_hide_header X-Frame-Options;',
+                '        add_header X-Frame-Options SAMEORIGIN always;',
+                '''        add_header Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" always;''',
+                '        add_header X-Content-Type-Options nosniff always;',
+                '        add_header Referrer-Policy no-referrer always;',
+                '        add_header Cache-Control "no-store, private" always;',
+            ])
+        blocks.append('\n'.join(lines + ['    }']))
+    return '\n'.join(blocks)
+
+
+def native_internal_server() -> str:
+    # The consumer server resolves a user via the account endpoint, then sends
+    # that same user's expected ID (plus Origin and CSRF on writes). These
+    # callbacks must never be inserted into the public Study API prefix.
+    lines = ['# Private API origin for the local native process only.',
+             'server {',
+             '    listen 127.0.0.1:8791 default_server;',
+             '    access_log off;',
+             '    error_log /dev/null crit;',
+             '    client_max_body_size 1k;',
+             '    add_header Cache-Control "no-store, private" always;',
+             '    if ($http_host != "127.0.0.1:8791") { return 403; }',
+             '    location = /v1/auth/web/session {',
+             '        if ($request_method != GET) { return 405; }',
+             PROXY_DIRECTIVES,
+             '    }']
+    for suffix, (method, limit) in NATIVE_CALLBACKS.items():
+        lines.extend([
+            f'    location ~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/{suffix}$" {{',
+            f'        if ($request_method != {method}) {{ return 405; }}',
+            '        if ($http_x_planplan_expected_user = "") { return 403; }',
+            f'        client_max_body_size {limit};',
+            STUDY_PROXY_DIRECTIVES,
+            '    }',
+        ])
+    return '\n'.join(lines + ['    location / { return 404; }', '}'])
+
+
 def study_api_locations() -> str:
     """Standalone insertion; do not regenerate unrelated live hosts/static roots.
 
@@ -239,6 +340,7 @@ def study_api_locations() -> str:
               proxy_location('~ "^/v1/study/course-market/[a-z][a-z0-9-]{1,79}$"', ['GET'], 8),
               proxy_location(f'~ "^/v1/study/knowledge-practices/{UUID_PATTERN}/start$"', ['POST'], 8, '2k'),
               proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}$"', ['GET'], 8),
+              proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/native-player/launch$"', ['GET'], 8, '1k'),
               proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/actions$"', ['POST'], 8, '16k'),
               proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/actions/{UUID_PATTERN}$"', ['GET'], 8),
               proxy_location(f'~ "^/v1/study/classroom-sessions/{UUID_PATTERN}/ai-turns$"', ['GET', 'POST'], 8, '8k'),
@@ -392,13 +494,18 @@ def main() -> None:
     parser.add_argument('--acme-webroot', type=safe_path, help='Optional, only after confirming the real renewal webroot')
     parser.add_argument('--trusted-proxy-include', type=safe_path, help='Optional audited host-scoped Cloudflare real-IP snippet; never a global include')
     parser.add_argument('--enable-study-api', action='store_true', help='Explicitly expose the authenticated StudyC data, PDF, generation, chat, flashcard and quiz routes')
+    parser.add_argument('--enable-native-classroom', action='store_true', help='Same-host consumer classroom on loopback 3312 with private API gateway 8791; requires --enable-study-api')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
+    if args.enable_native_classroom and not args.enable_study_api:
+        parser.error('--enable-native-classroom requires --enable-study-api')
     if args.output.exists():
         parser.error('Use a new review directory; never overwrite an existing rendered candidate')
     values = {name.upper(): value for name, value in vars(args).items() if isinstance(value, str)}
     values.update({
         'SECURITY_HEADERS': SECURITY_HEADERS,
+        'NATIVE_CLASSROOM_LOCATIONS': native_classroom_locations() if args.enable_native_classroom else '',
+        'NATIVE_INTERNAL_SERVER': native_internal_server() if args.enable_native_classroom else '',
         'PROXY_DIRECTIVES': PROXY_DIRECTIVES,
         'TRUSTED_PROXY_INCLUDE': f'    include {args.trusted_proxy_include};' if args.trusted_proxy_include else '',
         'ACME_LOCATION': f'    location ^~ /.well-known/acme-challenge/ {{ root {args.acme_webroot}; }}' if args.acme_webroot else '',
@@ -415,11 +522,20 @@ def main() -> None:
         (args.output / name).write_text(text)
         (args.output / name).chmod(0o600)
     review = {'status': 'rendered-not-installed', 'domains': ['study.clyna.ai', 'planplan.clyna.ai'], 'upstream': '127.0.0.1:8789', 'studyAuthRoutes': AUTH_METHODS, 'files': {name: hashlib.sha256(text.encode()).hexdigest() for name, text in outputs.items()}, 'certificateFilesChecked': False, 'nginxSyntaxChecked': False, 'existingClynaConfigurationModified': False, 'proxyMode': 'audited-host-include' if args.trusted_proxy_include else 'direct-origin'}
+    review['nativeClassroomEnabled'] = args.enable_native_classroom
+    if args.enable_native_classroom:
+        review['nativeClassroom'] = {
+            'webOrigin': 'https://study.clyna.ai', 'nativeOrigin': 'https://study.clyna.ai',
+            'nativeUpstream': '127.0.0.1:3312', 'apiOrigin': 'http://127.0.0.1:8791',
+            'browserRoutes': [{'pattern': '^' + path + '$', 'methods': methods.split('|'), 'bodyLimit': size, 'kind': kind}
+                              for path, methods, size, kind in NATIVE_ROUTES],
+            'internalSession': '/v1/auth/web/session', 'internalCallbacks': NATIVE_CALLBACKS,
+        }
     review.update({'authUpstream': '127.0.0.1:8789',
                    'studyApiUpstream': '127.0.0.1:8790' if args.enable_study_api else None,
                    'studyApiEnabled': args.enable_study_api,
                    'studyApiRoutes': STUDY_API_ROUTES if args.enable_study_api else {},
-                   'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024, 'experienceLocationBytes': 512 * 1024, 'planUnitLocationBytes': 32 * 1024, 'favoriteLocationBytes': 1024, 'assignmentSubmissionLocationBytes': 32 * 1024, 'matchLocationBytes': 16 * 1024, 'readingBuildLocationBytes': 16 * 1024, 'readingSaveLocationBytes': 256} if args.enable_study_api else {}})
+                   'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'nativeLaunchBytes': 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024, 'experienceLocationBytes': 512 * 1024, 'planUnitLocationBytes': 32 * 1024, 'favoriteLocationBytes': 1024, 'assignmentSubmissionLocationBytes': 32 * 1024, 'matchLocationBytes': 16 * 1024, 'readingBuildLocationBytes': 16 * 1024, 'readingSaveLocationBytes': 256} if args.enable_study_api else {}})
     (args.output / 'review.json').write_text(json.dumps(review, indent=2) + '\n')
     (args.output / 'review.json').chmod(0o600)
     print(json.dumps({'reviewDirectory': str(args.output), 'status': review['status'], 'files': list(outputs)}))
