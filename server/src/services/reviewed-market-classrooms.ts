@@ -16,6 +16,7 @@ import { learnerFields, EMPTY_LEARNER_FIELDS, type LearnerFields } from "./learn
 import { requireActiveUser } from "./identity.js";
 import { ensureLearnerIdentity } from "./learner-identity.js";
 import { readOwnedCourseKnowledge } from "./openmaic-course-context.js";
+import { projectPaEvidence } from "../pa/projection.js";
 
 const uuid = z.uuid().transform(s => s.toLowerCase());
 const iso = (v: Date | string) => new Date(v).toISOString();
@@ -33,6 +34,7 @@ type Attempt = { id: string; step_id: string; number: number; response: Record<s
 type Delivery = { id: string; step_id: string; help_id: string; level: "P" | "E"; text: string; status: "issued" | "acknowledged";
   source: "reviewed_course" | "model"; created_at: Date | string; acknowledged_at: Date | string | null };
 type Event = { id: string; step_id: string; sequence: number; kind: string; data: Record<string, unknown>; created_at: Date | string };
+export type { Row as ReviewedSessionRow, Attempt as ReviewedAttemptRow, Event as ReviewedEventRow };
 type Command = { client_request_id: string; session_id: string; action: ReviewedReceipt["action"]; request_digest: string; session_version: number; created_at: Date | string };
 const receipt = (c: Command): ReviewedReceipt => ({ clientRequestId: c.client_request_id, action: c.action, sessionVersion: c.session_version, appliedAt: iso(c.created_at) });
 
@@ -196,6 +198,22 @@ export class ReviewedMarketClassroomService {
     user = uuid.parse(user); id = uuid.parse(id);
     return this.db.tx(async q => { await requireActiveUser(q, user); return this.view(q, await this.row(q, user, id)); }, this.lock(user));
   }
+  /** PA readers share the classroom lock. Call the transaction-local variant
+   * from an existing lesson transaction (e.g. immediately after completion). */
+  async paEvidence(user: string, id: string) {
+    user = uuid.parse(user);
+    return this.db.tx(q => this.paEvidenceInTransaction(q, user, id), this.lock(user));
+  }
+
+  async paEvidenceInTransaction(q: Transaction, user: string, id: string) {
+    user = uuid.parse(user);
+    await requireActiveUser(q, user);
+    const r = await this.row(q, user, uuid.parse(id));
+    if (r.course_id !== "fraction-bottles" || r.course_version !== 1) return null;
+    const { events, attempts, deliveries } = await this.facts(q, r);
+    return projectPaEvidence(r, events, attempts, deliveries.some(d => d.status === "issued"));
+  }
+
   async list(user: string) {
     user = uuid.parse(user);
     return this.db.tx(async q => {
