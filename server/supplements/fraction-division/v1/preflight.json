@@ -1,0 +1,55 @@
+{
+  "compilerCommit": "ccb424d538bc52dc4e18525c9d6036f7b2fd0e7d",
+  "planSha256": "36177a91db9e779988fe6f93b97b9eb2be7bf7be96236bcb06820bc7f1abcebc",
+  "report": {
+    "ok": true,
+    "type": "fraction-course",
+    "mode": "teach",
+    "total": 1,
+    "ready": 1,
+    "counts": {
+      "review": 0,
+      "teach": 1
+    },
+    "items": [
+      {
+        "index": 1,
+        "page": 1,
+        "number": "1",
+        "status": "teach",
+        "result": "4"
+      }
+    ],
+    "audio": {
+      "provider": "bailian",
+      "mode": "sponsored",
+      "clips": 12,
+      "unique": 8,
+      "characters": 168,
+      "embedded": false
+    },
+    "output": null
+  },
+  "questions": [
+    {
+      "role": "example",
+      "expression": "2/5÷1/5",
+      "answer": "2"
+    },
+    {
+      "role": "exercise1",
+      "expression": "3/8÷1/8",
+      "answer": "3"
+    },
+    {
+      "role": "exercise2",
+      "expression": "4/5÷1/10",
+      "answer": "8"
+    },
+    {
+      "role": "review",
+      "expression": "4/9÷1/9",
+      "answer": "4"
+    }
+  ]
+}

@@ -15,6 +15,7 @@
     "db:migrate": "tsx src/main.ts migrate",
     "start": "node dist/main.js",
     "verify:generation:live": "tsx scripts/verify-generation-live.ts",
+    "pa:lesson:check": "node scripts/check-pa-lesson.mjs",
     "market:verify": "tsx scripts/verify-market-course.ts"
   },
   "dependencies": {

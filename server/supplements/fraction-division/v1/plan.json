@@ -1,0 +1,24 @@
+{
+  "type": "fraction-course",
+  "mode": "teach",
+  "title": "除以一个分数，谁要翻转？",
+  "modules": [
+    {
+      "title": "保留被除数，只翻转除数",
+      "objective": "能把除以一个非零分数改写为乘它的倒数，并用乘法验算。",
+      "rule": "被除数不变，除号改成乘号，只把除数换成它的倒数。",
+      "method": "先找除号右边的分数，再乘它的倒数，约分后计算。",
+      "pitfall": "只翻转除号右边的数。先后两个数的位置不能交换。",
+      "summary": "用算出的份数乘每份量，检查是否等于总量。",
+      "visualKind": "reciprocal",
+      "questionIndexes": [1],
+      "example": "2/5÷1/5",
+      "lines": ["前面的五分之二留在原处，只把后面的五分之一换成倒数，再做乘法。"],
+      "exercises": [
+        {"expression": "3/8÷1/8", "hint": "先指一指除号右边的数，再说出它的倒数。"},
+        {"expression": "4/5÷1/10", "hint": "每份是十分之一，先想五分之四里有几个十分之一，再用乘法验算。"}
+      ]
+    }
+  ],
+  "questions": [{"page": 1, "number": 1, "expression": "4/9÷1/9"}]
+}
