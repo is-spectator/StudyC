@@ -1,0 +1,15 @@
+{
+  "name": "tujie-math",
+  "version": "1.2.3",
+  "commit": "ccb424d538bc52dc4e18525c9d6036f7b2fd0e7d",
+  "files": {
+    "package.json": "0ab609a662451d4c804a9112510064a44018cc7d21899bf856e4144f9be4a4d6",
+    "scripts/bailian.mjs": "5d83304c725dcb889d177579f3f77caf1ad9f44d42b6cb50db5f1c9e835a48b8",
+    "scripts/compile.mjs": "f530404b9c7e8b6c7d486cb2ff4fe844d252638f9a2dc0582589fd4d2edd0ec8",
+    "scripts/fraction-core.mjs": "f5d81c820ecdb0ae96c4ebba9b5ff77377ca3af1433fdd97106f562848ff3a57",
+    "scripts/fraction-values.mjs": "33d9a8cb0fb66d4550507570cfb824a1e78a6e5cefafcbd8652f0178f3e893d7",
+    "scripts/fractions.mjs": "2e39620a469731c7c48d2f4adf2f482629e6f5e3163a6f03d97ad41ca83cfca1",
+    "scripts/lesson.mjs": "9495390b10836fcf915380751cb6d0ab129010734427c48d6918b0253afc26b5",
+    "scripts/themes.mjs": "db18977c311c638345a8a28faed591f53162cea25e23b0d4586942bba2cbb3e3"
+  }
+}
