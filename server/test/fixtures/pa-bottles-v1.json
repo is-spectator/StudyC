@@ -1,0 +1,50 @@
+{
+  "evidence": {
+    "schemaVersion": "pa.bottles.v1",
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "learnerId": "00000000-0000-4000-8000-000000000002",
+    "sessionId": "00000000-0000-4000-8000-000000000003",
+    "sessionVersion": 15,
+    "courseId": "fraction-bottles",
+    "courseVersion": 1,
+    "step": null,
+    "draftRevision": 0,
+    "lastSequence": 23,
+    "status": "completed",
+    "completion": "reached_report",
+    "completedAt": "2026-12-23T04:00:00.000Z",
+    "practiceActive": false,
+    "pendingHelp": false,
+    "transfer": {
+      "stepId": "fraction-bottles:transfer",
+      "attempts": [
+        {
+          "attemptId": "00000000-0000-4000-8000-000000000004",
+          "sequence": 17,
+          "draftRevision": 1,
+          "representation": "correct",
+          "value": "incorrect",
+          "helpLevel": "I",
+          "adultHelp": "none"
+        },
+        {
+          "attemptId": "00000000-0000-4000-8000-000000000005",
+          "sequence": 19,
+          "draftRevision": 2,
+          "representation": "correct",
+          "value": "correct",
+          "helpLevel": "E",
+          "adultHelp": "answer"
+        }
+      ]
+    }
+  },
+  "decision": {
+    "schemaVersion": "pa.bottles.v1",
+    "action": "review_candidate",
+    "reasonCode": "first_incorrect",
+    "evidenceId": "00000000-0000-4000-8000-000000000004",
+    "needsReview": true,
+    "pilotCandidate": true
+  }
+}

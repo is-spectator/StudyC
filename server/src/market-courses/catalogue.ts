@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { reviewedMarketSourceSchema } from "./contracts.js";
+import { reviewedMarketSourceSchema, type ReviewedMarketSource } from "./contracts.js";
 import { gradeFractionTask } from "./grader.js";
 import { loadPinnedCoursePackage, projectReviewedMarketCourse, type ReviewedReleasePin } from "./packages.js";
 
@@ -19,10 +19,18 @@ const releases: readonly ReviewedReleasePin[] = Object.freeze([Object.freeze({
 // Resolves identically from src/market-courses and dist/market-courses.
 const packageRoot = fileURLToPath(new URL("../../course-packages/", import.meta.url));
 
-export async function resolveReviewedMarketSource(rawSource: unknown) {
-  const source = reviewedMarketSourceSchema.parse(rawSource);
-  const pin = releases.find(r => r.courseId === source.courseId && r.releaseId === source.releaseId
+function findReleasePin(source: ReviewedMarketSource) {
+  return releases.find(r => r.courseId === source.courseId && r.releaseId === source.releaseId
     && r.version === source.version && r.contentSha256 === source.contentSha256);
+}
+
+/** Check a verified, frozen session without reopening files or exposing package paths. */
+export function isPinnedMarketSource(source: ReviewedMarketSource) {
+  return !!findReleasePin(source);
+}
+
+export async function resolveReviewedMarketSource(rawSource: unknown) {
+  const pin = findReleasePin(reviewedMarketSourceSchema.parse(rawSource));
   if (!pin) throw new Error("course_release_not_approved");
   return loadPinnedCoursePackage(packageRoot, pin);
 }
