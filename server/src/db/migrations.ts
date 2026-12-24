@@ -1,3 +1,4 @@
+import { PA_TABLES, PA_SQL, PA_GUARD } from './pa-schema.js';
 import {CLASSROOM_AI_TABLES,CLASSROOM_AI_SQL,CLASSROOM_AI_GUARD} from './classroom-ai-schema.js';
 import {COURSE_CONTEXT_TABLES,COURSE_CONTEXT_SQL,COURSE_CONTEXT_GUARD} from './course-context-schema.js';
 import {CLASSROOM_TABLES,CLASSROOM_SQL,CLASSROOM_GUARD} from './course-classrooms-schema.js';
@@ -310,7 +311,17 @@ export const LEARNING_MIGRATIONS = [
   {version:42,name:'studyc_knowledge_guided_practice',sql:KNOWLEDGE_PRACTICE_SQL,tables:KNOWLEDGE_PRACTICE_TABLES},
   {version:43,name:'studyc_curriculum_knowledge',sql:CURRICULUM_KNOWLEDGE_SQL,tables:CURRICULUM_KNOWLEDGE_TABLES},
   {version:44,name:'studyc_course_context_snapshots',sql:COURSE_CONTEXT_SQL,tables:COURSE_CONTEXT_TABLES},
+  { version: 45, name: 'studyc_pa', sql: PA_SQL, tables: PA_TABLES },
 ];
+
+// Catch conflicting branch allocations before any DDL. Never infer a version
+// from a live database, where the number may already belong to a different SQL.
+export function assertLearningMigrationOrder(entries: readonly { version: number }[]) {
+  for (const [index, entry] of entries.entries()) {
+    if (entry.version !== index + 4) throw new Error(`Expected StudyC migration v${index + 4}, got v${entry.version}`);
+  }
+}
+assertLearningMigrationOrder(LEARNING_MIGRATIONS);
 const additionChecksum = (migration: typeof LEARNING_MIGRATIONS[number]) => createHash('sha256').update(`${migration.name}\n${migration.sql}`).digest('hex');
 async function legacyLessonShape(q:Queryable) {
   const shape=await tableShape(q,'study_lesson_sessions');
@@ -343,7 +354,7 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
         }
       }
     }
-    if(await exists(q,'study_lesson_preparations')) {
+    if (migration.version >= 33 && migration.version <= 35 && await exists(q,'study_lesson_preparations')) {
       if(migration.version===33&&table==='study_courses'){
         shape.columns=shape.columns.filter(c=>!['purpose','preparation_id'].includes(c.name));
         shape.constraints=shape.constraints.filter(c=>!/(?:purpose|preparation_id)/.test(c.definition));
@@ -358,7 +369,7 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
       if(migration.version===34&&table==='study_lesson_commands')for(const c of shape.constraints)c.definition=c.definition.replace(/, 'clarify_concept'::text/g,'');
       if(migration.version===35&&table==='study_lesson_agent_turns')for(const c of shape.constraints)if(c.contype==='c'&&c.definition==='CHECK (step_index >= 0 AND step_index <= 15)')c.definition='CHECK (step_index >= 0 AND step_index <= 6)';
     }
-    if(await exists(q,'study_learner_identities')) {
+    if ((migration.version === 32 || migration.version === 37) && await exists(q,'study_learner_identities')) {
       if(migration.version===32&&table==='study_learners') {
         shape.constraints=shape.constraints.filter(c=>!c.definition.includes('REFERENCES study_learner_identities'));
       }
@@ -370,6 +381,14 @@ async function additionShape(q: Queryable, migration: typeof LEARNING_MIGRATIONS
       }
     }
     tables[table]=shape;
+  }
+  if (migration.name === 'studyc_pa') {
+    const [fn] = await q.query<{ body: string; security_definer: boolean; language: string; result: string }>(
+      `SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result
+       FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_pa_guard()')`);
+    if (!fn || fn.security_definer || fn.language !== 'plpgsql' || fn.result !== 'trigger'
+      || fn.body !== PA_GUARD) throw new Error('StudyC PA function drift');
+    return { tables, guard: fn };
   }
   if (migration.version === 44) {
     const [fn]=await q.query<{body:string;security_definer:boolean;language:string;result:string}>(`SELECT p.prosrc AS body,p.prosecdef AS security_definer,l.lanname AS language,p.prorettype::regtype::text AS result FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure('studyc_course_context_guard()')`);
