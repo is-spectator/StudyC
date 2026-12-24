@@ -76,6 +76,11 @@ for (const name of ['STUDYC_API_ORIGIN', 'STUDYC_WEB_ORIGIN']) {
   env[name] = origin.origin;
 }
 env.ALLOWED_FRAME_ANCESTORS = env.STUDYC_WEB_ORIGIN;
+// A local proxy can serve the native page from the validated StudyC web origin.
+// The actual Next listener always stays on the separate loopback port.
+if (process.env.STUDYC_NATIVE_ORIGIN === env.STUDYC_WEB_ORIGIN) {
+  env.STUDYC_NATIVE_ORIGIN = env.STUDYC_WEB_ORIGIN;
+}
 if (options['bailian-secrets']) {
   const secrets = JSON.parse(await privateText(options['bailian-secrets'], true));
   if (typeof secrets.DASHSCOPE_API_KEY !== 'string' || !secrets.DASHSCOPE_API_KEY.trim()) throw new Error('The private Bailian configuration is missing DASHSCOPE_API_KEY.');
@@ -110,7 +115,7 @@ databaseUrl.pathname = `/${databaseName}`;
 env.DATABASE_URL = databaseUrl.href;
 // Metadata is intentionally credential-free; Next receives secrets only in its environment.
 await writeFile(join(secretDir, 'runtime.json'), `${JSON.stringify({ sourceCommit: receipt.commit, database: databaseName, port, apiOrigin: env.STUDYC_API_ORIGIN, webOrigin: env.STUDYC_WEB_ORIGIN }, null, 2)}\n`, { mode: 0o600 });
-console.log(`Starting native OpenMAIC classroom at ${env.STUDYC_NATIVE_ORIGIN} (isolated database: ${databaseName}).`);
+console.log(`Starting native OpenMAIC classroom on 127.0.0.1:${port} (browser origin: ${env.STUDYC_NATIVE_ORIGIN}, isolated database: ${databaseName}).`);
 const child = spawn(process.execPath, [join(runtime, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', '127.0.0.1', '--port', String(port)], { cwd: runtime, env, stdio: 'inherit' });
 let stopping = false;
 function stop() { if (stopping) return; stopping = true; child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 12000).unref(); }

@@ -15,6 +15,7 @@ beforeEach(async () => {
   vi.restoreAllMocks(); vi.stubEnv("STUDYC_NATIVE_ORIGIN", "http://127.0.0.1:3312");
   const rows = await db.query<{ id: string }>("INSERT INTO users(id) VALUES(DEFAULT),(DEFAULT) RETURNING id"); user = rows[0]!.id; other = rows[1]!.id;
   app = createApp(db, { releaseId: "market-entry", rateLimitSecret: new TextEncoder().encode("market-entry-synthetic-test-secret00000"),
+    nativeHealthFetch: async () => Response.json({ success: true, status: "ok" }),
     sessionFetch: async (_url, init) => Response.json({ userId: new Headers(init?.headers).get("cookie")?.split("=")[1], csrfToken: csrf }) });
 });
 afterAll(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await db.close(); });

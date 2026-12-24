@@ -292,6 +292,7 @@ describe("MKT-002 reviewed classroom sessions", () => {
   it("authenticates and restores the reviewed runtime over the existing HTTP route", async () => {
     const csrf = "c".repeat(43), origin = "https://study.clyna.ai";
     const app = createApp(db, { releaseId: "mkt-002-test", rateLimitSecret: new TextEncoder().encode("mkt002-synthetic-rate-limit-secret-0000"),
+      nativeHealthFetch: async () => Response.json({ success: true, status: "ok" }),
       sessionFetch: async (_input, init) => Response.json({ userId: new Headers(init?.headers).get("Cookie")!.split("=")[1], csrfToken: csrf }) });
     const req = (path: string, method = "GET", body?: unknown, owner = user, extra: Record<string, string> = {}) => app.request(path, { method,
       headers: { cookie: "__Host-planplan-session=" + owner, origin, "X-PlanPlan-Expected-User": owner, "X-CSRF-Token": csrf, "content-type": "application/json", ...extra },

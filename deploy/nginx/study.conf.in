@@ -32,6 +32,17 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
 @SECURITY_HEADERS@
     }
-    location / { try_files $uri $uri/ /index.html; }
     location ~ /\. { deny all; }
+    # Keep these plain prefixes below the native regex allowlist. A ^~ here
+    # would prevent Nginx from ever checking those exact route patterns.
+    # Never serve the SPA inside a broken or disabled native iframe.
+@NATIVE_CLASSROOM_LOCATIONS@
+    location = /studyc { return 404; }
+    location = /api { return 404; }
+    location = /_next { return 404; }
+    location /studyc/ { return 404; }
+    location /api/ { return 404; }
+    location /_next/ { return 404; }
+    location / { try_files $uri $uri/ /index.html; }
 }
+@NATIVE_INTERNAL_SERVER@

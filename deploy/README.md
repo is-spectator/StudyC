@@ -1,5 +1,7 @@
 # StudyC / PlanPlan 双域部署
 
+启用原生课堂前请核对 [PA-02 同源网关和验收清单](../docs/deploy/native-classroom-smoke.md)。`--enable-native-classroom` 默认关闭，启用时需要同时保留 `--enable-study-api`，并为原生消费者进程配置独立的内部回源地址。
+
 2026-11-21 **PR-002 云端学习空间前端已上线**，当前静态产物为 `5a2e540a2a427c30e074c597da70aa6ab9898de97453cd49e99d1406a52339c3`，源码为 `7bc261b3b2a340ad21c6035eda03e907bc4e6e82`。本次只切换 StudyC 静态软链接；[版本与回退操作](../docs/pr-002-cloud-workspace.md#当前静态发布与回退)另列。
 
 2026-11-21 **StudyC 独立后端已部署并通过 112 项公网验收**；参见 [PR-001 发布结果](release-20261121-independent-backend.md)。`render-config.py --enable-study-api` 可显式生成当前学习业务接口的白名单，默认仍不启用。下文的注册与静态站点发布状态是此前已完成的记录；脚本新增路由不代表已安装到生产。

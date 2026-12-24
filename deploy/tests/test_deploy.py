@@ -1,7 +1,7 @@
 """Offline deployment safety checks, using synthetic files only."""
 import argparse
 import configparser
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io
 import json
@@ -136,6 +136,11 @@ class ReleaseChecks(unittest.TestCase):
                 self.assertEqual(review['authUpstream'], '127.0.0.1:8789')
                 self.assertEqual(review['studyApiUpstream'], '127.0.0.1:8790' if enabled else None)
                 self.assertEqual(renderer.STUDY_API_BEGIN in text, enabled)
+                self.assertFalse(review['nativeClassroomEnabled'])
+                self.assertNotIn('127.0.0.1:3312', text)
+                self.assertNotIn('127.0.0.1:8791', text)
+                for prefix in ['/studyc/', '/api/', '/_next/']:
+                    self.assertIn('location ' + prefix + ' { return 404; }', text)
                 self.assertIn('client_max_body_size 16k;', text)
                 self.assertIn('location ^~ /v1 { return 404; }', text)
                 self.assertNotIn('@STUDY_API_LOCATIONS@', text)
@@ -147,12 +152,13 @@ class ReleaseChecks(unittest.TestCase):
                     self.assertIn('proxy_pass http://127.0.0.1:8789;', auth_location)
                     self.assertNotIn('127.0.0.1:8790', auth_location)
                 self.assertEqual(text.count('proxy_pass http://127.0.0.1:8789;'), len(renderer.AUTH_METHODS))
-                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 138 if enabled else 0)
+                self.assertEqual(text.count('proxy_pass http://127.0.0.1:8790;'), 139 if enabled else 0)
                 if enabled:
-                    self.assertEqual(len(review['studyApiRoutes']), 138)
+                    self.assertEqual(len(review['studyApiRoutes']), 139)
+                    self.assertEqual(review['studyApiBodyLimits']['nativeLaunchBytes'], 1024)
                     self.assertEqual(text.count('client_max_body_size 2m;'), 3)
                     self.assertEqual(text.count('client_max_body_size 8256k;'), 2)
-                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 181)
+                    self.assertEqual(sum(len(methods) for methods in review['studyApiRoutes'].values()), 182)
                     self.assertEqual(review['studyApiBodyLimits']['flashcardLocationBytes'], 32 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['experienceLocationBytes'], 512 * 1024)
                     self.assertEqual(review['studyApiBodyLimits']['planUnitLocationBytes'], 32 * 1024)
@@ -167,17 +173,137 @@ class ReleaseChecks(unittest.TestCase):
                 outputs.append(planplan)
             self.assertEqual(outputs[0], outputs[1])
 
+    def test_native_gateway_is_opt_in_same_host_and_never_changes_planplan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'review'
+            argv = ['render-config.py', '--study-cert', '/certs/study.pem', '--study-key', '/certs/study.key',
+                    '--planplan-cert', '/certs/planplan.pem', '--planplan-key', '/certs/planplan.key',
+                    '--planplan-root', '/opt/planplan-web-ui/current/web', '--output', str(output),
+                    '--enable-native-classroom']
+            with patch.object(sys, 'argv', argv), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                renderer.main()
+            self.assertFalse(output.exists())
+            with patch.object(sys, 'argv', argv + ['--enable-study-api']), redirect_stdout(io.StringIO()):
+                renderer.main()
+            review = json.loads((output / 'review.json').read_text())
+            self.assertTrue(review['nativeClassroomEnabled'])
+            native = review['nativeClassroom']
+            self.assertEqual(native['webOrigin'], 'https://study.clyna.ai')
+            self.assertEqual(native['webOrigin'], native['nativeOrigin'])
+            self.assertEqual(native['apiOrigin'], 'http://127.0.0.1:8791')
+            self.assertEqual(native['nativeUpstream'], '127.0.0.1:3312')
+            alias = (output / 'clyna-planplan-alias.conf').read_text()
+            self.assertNotRegex(alias, r'3312|8791|native-player|/studyc/classroom/')
+            config = (output / 'clyna-study.conf').read_text()
+            self.assertEqual(re.findall(r'\bserver_name\s+([^;]+);', config), ['study.clyna.ai'] * 2)
+            self.assertNotRegex(config, r'@[A-Z_]+@')
+            self.assertTrue(config.endswith(renderer.native_internal_server() + '\n'))
+            public = config.split(renderer.native_internal_server())[0]
+            self.assertIn(renderer.native_classroom_locations(), public)
+            self.assertIn(renderer.study_api_locations(), public)
+            self.assertEqual(public.count('127.0.0.1:3312;'), len(native['browserRoutes']))
+            self.assertEqual(public.count('127.0.0.1:8790;'), len(review['studyApiRoutes']))
+            self.assertNotRegex(public, r'8791|native-(?:player\$|context|exposure|practice)')
+            self.assertIn('location ^~ /v1 { return 404; }', public)
+            self.assertIn(renderer.SECURITY_HEADERS, public)
+            self.assertEqual(public.count('X-Frame-Options SAMEORIGIN always;'), 1)
+            for prefix in ['/studyc/', '/api/', '/_next/']:
+                self.assertIn('location ' + prefix + ' { return 404; }', public)
+                self.assertNotIn('location ^~ ' + prefix, public)
+
+    def test_native_browser_consumers_and_method_scope(self):
+        uid = '3f623e5a-1111-4111-8111-111111111111'
+        stage = 'studyc-' + uid
+        runtime = f'/api/persistence/runtime/sessions/chat:{stage}:{uid}:a-1:generation:1:test'
+        expected = {
+            '/studyc/classroom/' + uid: ('GET', '1k'),
+            '/_next/static/chunks/app/studyc/classroom/[id]/page-aa2.js': ('GET|HEAD', '1k'),
+            '/studyc/wordmark.svg': ('GET|HEAD', '1k'),
+            '/avatars/teacher-2.png': ('GET|HEAD', '1k'),
+            '/vendor/interactive/katex@0.16.38/katex.min.js': ('GET|HEAD', '1k'),
+            '/api/model-config': ('GET', '1k'),
+            '/api/stage-meta/' + stage: ('GET', '1k'),
+            '/api/persistence/documents/' + stage: ('GET', '1k'),
+            f'/api/persistence/runtime/stages/{stage}/learners/{uid}/sessions': ('GET', '1k'),
+            '/api/persistence/runtime/sessions': ('POST', '16k'),
+            runtime: ('GET|DELETE', '1k'),
+            runtime + '/records': ('GET|POST', '1m'),
+            runtime + '/status': ('PATCH', '1k'),
+            '/api/chat/pi': ('POST', '2m'),
+            '/api/chat/pi/whiteboard-visibility': ('POST', '16k'),
+            '/api/generate/tts': ('POST', '16k'),
+        }
+        locations = renderer.native_classroom_locations()
+        blocks = re.findall(r'location ~ "([^"]+)" \{\n(.*?)\n    \}', locations, re.S)
+        tested = set()
+        for path, (methods, limit) in expected.items():
+            matches = [(pattern, block) for pattern, block in blocks if re.fullmatch(pattern, path)]
+            self.assertEqual(len(matches), 1, path)
+            pattern, body = matches[0]
+            tested.add(pattern)
+            self.assertIn(f'if ($request_method !~ ^({methods})$) {{ return 405; }}', body)
+            self.assertIn(f'client_max_body_size {limit};', body)
+            for directive in ['proxy_pass http://127.0.0.1:3312;', 'proxy_pass_request_headers off;',
+                              'proxy_set_header Origin $http_origin;', 'proxy_set_header Host $http_host;',
+                              'proxy_hide_header Set-Cookie;', 'proxy_buffering off;', 'proxy_next_upstream off;']:
+                self.assertIn(directive, body, path)
+            protected = path.startswith(('/studyc/classroom/', '/api/'))
+            self.assertEqual('proxy_set_header Cookie $http_cookie;' in body, protected)
+            if path.startswith('/studyc/classroom/'):
+                self.assertIn('X-Frame-Options SAMEORIGIN always;', body)
+                self.assertIn("frame-ancestors 'self';", body)
+                self.assertIn('Cache-Control "no-store, private" always;', body)
+                self.assertNotIn('X-Frame-Options DENY', body)
+            else:
+                # Keep the parent no-store and DENY headers inherited.
+                self.assertNotIn('add_header ', body)
+        self.assertEqual(len(tested), len(blocks))
+        for path in ['/studyc/classroom/not-a-uuid', f'/studyc/classroom/{uid}/edit',
+                     '/_next/image', '/_next/static/chunks/app.js.map', '/_next/webpack-hmr', '/_next/hmr',
+                     '/api/generate-classroom', '/api/agents/import', '/api/health',
+                     '/api/access-code/verify', '/api/persistence/documents',
+                     f'/api/persistence/documents/{uid}', f'/api/stages/{stage}/publish',
+                     '/api/persistence/runtime/learners/merge', '/api/chat/pi/other',
+                     runtime + '/records/other', '/v1/auth/web/session']:
+            self.assertFalse(any(re.fullmatch(pattern, path) for pattern, _ in blocks), path)
+
+    def test_native_callbacks_are_loopback_only_and_keep_auth_checks(self):
+        uid = '3f623e5a-1111-4111-8111-111111111111'
+        base = '/v1/study/classroom-sessions/' + uid + '/'
+        config = renderer.native_internal_server()
+        self.assertEqual(config.count('listen '), 1)
+        self.assertIn('listen 127.0.0.1:8791 default_server;', config)
+        self.assertIn('if ($http_host != "127.0.0.1:8791") { return 403; }', config)
+        self.assertIn('location / { return 404; }', config)
+        self.assertIn('location = /v1/auth/web/session {\n        if ($request_method != GET) { return 405; }', config)
+        self.assertEqual(config.count('proxy_pass http://127.0.0.1:8789;'), 1)
+        self.assertEqual(config.count('proxy_pass '), 5)
+        blocks = re.findall(r'location ~ "([^"]+)" \{\n(.*?)\n    \}', config, re.S)
+        self.assertEqual(len(blocks), 4)
+        for suffix, method, limit in [('native-player', 'GET', '1k'), ('native-context', 'GET', '1k'),
+                                      ('native-exposure', 'POST', '16k'), ('native-practice', 'POST', '8k')]:
+            bodies = [body for pattern, body in blocks if re.fullmatch(pattern, base + suffix)]
+            self.assertEqual(len(bodies), 1, suffix)
+            self.assertIn(f'if ($request_method != {method}) {{ return 405; }}', bodies[0])
+            self.assertIn(f'client_max_body_size {limit};', bodies[0])
+            self.assertIn('if ($http_x_planplan_expected_user = "") { return 403; }', bodies[0])
+            self.assertIn(renderer.STUDY_PROXY_DIRECTIVES, bodies[0])
+        for path in [base + 'native-player/launch', base + 'actions', base + 'native-context/extra',
+                     '/v1/study/classroom-sessions/not-a-uuid/native-player', '/api/chat/pi']:
+            self.assertFalse(any(re.fullmatch(pattern, path) for pattern, _ in blocks), path)
+
     def test_study_api_nested_routes_are_anchored_and_methods_and_headers_are_preserved(self):
         locations = renderer.study_api_locations()
         self.assertIn('location = /v1/study/sets {', locations)
         self.assertIn('location ^~ /v1/study/ {', locations)
         self.assertIn('location ~ ^/v1/study/ { return 404; }', locations)
         patterns = re.findall(r'location ~ "([^"]+)"', locations)
-        self.assertEqual(len(patterns), 111)
+        self.assertEqual(len(patterns), 112)
         uuid = '3f623e5a-1111-4111-8111-111111111111'
         base = '/v1/study/sets/' + uuid
         course_paths = ['/v1/study/course-market/compare-quantities-v1',
                         '/v1/study/classroom-sessions/' + uuid,
+                        '/v1/study/classroom-sessions/' + uuid + '/native-player/launch',
                         '/v1/study/classroom-sessions/' + uuid + '/actions',
                         '/v1/study/classroom-sessions/' + uuid + '/actions/' + uuid]
         valid = [base + '/copy-preview', '/v1/study/trash/' + uuid, '/v1/study/folders/' + uuid, '/v1/study/folders/' + uuid + '/remove', '/v1/study/folders/' + uuid + '/sets', '/v1/study/folders/unfiled/sets', base + '/folder', '/v1/study/calendar/events/' + uuid, base, base + '/materials', base + '/materials/' + uuid.upper(), base + '/files', base + '/image-text', base + '/files/' + uuid + '/content',
@@ -247,6 +373,10 @@ class ReleaseChecks(unittest.TestCase):
 
         for path in [base + '/', base + '/materials/', base + '/materials/' + uuid + '/extra',
                      '/v1/study/sets/not-a-uuid', '/v1/study/sets/' + uuid[:-1],
+                     '/v1/study/classroom-sessions/not-a-uuid/native-player/launch',
+                     *['/v1/study/classroom-sessions/' + uuid + '/' + suffix for suffix in (
+                         'native-player', 'native-context', 'native-exposure', 'native-practice',
+                         'native-player/launch/', 'native-player/launch/extra', 'native-player/Launch')],
                      '/v1/study/sets/' + uuid + 'f', '/v1/study/templates', '/v1/templates',
                      '/v1/study/sets/' + uuid.replace('-', ''), '/v1/study/sets/' + uuid.replace('3', 'g'),
                      '/v1/study/sets/' + uuid.replace('-4111-', '-0111-'),
@@ -300,12 +430,12 @@ class ReleaseChecks(unittest.TestCase):
             self.assertFalse(any(re.fullmatch(pattern, path) for pattern in patterns), path)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|POST)$) { return 405; }'), 28)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH)$) { return 405; }'), 12)
-        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 50)
+        self.assertEqual(locations.count('if ($request_method !~ ^(GET)$) { return 405; }'), 51)
         self.assertEqual(locations.count('if ($request_method !~ ^(POST)$) { return 405; }'), 43)
         self.assertEqual(locations.count('if ($request_method !~ ^(PATCH)$) { return 405; }'), 3)
         self.assertEqual(locations.count('if ($request_method !~ ^(GET|PATCH|DELETE)$) { return 405; }'), 1)
         self.assertEqual(locations.count('if ($request_method !~ ^(PUT|DELETE)$) { return 405; }'), 1)
-        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 138)
+        self.assertEqual(locations.count('proxy_pass http://127.0.0.1:8790;'), 139)
         self.assertIn('location = /v1/study/generation-usage {', locations)
         self.assertIn('location = /v1/study/model-call-usage {', locations)
         self.assertIn('location = /v1/study/learning-profile {', locations)
@@ -321,7 +451,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(locations.count('client_max_body_size 32k;'), 17)
         self.assertEqual(locations.count('client_max_body_size 256k;'), 2)
         self.assertEqual(locations.count('client_max_body_size 512k;'), 2)
-        self.assertEqual(locations.count('client_max_body_size 1k;'), 16)
+        self.assertEqual(locations.count('client_max_body_size 1k;'), 17)
         self.assertNotIn('client_max_body_size client_max_body_size', locations)
         self.assertNotIn('127.0.0.1:8789', locations)
         for directive in ['proxy_set_header Host $http_host;', 'proxy_set_header Origin $http_origin;',
@@ -329,7 +459,7 @@ class ReleaseChecks(unittest.TestCase):
                           'proxy_set_header X-PlanPlan-Expected-User $http_x_planplan_expected_user;',
                           'proxy_cache off;', 'proxy_no_cache 1;', 'proxy_next_upstream off;',
                           'proxy_hide_header Cache-Control;']:
-            self.assertEqual(locations.count(directive), 138)
+            self.assertEqual(locations.count(directive), 139)
 
     def test_new_page_api_allowlist_matches_only_the_reviewed_methods_and_body_limits(self):
         uuid = '3f623e5a-1111-4111-8111-111111111111'
@@ -346,6 +476,7 @@ class ReleaseChecks(unittest.TestCase):
             '/v1/study/course-market/compare-quantities-v1': (['GET'], None),
             '/v1/study/classroom-sessions': (['GET', 'POST'], '2k'),
             '/v1/study/classroom-sessions/' + uuid: (['GET'], None),
+            '/v1/study/classroom-sessions/' + uuid + '/native-player/launch': (['GET'], '1k'),
             '/v1/study/classroom-sessions/' + uuid + '/actions': (['POST'], '16k'),
             '/v1/study/classroom-sessions/' + uuid + '/actions/' + uuid: (['GET'], None),
             '/v1/study/classroom-sessions/' + uuid + '/ai-turns': (['GET','POST'], '8k'),

@@ -225,10 +225,18 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
     return () => { alive.current = false; abort.current?.abort(); if (loadTimer.current) clearTimeout(loadTimer.current); window.removeEventListener("message", onMessage); };
   }, []);
   useEffect(() => {
-    const controller = new AbortController(), valid = captureStorageSession(); setError(""); setLoaded(false); setLoadSlow(false); lessonReady.current = false;
+    const controller = new AbortController(), valid = captureStorageSession(); setError(""); setLoaded(false); setLoadSlow(false); setLaunch(null); lessonReady.current = false;
     if (loadTimer.current) clearTimeout(loadTimer.current);
     request<unknown>(`/v1/study/classroom-sessions/${initial.id}/native-player/launch`, { signal: controller.signal })
-      .then(value => { if (valid() && !controller.signal.aborted) setLaunch(parseNativeLaunch(value, initial.id)); })
+      .then(value => {
+        if (!valid() || controller.signal.aborted) return;
+        setLaunch(parseNativeLaunch(value, initial.id));
+        // A stalled upstream might never fire iframe.onload. Only a lesson
+        // handshake from this window can confirm that the activity is usable.
+        loadTimer.current = setTimeout(() => {
+          if (valid() && !controller.signal.aborted && !lessonReady.current) { setLoadSlow(true); setLoaded(true); }
+        }, 20_000);
+      })
       .catch(e => { if (valid() && !controller.signal.aborted) setError(e instanceof Error ? e.message : "课堂暂未启动。"); });
     return () => controller.abort();
   }, [request, initial.id, reload]);
@@ -239,13 +247,6 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
     setDirty(edited.current || !sameDraft(local.current, activeDraft(conflict).answer));
     state.current = conflict; setSession(conflict); setConflict(null); setError(""); push(lastRequest.current);
   }
-  function frameLoaded() {
-    if (loadTimer.current) clearTimeout(loadTimer.current);
-    if (lessonReady.current) return;
-    loadTimer.current = setTimeout(() => {
-      if (alive.current && !lessonReady.current) { setLoadSlow(true); setLoaded(true); }
-    }, 20_000);
-  }
   return <section className="native-classroom" aria-label="StudyC 课堂">
     <header className="native-classroom-bar"><button onClick={() => { if (!edited.current && !pending) guardDone(); onNavigate("/platform/courses"); }}><ArrowLeft size={17}/>我的课程</button>
       <strong>StudyC <span>· {initial.title}</span></strong><span role="status">{modelBusy ? "老师正在处理…" : busy || pending ? "正在保存…" : edited.current ? "本机输入待保存" : session.status === "completed" ? "学习记录已保存" : "进度已保存"}</span>
@@ -255,7 +256,7 @@ export default function NativeOpenMaicClassroom({ initial, onNavigate }: { initi
     {conflict ? <div className="native-classroom-notice"><span>另一个页面更新了课堂。你的输入已保留。</span><button onClick={() => adopt(true)}>保留输入并同步</button><button onClick={() => adopt(false)}>采用服务器记录</button></div> : null}
     {loadSlow ? <div className="native-classroom-notice" role="status"><span>课堂仍在载入。可以查看下方播放器的提示，或重新打开。</span><button disabled={busy || !!pending} onClick={() => setReload(n => n + 1)}><RotateCcw size={14}/>重新打开课堂</button></div> : null}
     <div className="native-classroom-surface">
-      {launch ? <iframe key={reload} ref={frame} src={launch.url} onLoad={frameLoaded} title="StudyC 互动课堂" allow="autoplay; fullscreen" referrerPolicy="no-referrer" /> : <p role="status">正在连接课堂…</p>}
+      {launch ? <iframe key={launch.url} ref={frame} src={launch.url} title="StudyC 互动课堂" allow="autoplay; fullscreen" referrerPolicy="no-referrer" /> : !error && <p role="status">正在连接课堂…</p>}
       {launch && !loaded ? <p className="native-classroom-loading" role="status">正在打开课堂画布…</p> : null}
       {pending || conflict ? <div className="native-classroom-fence" aria-label="请先核对保存结果"/> : null}
     </div>

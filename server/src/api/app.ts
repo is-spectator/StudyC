@@ -59,6 +59,8 @@ export interface AppOptions {
   fileRoot?: string;
   /** Test transport injection only; the destination remains a fixed loopback URL. */
   sessionFetch?: typeof fetch;
+  /** Test transport for the private loopback health check. */
+  nativeHealthFetch?: typeof fetch;
   /** Always provide the store, even with generation disabled, to retain history/cancellation. */
   generationStore?: GenerationHttpStore;
   imageRecognizer?: ImageRecognizer;
@@ -238,7 +240,7 @@ export function createApp(db: Db, options: AppOptions) {
   registerKnowledgePracticeRoutes(app,db,limits);
   registerMaterialKnowledgeRoutes(app,db,limits);
   registerCourseRoutes(app,db,limits);
-  registerCourseMarketRoutes(app,db,limits);
+  registerCourseMarketRoutes(app,db,limits,options.nativeHealthFetch);
   registerClassroomAiRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
   registerLessonSessionRoutes(app,db,limits);
   registerLessonTeachingRoutes(app,db,limits,options.generationStore instanceof GenerationStore ? options.generationStore : undefined);
