@@ -8,7 +8,8 @@ const home = new URL("../supplements/fraction-division/v1/", import.meta.url);
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, home), "utf8"));
 const plan = read("plan.json"), { report, questions } = read("preflight.json");
 const check = (...args: string[]) => spawnSync(process.execPath, [
-  fileURLToPath(new URL("../scripts/check-pa-lesson.mjs", import.meta.url)), ...args,
+  // Node 23 prints its built-in Type Stripping notice before the CLI error JSON.
+  "--disable-warning=ExperimentalWarning", fileURLToPath(new URL("../scripts/check-pa-lesson.mjs", import.meta.url)), ...args,
 ], { encoding: "utf8", env: { PATH: process.env.PATH }, timeout: 5000 });
 
 it("runs the offline CI check without Tujie, model settings or credentials, and never publishes", () => {

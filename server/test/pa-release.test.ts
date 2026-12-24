@@ -120,7 +120,7 @@ it("guards CLI writes, network, unknown options, redirects and unauthorized swit
   const temp = realpathSync(mkdtempSync(join(tmpdir(), "pa-release-")));
   const root = join(temp, "bundle"), manifest = join(root, "registry.json");
   const run = (args: string[], authorized = true) => spawnSync(process.execPath,
-    [join(server, "scripts/release-pa-lesson.mjs"), ...args],
+    ["--disable-warning=ExperimentalWarning", join(server, "scripts/release-pa-lesson.mjs"), ...args],
     { encoding: "utf8", env: { CI: "true", STUDYC_PA_RELEASE_AUTHORIZED: String(authorized) } });
   try {
     const init = ["init", "--root", root];

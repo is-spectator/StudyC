@@ -35,6 +35,8 @@ function verifyBytes(root, record) {
 
 function prepare(root, options, index) {
   if (process.env.STUDYC_PA_TTS_AUTHORIZED !== "true" || process.env.CI) throw Error("voice_export_disabled");
+  // Only the pinned PA-03 compiler requires Node 24. The registry uses the normal server runtime.
+  if (process.versions.node.split(".")[0] !== "24") throw Error("requires_node_24");
   if (!isAbsolute(options.compiler) || !/^[1-9]\d{0,8}$/.test(options.version)) throw Error("invalid_candidate");
   const version = Number(options.version);
   if (index.releases.some(r => r.version === version)) throw Error("version_taken");
@@ -83,7 +85,6 @@ function main([action, ...args]) {
   const flags = ["root", ...actions[action]];
   const { values } = parseArgs({ args, options: Object.fromEntries(flags.map(key => [key, { type: "string" }])) });
   if (args.length !== flags.length * 2 || flags.some(key => !values[key])) throw Error("invalid_options");
-  if (process.versions.node.split(".")[0] !== "24") throw Error("requires_node_24");
   if (action !== "verify" && process.env.STUDYC_PA_RELEASE_AUTHORIZED !== "true") throw Error("release_disabled");
   const root = values.root;
   if (!isAbsolute(root) || resolve(root) !== root || realpathSync(dirname(root)) !== dirname(root)) throw Error("unsafe_root");
