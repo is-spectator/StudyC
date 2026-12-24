@@ -21,6 +21,10 @@ server {
 @SECURITY_HEADERS@
     add_header Cache-Control "no-store, private" always;
 
+    # Only the exact reviewed public lesson may bypass this denial.
+@PA_LESSON_LOCATION@
+    location ^~ /pa-lessons { return 404; }
+
     # Shared account service: loopback 8789, only the explicit auth allowlist.
 @AUTH_LOCATIONS@
     # Independent StudyC API: loopback 8790, opt-in path and method allowlist.

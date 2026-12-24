@@ -19,6 +19,7 @@ import tempfile
 import time
 import uuid
 
+from pa_lessons import check_mapping
 from release_lib import digest, verify_directory
 
 BASE = Path('/opt/clyna-study')
@@ -99,6 +100,8 @@ def check(args: argparse.Namespace) -> tuple[dict, dict[str, bytes], str | None]
         if digest(contents) != review['files'][name]:
             raise ValueError('Rendered config changed after review manifest creation')
         text = contents.decode()
+        if name == 'clyna-study.conf':
+            check_mapping(text, review.get('paLesson'))
         if re.findall(r'\bserver_name\s+([^;]+);', text) != [domain, domain]:
             raise ValueError('Configuration must declare only its confirmed new host')
         for certificate in re.findall(r'\bssl_certificate(?:_key)?\s+([^;]+);', text):
@@ -133,6 +136,10 @@ def local_get(args: argparse.Namespace, domain: str, path: str, status_only: boo
 def probes(args: argparse.Namespace, manifest: dict, configurations: dict[str, bytes]) -> None:
     if digest(local_get(args, 'study.clyna.ai', '/index.html')) != manifest['files']['index.html']:
         raise ValueError('Study HTTPS index does not match the selected release')
+    study = configurations['clyna-study.conf'].decode()
+    for sha in re.findall(r'location = /pa-lessons/([0-9a-f]{64})/index\.html ', study):
+        if digest(local_get(args, 'study.clyna.ai', f'/pa-lessons/{sha}/index.html')) != sha:
+            raise ValueError('Study HTTPS lesson differs from the reviewed release')
     alias = configurations['clyna-planplan-alias.conf'].decode()
     roots = re.findall(r'^    root\s+([^;]+);', alias, re.M)
     if len(roots) != 1 or digest(local_get(args, 'planplan.clyna.ai', '/index.html')) != digest((Path(roots[0]) / 'index.html').read_bytes()):

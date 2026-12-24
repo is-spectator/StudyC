@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import re
 
+from pa_lessons import lesson_location
+
 AUTH_METHODS = {
     '/v1/auth/web/session': 'GET',
     '/v1/auth/web/email/code': 'POST',
@@ -389,6 +391,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['study-cert', 'study-key', 'planplan-cert', 'planplan-key', 'planplan-root']:
         parser.add_argument('--' + name, required=True, type=safe_path)
+    parser.add_argument('--pa-lessons-root', type=safe_path, help='Read-only reviewed PA release directory with registry.json')
     parser.add_argument('--acme-webroot', type=safe_path, help='Optional, only after confirming the real renewal webroot')
     parser.add_argument('--trusted-proxy-include', type=safe_path, help='Optional audited host-scoped Cloudflare real-IP snippet; never a global include')
     parser.add_argument('--enable-study-api', action='store_true', help='Explicitly expose the authenticated StudyC data, PDF, generation, chat, flashcard and quiz routes')
@@ -396,6 +399,15 @@ def main() -> None:
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Use a new review directory; never overwrite an existing rendered candidate')
+    try:
+        if args.pa_lessons_root:
+            root = Path(args.pa_lessons_root)
+            for web in (Path('/opt/clyna-study/current/web'), Path(args.planplan_root)):
+                if root.is_relative_to(web) or root.is_relative_to(web.resolve()):
+                    raise ValueError('Do not serve the lesson registry from a public directory')
+        lesson, lesson_review = lesson_location(args.pa_lessons_root)
+    except (ValueError, OSError, RecursionError):
+        parser.error('Could not verify the selected PA lesson and registry')
     values = {name.upper(): value for name, value in vars(args).items() if isinstance(value, str)}
     values.update({
         'SECURITY_HEADERS': SECURITY_HEADERS,
@@ -403,6 +415,7 @@ def main() -> None:
         'TRUSTED_PROXY_INCLUDE': f'    include {args.trusted_proxy_include};' if args.trusted_proxy_include else '',
         'ACME_LOCATION': f'    location ^~ /.well-known/acme-challenge/ {{ root {args.acme_webroot}; }}' if args.acme_webroot else '',
         'AUTH_LOCATIONS': '\n'.join(f'    location = {path} {{\n        if ($request_method != {method}) {{ return 405; }}\n{PROXY_DIRECTIVES}\n    }}' for path, method in AUTH_METHODS.items()),
+        'PA_LESSON_LOCATION': lesson,
         'STUDY_API_LOCATIONS': study_api_locations() if args.enable_study_api else '',
     })
     directory = Path(__file__).parent / 'nginx'
@@ -418,6 +431,7 @@ def main() -> None:
     review.update({'authUpstream': '127.0.0.1:8789',
                    'studyApiUpstream': '127.0.0.1:8790' if args.enable_study_api else None,
                    'studyApiEnabled': args.enable_study_api,
+                   'paLesson': lesson_review,
                    'studyApiRoutes': STUDY_API_ROUTES if args.enable_study_api else {},
                    'studyApiBodyLimits': {'defaultBytes': 16 * 1024, 'materialLocationBytes': 2 * 1024 * 1024, 'flashcardLocationBytes': 32 * 1024, 'noteLocationBytes': 256 * 1024, 'experienceLocationBytes': 512 * 1024, 'planUnitLocationBytes': 32 * 1024, 'favoriteLocationBytes': 1024, 'assignmentSubmissionLocationBytes': 32 * 1024, 'matchLocationBytes': 16 * 1024, 'readingBuildLocationBytes': 16 * 1024, 'readingSaveLocationBytes': 256} if args.enable_study_api else {}})
     (args.output / 'review.json').write_text(json.dumps(review, indent=2) + '\n')
