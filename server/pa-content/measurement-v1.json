@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "targetId": "measurement-division-transfer",
+  "retireOn": ["review_revoked", "superseded"],
+  "followupOrder": ["flour-bags", "rice-bags", "milk-bottles", "juice-bottles"],
+  "todayOrder": ["juice-bottles", "milk-bottles", "rice-bags", "flour-bags"],
+  "questions": [
+    {
+      "id": "juice-bottles",
+      "prompt": "有 5/8 升果汁，每瓶装 1/8 升，恰好装完。可以装多少瓶？",
+      "material": "果汁",
+      "measurementUnit": "升",
+      "groupLabel": "瓶",
+      "wholePortion": { "numerator": 5, "denominator": 8 },
+      "partPortion": { "numerator": 1, "denominator": 8 },
+      "expectedGroups": 5,
+      "difficulty": "same_denominator"
+    },
+    {
+      "id": "flour-bags",
+      "prompt": "有 5/6 千克面粉，每袋装 1/12 千克，恰好装完。可以装多少袋？",
+      "material": "面粉",
+      "measurementUnit": "千克",
+      "groupLabel": "袋",
+      "wholePortion": { "numerator": 5, "denominator": 6 },
+      "partPortion": { "numerator": 1, "denominator": 12 },
+      "expectedGroups": 10,
+      "difficulty": "different_denominators"
+    },
+    {
+      "id": "rice-bags",
+      "prompt": "有 3/4 千克大米，每袋装 1/12 千克，恰好装完。可以装多少袋？",
+      "material": "大米",
+      "measurementUnit": "千克",
+      "groupLabel": "袋",
+      "wholePortion": { "numerator": 3, "denominator": 4 },
+      "partPortion": { "numerator": 1, "denominator": 12 },
+      "expectedGroups": 9,
+      "difficulty": "different_denominators"
+    },
+    {
+      "id": "milk-bottles",
+      "prompt": "有 7/8 升牛奶，每瓶装 1/8 升，恰好装完。可以装多少瓶？",
+      "material": "牛奶",
+      "measurementUnit": "升",
+      "groupLabel": "瓶",
+      "wholePortion": { "numerator": 7, "denominator": 8 },
+      "partPortion": { "numerator": 1, "denominator": 8 },
+      "expectedGroups": 7,
+      "difficulty": "same_denominator"
+    }
+  ]
+}
